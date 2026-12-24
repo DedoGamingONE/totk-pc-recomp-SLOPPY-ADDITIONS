@@ -67,7 +67,7 @@ typedef struct {
 typedef char probe_ubo_size_check[(sizeof(ProbeUbo) == 560u) ? 1 : -1];
 
 #define UBO_STRIDE 1024u
-#define UBO_SLOTS  4u
+#define UBO_SLOTS  8u
 
 // IMG_VOX: the colour cache, a 3D image. IMG_NONE: one texel that stands in for the game's shadow cascades in a
 // frame that has none.

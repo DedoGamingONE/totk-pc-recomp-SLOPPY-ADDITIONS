@@ -45,6 +45,7 @@
 #include "input.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "spawner.h"
 #include "ui_text.h"
 
 #if __has_include("patches.h")
@@ -216,7 +217,7 @@ int armor_sets_live(void) {
     if (atomic_exchange(&previewed, holds_preview | dyes << 1) != (holds_preview | dyes << 1)) atomic_store(&seen, ~v);
     // The hidden fuses run from the same site, also with all of the armour's features off, until all are shown again
     static _Atomic int hook = -1, fuse_held;
-    int holds_fuse = fuse_hide_held();
+    int holds_fuse = fuse_hide_held() | spawner_gives() << 1;   // and the spawner's armor (spawner.c spawner_frame)
     if (atomic_exchange(&fuse_held, holds_fuse) != holds_fuse) atomic_store(&seen, ~v);
     if (atomic_exchange(&seen, v) != v) {
         int browse = cfg_bool("TOTK_ARMOR_BROWSER");
@@ -881,6 +882,7 @@ static void host_frame(Cpu *c) {
     static unsigned frame;
     frame++;
     fuse_hide_step();
+    spawner_frame(c);
     preview_step(c);
     dye_step(c);
     // while a change is landing the requests wait for the next frames

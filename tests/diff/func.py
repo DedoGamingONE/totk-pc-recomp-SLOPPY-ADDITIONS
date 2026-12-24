@@ -15,8 +15,9 @@ stub folds the guest state at the call into a digest and sets the caller-saved r
 whether the emitted code had every register in the Cpu at the call and reads them back after it. Callers of another
 picked function are dropped, as the C side would run that function instead of the stub.
 
-With --patches, the spin waits of the table (recomp/patches.py `spin`) are emitted with their gates, and functions
-that hold one come first (a quarter of the picks at most); a case whose loop does not leave runs into --steps.
+With --patches, the functions start with the table's entry watch (recomp/patches.py `hook`), its spin waits (`spin`) are
+emitted with their gates, and functions that hold one come first (a quarter of the picks at most); a case whose loop
+does not leave runs into --steps.
 
 Usage: func.py [--exefs DIR] [--modules main,subsdk0,sdk] [--functions N] [--cases K] [--seed S] [--jobs J]
                [--patches FILE]
@@ -36,7 +37,7 @@ import numpy as np
 import unicorn as uc
 from unicorn import arm64_const as A
 
-from common import BUF, BUF_SIZE, MSYS_BIN, ROOT, Emu, compiler, diff_state, rand_fpcr, rand_v, rand_x, run_harness
+from common import BUF, BUF_SIZE, MSYS_BIN, ROOT, Emu, abi_flags, compiler, diff_state, rand_fpcr, rand_v, rand_x, run_harness
 import flags
 import gen
 import patches
@@ -143,7 +144,7 @@ def call_sites(mod, entry, end):
 
 
 def callees(emitter, entry, end):
-    """Function starts the emitted C of [entry, end) calls directly (`f_<addr>(c)`, not through rt_dispatch)."""
+    """Function starts the emitted C of [entry, end) calls directly (`f_<addr>(CPUB(c))`, not through rt_dispatch)."""
     mod = emitter.mod
     return {mod.lift(a).target for a in call_sites(mod, entry, end)
             if mod.lift(a).kind == 'bl' and mod.lift(a).target in emitter.starts}
@@ -187,7 +188,7 @@ def build(work, emitted, jobs, cflags):
     if os.name == 'nt' and MSYS_BIN.exists():
         env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
     flags = ['-O1', '-fno-strict-aliasing', '-Wno-return-type', '-Wno-unused-label', '-I', str(ROOT / 'runtime')]
-    flags += cflags.split()
+    flags += abi_flags(cflags) + cflags.split()
     groups = {}
     for name, entry, end, emitter in emitted:
         groups.setdefault(name, []).append((entry, end))
@@ -203,10 +204,10 @@ def build(work, emitted, jobs, cflags):
     called = set()
     for _, entry, end, emitter in emitted:
         called |= callees(emitter, entry, end)
-    table.write_text('#include "cpu.h"\n' + ''.join(f'void {gen.fname(e)}(Cpu *c);\n' for _, e, _, _ in emitted) +
-                     'GuestFn tests[] = {' + ','.join(gen.fname(e) for _, e, _, _ in emitted) + '};\n' +
+    table.write_text('#include "cpu.h"\n' + ''.join(f'{gen.fn_proto(gen.fname(e))}\n' for _, e, _, _ in emitted) +
+                     'LiftedFn tests[] = {' + ','.join(gen.fname(e) for _, e, _, _ in emitted) + '};\n' +
                      f'int ntests = {len(emitted)};\n' + 'void rt_stub_call(Cpu *c, uint64_t target);\n' +
-                     ''.join(f'void {gen.fname(t)}(Cpu *c) {{ rt_stub_call(c, {hex(t)}ull); }}\n'
+                     ''.join(f'{gen.fn_head(gen.fname(t))} rt_stub_call(c, {hex(t)}ull); }}\n'
                              for t in sorted(called)))
     # fma.c: a --cflags=-march=x86-64-v2 run must exercise the software fma the v2 build links, not the C runtime's.
     srcs += [table, ROOT / 'tests' / 'diff' / 'harness.c', ROOT / 'runtime' / 'fma.c']
@@ -348,7 +349,7 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     ap.add_argument('--show', type=int, default=20)
-    ap.add_argument('--patches', type=Path, help='patch table whose spin waits are emitted with their gates')
+    ap.add_argument('--patches', type=Path, help='patch table whose entry watches and spin waits the functions get')
     ap.add_argument('--cflags', default='-march=x86-64-v3' if platform.machine().lower() in ('amd64', 'x86_64') else '')
     ap.add_argument('--v-locals', type=int, default=vlocals.LOCALS,
                     help='gen.py --v-locals: V registers per function in locals')
@@ -373,7 +374,8 @@ def main():
         img.write_bytes(mod.image)
         images.append((base, img, mod.image))
         picks, emitter = pick_functions(name, mod, args.functions, r, table.spins_for(name, base),
-                                        v_locals=args.v_locals, v_trust=args.v_trust)
+                                        v_locals=args.v_locals, v_trust=args.v_trust,
+                                        hooks=table.hooks_for(name, base), hooks_off=table.hooks_off)
         for entry, end, t in picks:
             emitted.append((name, entry, end, emitter))
             tags.append(t)

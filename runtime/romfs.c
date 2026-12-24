@@ -39,6 +39,7 @@
 #include "host.h"
 #include "loadtime.h"
 #include "input_map.h"
+#include "coop_core.h"
 #include "loadwin.h"
 #include "mods.h"
 #include "ov.h"
@@ -52,6 +53,7 @@
 #include "hud_elements.h"
 #include "player_fade.h"
 #include "quick_travel.h"
+#include "randomizer.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -810,7 +812,8 @@ static void *read_served(const char *rel, Overlay **base, size_t *n, const char 
 }
 
 // Serves out[0..out_n) (malloc'd, freed here) in place of RomFS file `rel` and of an overlay that replaces it (base):
-// written to <profile>/<sub>/<file name of rel>. `what` names the change in the log. 0 when it cannot be written.
+// written to <profile>/<sub>/<file name of rel>. `what` names the change in the log (NULL: no
+// line, for one of many files). 0 when it cannot be written.
 static int serve_generated(const char *rel, Overlay *base, void *out, size_t out_n, const char *sub, const char *what,
                            const char *keeps) {
     char dir[2100], file[2200];
@@ -850,8 +853,26 @@ static int serve_generated(const char *rel, Overlay *base, void *out, size_t out
         need(name != NULL, "overlay path copy");
         overlays[noverlay++] = (Overlay){lower(rel), out_n, copy, name, id};
     }
-    rt_log("RomFS overlay: %s (%zu bytes, %s) replaces %s", file, out_n, what, base ? "the mod's file" : "the original");
+    if (what) rt_log("RomFS overlay: %s (%zu bytes, %s) replaces %s", file, out_n, what, base ? "the mod's file" : "the original");
     return 1;
+}
+
+// For the co-op module's generated files (coop_core.h; coop_menus.c): read_served and serve_generated, the overlay a
+// file came from passed on as it is.
+void *romfs_read_served(const char *rel, void **base, size_t *n, const char *keeps) {
+    Overlay *o;
+    void *in = read_served(rel, &o, n, keeps);
+    *base = o;
+    return in;
+}
+const char *romfs_mod_file(const char *rel) {
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, rel)) return overlays[k].path;
+    return NULL;
+}
+int romfs_serve_generated(const char *rel, void *base, void *out, size_t out_n, const char *sub, const char *what,
+                          const char *keeps) {
+    return serve_generated(rel, base, out, out_n, sub, what, keeps);
 }
 
 // ---- the resource size table (restbl.c)
@@ -1208,6 +1229,8 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
     }
     int32_t items = restbl_byml_items;
     sha256_update(&h, &items, sizeof items);
+    const char *who = char_model_drawn();
+    sha256_update(&h, who, strlen(who) + 1);
     const char *learned = mod_heaps_learned_file();   // the heap room learned from crashes (mod_heaps.c)
     if (learned) hash_file_id(&h, learned);
     sha256_final(&h, out);
@@ -1284,7 +1307,7 @@ static void learned_raise(const char *key, int count, void *ctx) {
 }
 
 static void restbl_overlay(void) {
-    int player = 0;
+    int player = *char_model_drawn() != 0;
     for (size_t k = 0; k < noverlay; k++) player |= sized_like_mod(&overlays[k]);
     if (!player || !restbl_rel[0]) return;
     static const char keeps[] = "mod files that grew may fail to load";
@@ -1363,6 +1386,7 @@ static void restbl_overlay(void) {
     free(fs.now);
     free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
+    raised += char_model_sizes(out);   // Link's model as this session's character
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
     Learned lr = {out, 0};
     mod_heaps_restbl_learned(learned_raise, &lr);
@@ -1524,6 +1548,16 @@ static void scenery_overlay(void) {
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
+// The player's pack for the story character this session draws (char_model.c). Its two new members are bigger than the game's, so
+// restbl_overlay has to size it.
+static void character_overlay(void) {
+    static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
+    if (!char_model_start() || !packed_overlay(player, 1, char_model_pack, "characters", "the chosen character",
+                                               "the character has Link's proportions")) return;
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, player[0])) overlays[k].sized = 1;
+}
+
 // The larger Dream Home (dream_home.c): the list that sizes the save. It grows, so it is sized like a mod's file
 // (restbl_overlay raises its entry). Without it the house code stays the game's own.
 static void dream_home_overlay(void) {
@@ -1535,6 +1569,121 @@ static void dream_home_overlay(void) {
         for (int i = 0; i < 2; i++)
             if (!strcmp(overlays[k].name, list[i])) overlays[k].sized = 1;
     dream_home_schema_served(served);
+}
+
+// The actor randomizer (randomizer.c): the overworld's placement files with other actors in them. Two passes over them on the
+// start's worker threads: what they place, then the changed copies, which are compressed here and served one by one.
+// They grow, so they are sized like a mod's files.
+typedef struct { char *rel; uint8_t *raw, *z; size_t n, zn; RandCounts c; } RandFile;
+typedef struct {
+    RandFile *f;
+    RandPools *pools;
+    Packs *ps;
+    ZSTD_CDict *dict;
+    unsigned on;
+    uint32_t seed;
+} RandPass;
+
+static void random_read(size_t k, void *ctx) {
+    RandPass *r = ctx;
+    RandFile *f = &r->f[k];
+    Overlay *base;
+    size_t zn;
+    void *z = read_served(f->rel, &base, &zn, "it is not randomized");
+    if (!z) return;
+    Packs mine = *r->ps;
+    mine.dctx = ZSTD_createDCtx();   // the dictionaries are shared, the state is not
+    f->raw = pack_unpack(&mine, z, zn, &f->n);
+    ZSTD_freeDCtx(mine.dctx);
+    free(z);
+    if (f->raw && !rand_collect(r->pools, f->raw, f->n)) {
+        free(f->raw);
+        f->raw = NULL;
+    }
+}
+
+static void random_write(size_t k, void *ctx) {
+    RandPass *r = ctx;
+    RandFile *f = &r->f[k];
+    uint8_t *out = NULL;
+    size_t n = 0;
+    if (f->raw && rand_rewrite(r->pools, r->on, r->seed, f->raw, f->n, &out, &n, &f->c)) {
+        size_t cap = ZSTD_compressBound(n);
+        ZSTD_CCtx *c = ZSTD_createCCtx();
+        f->z = malloc(cap);
+        size_t got = c && f->z ? ZSTD_compress_usingCDict(c, f->z, cap, out, n, r->dict) : (size_t)-1;
+        if (ZSTD_isError(got)) {
+            free(f->z);
+            f->z = NULL;
+        } else f->zn = got;
+        ZSTD_freeCCtx(c);
+        free(out);
+    }
+    free(f->raw);
+    f->raw = NULL;
+}
+
+static void random_dict(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    ZSTD_CDict **d = ctx;
+    if (!*d && ends_with(name, "bcett.byml.zsdic")) *d = ZSTD_createCDict(data, size, 1);
+}
+
+static void randomizer_overlay(void) {
+    static const char keeps[] = "the game keeps its own actors";
+    RandPass r = {.on = randomizer_switches(&r.seed)};
+    if (!r.on) return;
+    uint64_t t0 = plat_now_ns();
+    size_t n = 0, cap = 0, zn = 0, rn = 0, served = 0;
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *name = entry_name(entry(i));
+        if ((strncmp(name, "Banc/MainField/", 15) && strncmp(name, "Banc/MinusField/", 16)) || strstr(name, "/Merged/") ||
+            !ends_with(name, ".bcett.byml.zs")) continue;
+        if (n == cap) {
+            cap = cap ? cap * 2 : 2048;
+            r.f = realloc(r.f, cap * sizeof *r.f);
+            need(r.f != NULL, "randomizer files");
+        }
+        r.f[n++] = (RandFile){.rel = strdup(name)};
+        need(r.f[n - 1].rel != NULL, "randomizer files");
+    }
+    Packs ps = {0};
+    int ok = packs_open(&ps);
+    Overlay *base;
+    void *z = ok ? read_served("Pack/ZsDic.pack.zs", &base, &zn, keeps) : NULL;
+    uint8_t *raw = z ? pack_unpack(&ps, z, zn, &rn) : NULL;
+    if (raw) restbl_sarc_each(raw, rn, random_dict, &r.dict);
+    free(z);
+    free(raw);
+    r.pools = rand_pools_new(), r.ps = &ps;
+    RandCounts sum = {0};
+    if (r.pools && r.dict && n) {
+        spread(n, random_read, &r, "randomizer");
+        rand_pools_ready(r.pools);
+        spread(n, random_write, &r, "randomizer");
+        for (size_t k = 0; k < n; k++) {
+            RandFile *f = &r.f[k];
+            if (!f->z) continue;
+            char sub[1200];
+            snprintf(sub, sizeof sub, "randomizer/%.*s", (int)(strrchr(f->rel, '/') - f->rel), f->rel);
+            uint64_t index = lower(f->rel);
+            base = NULL;
+            for (size_t o = 0; o < noverlay; o++)
+                if (overlays[o].index == index) base = &overlays[o];
+            if (!serve_generated(f->rel, base, f->z, f->zn, sub, NULL, keeps)) continue;
+            (base ? base : &overlays[noverlay - 1])->sized = 1;
+            served++;
+            sum.enemies += f->c.enemies, sum.bosses += f->c.bosses, sum.items += f->c.items, sum.weapons += f->c.weapons;
+            sum.sizes += f->c.sizes;
+        }
+        rt_log("randomizer: seed %u: %u enemies, %u bosses, %u items, %u weapons and %u sizes changed in %zu of %zu placement files "
+               "(%.1f s)", r.seed, sum.enemies, sum.bosses, sum.items, sum.weapons, sum.sizes, served, n,
+               (double)(plat_now_ns() - t0) / 1e9);
+    } else rt_log("randomizer: the placement files cannot be read; %s", keeps);
+    for (size_t k = 0; k < n; k++) free(r.f[k].rel);
+    free(r.f);
+    rand_pools_free(r.pools);
+    ZSTD_freeCDict(r.dict);
+    packs_close(&ps);
 }
 
 static void slink_overlay(void) {
@@ -1951,15 +2100,18 @@ static void overlay_init(void) {
     overlay_contest();
     mods_overlay_log();
     prompts_mod_serve();
+    character_overlay();
     layout_overlay(port_layout, out[0], out[1], wide);
-    // Before restbl_overlay: sky biomes grows Bootup's sky table and the larger Dream Home the save's list, and
-    // restbl_overlay sizes them (Overlay.sized).
+    // Before restbl_overlay: sky biomes grows Bootup's sky table, the larger Dream Home the save's list and the randomizer
+    // the placement files, and restbl_overlay sizes them (Overlay.sized).
     scenery_overlay();
     dream_home_overlay();
+    randomizer_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
     camera_overlay();
+    coop_romfs_overlay();   // coop_menus.c: the Bootup pack and the menus' sequences for a co-op session
     slink_overlay();
     elink_overlay();
     layout_edit_overlay();
@@ -2663,6 +2815,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
     if (!out || mode != FS_OPEN_READ) return FS_R_UNSUPPORTED_OPEN;
     const char *p = relative(path);
     if (!p) return FS_R_PATH_NOT_FOUND;
+    p = char_model_file(p);   // Link's model is this session's character's
     uint64_t i = file_index(p);
     if (i == UINT64_MAX) return FS_R_PATH_NOT_FOUND;
     uint32_t ov = overlay_slot(i);

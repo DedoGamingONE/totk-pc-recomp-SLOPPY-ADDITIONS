@@ -12,14 +12,15 @@ typedef struct RtReplace {
     const char *name, *module;       // our C function; the module of the guest function
     uint64_t addr, offset;           // the guest function: absolute, and in its module
     int set;                         // its patch set (patches.h)
-    GuestFn lifted, ours;            // fr_<addr>, the whole lifted function; rc_<addr>, the call of our function
+    LiftedFn lifted;                 // fr_<addr>, the whole lifted function
+    GuestFn ours;                    // rc_<addr>, the call of our function
     const int16_t *conflicts;        // the sets that patch the function or one it calls: while one is on, ours steps aside
     int nconflicts;
     const char *unchecked;           // why TOTK_REPLACE_CHECK leaves it alone, or NULL
     struct { uint8_t nx, xbytes, nv, vbytes; uint16_t stack; } shape;   // the result registers the caller reads, and
                                                                         // the bytes of arguments on its stack
 } RtReplace;
-typedef struct { uint64_t addr; GuestFn fn; } RtReplaceCopy;          // a lifted function's checked copy, by address
+typedef struct { uint64_t addr; LiftedFn fn; } RtReplaceCopy;         // a lifted function's checked copy, by address
 typedef struct { uint64_t addr; const char *why; } RtReplaceMissing;  // a function reached that has none, by address
 
 // The generated replace.c, on: its rt_replace_on. Without one, no replacements (replace.c)
@@ -48,7 +49,7 @@ uint64_t rt_replace_lifted_x(Cpu *c, uint64_t fn, int n, ...);
 // replace_check.c, in builds with gen.py --replace-check
 typedef struct { uint64_t calls, compared, different, unstable, skipped; } RtReplaceStats;
 extern void (*rt_replace_check)(Cpu *c, int n);       // runs both; NULL without the checker
-extern void (*rt_replace_call)(Cpu *c);               // rt_dispatch, or the checker's for calls back into the game
+extern LiftedFn rt_replace_call;                      // rt_dispatch, or the checker's for calls back into the game
 extern void (*rt_replace_check_start)(void);
 RtReplaceStats rt_replace_stats(int n);
 

@@ -12,7 +12,7 @@ extern "C" {
 #define ARMOR_QUICK 9     // sets 1..9 are the quick sets: the next-set key and the in-game list go through these only
 #define ARMOR_ACTOR 64    // an armour piece's actor name, Armor_009_Head
 #define ARMOR_TEXT 96     // a name shown to the player, UTF-8
-#define ARMOR_FX 4        // effects shown per piece and per set bonus
+#define ARMOR_FX 8        // effects read per piece and per set bonus (ZGW has pieces with 7)
 
 enum { ARMOR_HEAD, ARMOR_UPPER, ARMOR_LOWER, ARMOR_PARTS };
 
@@ -46,6 +46,11 @@ typedef struct {
 
 #define ARMOR_ICON 128
 int armor_icon(const char *actor, uint8_t *out, int pitch);
+// The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
+// clear around the icon. An icon without colours of its own is white. Returns how many pixels a side of
+// the icon has, 0 when the files have none.
+#define ARMOR_SIGN 112
+int armor_effect_signs(const char *const *names, int count, uint8_t *out);
 int armor_piece(const char *actor, ArmorPiece *out);                     // 1 found in the game's files
 int armor_series_bonus(const char *series, char fx[ARMOR_FX][48]);      // the set bonus's effects; their count
 void armor_data_forget(void);                                            // the game language changed: names again

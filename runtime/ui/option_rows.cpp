@@ -153,7 +153,7 @@ struct DrawerState {
 
 struct EditorState {
     char active_id[64];
-    char text[72];   // the longest entry: an actor name (63 characters) typed into the spawner's name row
+    char text[140];  // the longest entries: one of the spawner's custom values, a name and a value of 63 characters each, and a chat message (127)
     int cancel_frame;
     int drawn_frame;   // when its row was last drawn: a page left while typing ends the entry (opt_entry_active)
 };
@@ -495,6 +495,19 @@ static int draw_option_row(const char *key, const char *label, const char *desc,
     return draw_host_row(key, g_host.label ? g_host.label : label, desc, disp, movable, disabled, long_body);
 }
 
+bool opt_area(const char *id, const char *label) {
+    if (g_cap.fn) {
+        g_cap.fn(g_cap.ctx, id, label, "", g_cap.group, "", nullptr);
+        return false;
+    }
+    return g_host.on && !host_skips(id);
+}
+
+void opt_custom_item(const char *id, const char *label, const char *desc) {
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+        host_desc(g_ui.desc_hover, id, label, desc, RowDisplay{"", true, false, nullptr}, nullptr, nullptr, nullptr, false);
+}
+
 static int draw_catalog_row(const char *key, UiTextId label, UiTextId desc, const RowDisplay &disp) {
     return draw_option_row(key, menu_text(label), menu_text(desc), disp, false);
 }
@@ -533,6 +546,7 @@ static char poll_typed_char(const char *allowed_extra) {
         {ImGuiKey_Minus, '-'},
         {ImGuiKey_KeypadSubtract, '-'},
         {ImGuiKey_X, 'x'},
+        {ImGuiKey_Equal, '='},   // the spawner's custom values
         {ImGuiKey_KeypadMultiply, 'x'},
         // The hex digits of a colour row (opt_color_row); the strchr gate below lets only the characters the
         // row's accept list holds through.
@@ -540,7 +554,10 @@ static char poll_typed_char(const char *allowed_extra) {
         {ImGuiKey_D, 'd'}, {ImGuiKey_E, 'e'}, {ImGuiKey_F, 'f'},
     };
     for (const auto &sym : symbols) {
-        if (strchr(allowed_extra, sym.ch) && ImGui::IsKeyPressed(sym.key)) return sym.ch;
+        if (strchr(allowed_extra, sym.ch) && ImGui::IsKeyPressed(sym.key)) {
+            if (sym.ch == '-' && ImGui::GetIO().KeyShift && strchr(allowed_extra, '_')) return '_';
+            return sym.ch;
+        }
     }
     if (strchr(allowed_extra, '#') && ImGui::IsKeyPressed(ImGuiKey_3) && ImGui::GetIO().KeyShift) return '#';
     return 0;
@@ -599,10 +616,25 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     }
 
     size_t len = strlen(g_ui.editor.text);
-    char ch = poll_typed_char(allowed_extra);
-    if (ch && len + 1 < sizeof g_ui.editor.text - 4) {
-        g_ui.editor.text[len++] = ch;
-        g_ui.editor.text[len] = 0;
+    if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+        const char *clip = ImGui::GetClipboardText();
+        if (clip) {
+            bool allow_words = strchr(allowed_extra, ' ') != nullptr;
+            for (const char *p = clip; *p && len + 1 < sizeof g_ui.editor.text - 4; p++) {
+                unsigned char c = (unsigned char)*p;
+                if (c < 0x20 || c > 0x7e) continue;
+                bool ok = (c >= '0' && c <= '9') || strchr(allowed_extra, (char)c) != nullptr ||
+                          (allow_words && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '\''));
+                if (ok) g_ui.editor.text[len++] = (char)c;
+            }
+            g_ui.editor.text[len] = 0;
+        }
+    } else {
+        char ch = poll_typed_char(allowed_extra);
+        if (ch && len + 1 < sizeof g_ui.editor.text - 4) {
+            g_ui.editor.text[len++] = ch;
+            g_ui.editor.text[len] = 0;
+        }
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Backspace) && len > 0) g_ui.editor.text[--len] = 0;
 

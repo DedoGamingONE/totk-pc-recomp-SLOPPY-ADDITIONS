@@ -31,6 +31,7 @@
 #include "nvn_hmap.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "coop_core.h"
 #include "platform/platform.h"
 #include "vk_dlaa.h"
 #include "vk_scene.h"
@@ -2240,6 +2241,9 @@ static void upd_note(VkExec *ex, const p_update_ub *u) {
 }
 
 // 1 when an update of this submission supplied [a, a+n).
+static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n);
+// coop_core.h: the same for coop_view.c
+int vk_exec_upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) { return upd_read(ex, a, out, n); }
 static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) {
     VkExecDraw *D = ex->draw;
     const VkExecUpd *u = ex->upd;   // a chunk: the scan's list of the submission, of which upd_n precede this op
@@ -5439,7 +5443,11 @@ static void bind_resources(VkExec *ex, const VkPipeInfo *info, const uint64_t *b
     for (uint32_t k = 0; k < n_sets; k++) {
         uint32_t s = set1_first ? 1 - k : k, i0 = lo[s], i1 = hi[s];
         const VkDescSlot *ds = &d[d0[s]];
-        uint32_t dbytes = (uint32_t)(((s + 1 < n_sets ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
+        // The set's descriptors end where the next set's begin. A guard: the build loop never comes to the start of an
+        // empty set 1, so set 0 then runs to the last descriptor. Ended at that unset start it would have no bytes, and
+        // a changed set 0 would pass for the one bound before. No draw of the game was seen to need it.
+        int next = s + 1 < n_sets && hi[s + 1] > lo[s + 1];
+        uint32_t dbytes = (uint32_t)(((next ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
         if (s && i1 == i0) {               // no fragment stage: set 1 is empty and unused
             if (set1_first) {              // bound only to drop the layer's push set (comment above)
                 VkDescriptorSet set = alloc_set(ex, info->set_layout1);
@@ -6771,6 +6779,7 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
         ex->dirty |= VK_EXEC_DIRTY_VIEWPORT | VK_EXEC_DIRTY_SCISSOR;
         vk_exec_pass_begin(ex);
     }
+    coop_view_draw(ex);   // co-op: the game's camera of the frame (coop_view.c)
     if (vk_dlaa_fg_on) vk_dlaa_hud(ex);   // frame generation: the picture before the HUD's first draw (vk_dlaa.c)
     VkRect2D sc = vk_exec_scissor(ex);
     if (!sc.extent.width || !sc.extent.height) return 0;

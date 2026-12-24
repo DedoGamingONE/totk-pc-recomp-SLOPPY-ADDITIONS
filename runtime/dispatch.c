@@ -34,6 +34,8 @@ static struct __attribute__((aligned(64))) {
     uint64_t slots;
 } D;
 
+const char RT_ABI_NAME(RT_LIFTED_ABI) = 1;
+
 static const RtModule *g_mods[MAX_MODULES];   // sorted by base
 static int g_nmods;
 static bool g_ready;
@@ -196,10 +198,10 @@ void rt_dispatch_init(const RtModule *mods, int count) {
     __atomic_store_n(&g_ready, true, __ATOMIC_RELEASE);
 }
 
-GuestFn rt_dispatch_lookup(uint64_t pc) {
+const void *rt_dispatch_lookup(uint64_t pc) {
     uint64_t i = __builtin_rotateright64(pc - D.lo, 2);   // a misaligned pc lands far above D.slots
-    if (i < D.slots && D.slot[i]) return (GuestFn)(D.anchor + D.slot[i]);
-    return g_ready ? host_lookup(pc) : NULL;
+    if (i < D.slots && D.slot[i]) return (const void *)(D.anchor + D.slot[i]);
+    return g_ready ? (const void *)host_lookup(pc) : NULL;
 }
 
 __attribute__((noinline, noreturn, cold)) static void dispatch_fail(Cpu *c) {
@@ -214,7 +216,7 @@ __attribute__((noinline, noreturn, cold)) static void dispatch_fail(Cpu *c) {
 }
 
 // TOTK_KWORK=ab: the window in the B blocks, the hash in the A blocks. Out of line, so the rt_ab call gives
-// dispatch_slow no stack frame.
+// dispatch_slow no larger frame.
 __attribute__((noinline)) static void dispatch_window_ab(Cpu *c) {
     if (rt_ab()) __attribute__((musttail)) return W.fn(c);
     GuestFn f = host_lookup(c->pc);
@@ -222,12 +224,15 @@ __attribute__((noinline)) static void dispatch_window_ab(Cpu *c) {
     __attribute__((musttail)) return f(c);
 }
 
-// Host functions, and the fatal error. A separate tail call keeps the fast path below free of a stack frame.
-__attribute__((noinline)) static void dispatch_slow(Cpu *c) {
+// Host functions, and the fatal error. A separate tail call keeps the fast path below free of a stack frame. The host
+// function itself is a plain call: it has the platform's calling convention, this one that of lifted code.
+__attribute__((noinline)) static void RT_LIFTED dispatch_slow(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     uint64_t k = c->pc - RT_HOSTFN_BASE;   // W: what host_lookup returns for these addresses
     if (k < W.bytes && !(k & 15)) {
-        if (W.mode == 2) __attribute__((musttail)) return dispatch_window_ab(c);
-        __attribute__((musttail)) return W.fn(c);
+        if (W.mode == 2) dispatch_window_ab(c);
+        else W.fn(c);
+        return;
     }
     GuestFn f = g_ready ? host_lookup(c->pc) : NULL;
     // A jump through a register to the return address in x30 that is no function start: a return written as br.
@@ -237,26 +242,27 @@ __attribute__((noinline)) static void dispatch_slow(Cpu *c) {
     // x16 its caller's x30.
     if (!f && c->pc == c->x[30] && module_at(c->pc)) return;
     if (!f) dispatch_fail(c);
-    __attribute__((musttail)) return f(c);
+    f(c);
 }
 
 // A pending preempt request at an indirect call (a safe point: the guest state is all in Cpu). Out of line, so
 // rt_dispatch keeps no stack frame.
-static __attribute__((noinline)) void dispatch_preempt(Cpu *c) {
+static __attribute__((noinline)) void RT_LIFTED dispatch_preempt(CpuB *cb) {
     kern_checkpoint();
-    __attribute__((musttail)) return rt_dispatch(c);
+    __attribute__((musttail)) return rt_dispatch(cb);
 }
 
 // Jump to the guest address in c->pc. Always a tail call, so chains of indirect jumps keep the host stack flat. A
 // pending preempt request costs two loads and a branch to check.
-void rt_dispatch(Cpu *c) {
+void RT_LIFTED rt_dispatch(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     if (__builtin_expect(c->thread && kern_preempt_pending(c->thread), 0))
-        __attribute__((musttail)) return dispatch_preempt(c);
+        __attribute__((musttail)) return dispatch_preempt(cb);
     uint64_t i = __builtin_rotateright64(c->pc - D.lo, 2);
     uint32_t off = i < D.slots ? D.slot[i] : 0;
-    if (__builtin_expect(!off, 0)) __attribute__((musttail)) return dispatch_slow(c);
-    GuestFn f = (GuestFn)(D.anchor + off);
-    __attribute__((musttail)) return f(c);
+    if (__builtin_expect(!off, 0)) __attribute__((musttail)) return dispatch_slow(cb);
+    LiftedFn f = (LiftedFn)(D.anchor + off);
+    __attribute__((musttail)) return f(cb);
 }
 
 // A PLT stub bound at lift time (pltdirect.h RT_PLT_DIRECT) loaded a GOT word that is neither its bound function nor
@@ -269,11 +275,11 @@ __attribute__((noinline, cold)) static void plt_miss_log(const Cpu *c) {
            rt_guest_name(c->x[16], got, sizeof got), rt_guest_name(c->pc, to, sizeof to));
 }
 
-void rt_plt_miss(Cpu *c) {
+void RT_LIFTED rt_plt_miss(CpuB *cb) {
     static int logged;
     if (__atomic_load_n(&logged, __ATOMIC_RELAXED) < 16 && __atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 16)
-        plt_miss_log(c);
-    __attribute__((musttail)) return rt_dispatch(c);
+        plt_miss_log(rt_cpu(cb));
+    __attribute__((musttail)) return rt_dispatch(cb);
 }
 
 // The module ldr_load loaded for m (same name and base), or NULL: a mod plugin the loader left out, or no load at all
@@ -317,7 +323,7 @@ void rt_plt_check(void) {
 // traced function, before the game's code runs; the hot path stays as it is. 0 when a is no function start of the
 // table or fn lies out of the reach of a slot's 32-bit offset. A PLT stub bound at lift time (pltdirect.h) reaches its
 // function without the slot, so its calls are not rerouted; the traced plugin seeds are reached through rt_dispatch.
-int rt_dispatch_reroute(uint64_t a, GuestFn fn) {
+int rt_dispatch_reroute(uint64_t a, LiftedFn fn) {
     uint64_t i = (a - D.lo) >> 2;
     if (!g_ready || (a & 3) || a < D.lo || i >= D.slots || !D.slot[i]) return 0;
     uintptr_t f = (uintptr_t)fn;

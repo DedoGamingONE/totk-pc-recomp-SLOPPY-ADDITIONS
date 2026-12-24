@@ -55,6 +55,7 @@ Many rows below are developer tools that only act together with another setting 
 | `skip_fs` | Leaves out every draw whose fragment shader it names, in the form `skip_cs` takes: the 16 hex digits after `fs` in the `first draw vs ... fs ...` or `first vs ... fs ..., last vs ... fs ...` part of a pass-mark line of a lost device (fewer digits match every id that starts with them). [More](#skip_fs) | Whatever the skipped draws write is missing, so objects, effects or whole passes can be gone or black; remove the line once the test is done. | Risky |
 | `skip_vs` | As `skip_fs`, for the vertex shader: the 16 hex digits after `vs` in a pass-mark line. | As `skip_fs`. | Risky |
 | `speed_probe` | `1` adds the player's position and ground speed to the frame-rate line that `TOTK_TRACE=perf` prints every 120 presents. | Only adds log text; has no effect without `TOTK_TRACE=perf`. | Safe |
+| `world_state_log` (default `0`) | `1` logs a line each time what the particles follow changes: the hour, the weather type, the cave share, a menu that covers the picture, a pause. | Only adds log lines. | Safe |
 
 #### `barrier_merge`
 
@@ -136,6 +137,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `input` | `none` reports no input from the keyboard, mouse or controllers. | The game gets no controller input and the menu cursor stops following the mouse; `input_script` still applies. | Caution |
 | `input_script` | Path of a file with lines `<frame> <button> [hold]` or `<frame> LSTICK or RSTICK <x> <y> [hold]` that are ORed into the real input. | The game presses those buttons by itself; a file that cannot be opened is logged and ignored. | Caution |
 | `ragdoll_sites` (default `0`) | The patch sites behind the ragdoll button (`ragdoll_key`, `ragdoll_pad`); the runtime switches them on at the first press. | Nothing to set by hand. | Safe |
+| `anim_sites` (default `0`) | The patch site behind the animation player ([poses.md](poses.md)); the runtime switches it on when an animation is first played or `anim_no_idle` is turned on. | Nothing to set by hand. | Safe |
 | `ui_layout_sites` (default `0`) | The patch sites behind `ui_layout`; the runtime switches them on while a preset moves a panel. | Nothing to set by hand. | Safe |
 | `inv_cam_demo` (default `0`) | `<ms>`: with `inv_cam = 1`, each opening of the inventory steps the inventory camera through all its shots `<ms>` apart, one round, and saves a screenshot 15% into each glide and one once it has settled (`runtime/inv_cam.c` demo). | The camera moves by itself and screenshots are written; the cursor does not pick the shot until the round ends. | Caution |
 | `menu_test` | `<frame>[:<frames per page>]` opens the menu at that frame, shows each tab for 30 frames (or the given count), saves one screenshot per tab and closes the menu. | The menu opens by itself and screenshots are written. | Caution |
@@ -183,6 +185,10 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
 | `descend_own` (default `0`) | The port's own Descend, in development on game version 1.2.1 (`runtime/descend.c`): while aiming Ascend, a click of the left stick switches the aim down and the A prompt reads Descend. Ascend itself still goes up. While it is on, the built-in Descend (`descend`) stays off. | Takes effect at the next start. `0` leaves `descend` in charge. | Caution |
+| `anim_loop` (default `1`) | `1`: an animation chosen on the Poses page (Camera tab) repeats until it is stopped. `0`: it plays once, then the game's own takes over. [poses.md](poses.md) | Live. | Safe |
+| `anim_speed` (default `100`) | How fast the Poses page's animation plays, in percent: `10` to `300`. | Live. | Safe |
+| `anim_favorite` (default empty) | The animation `anim_key` and `anim_pad` play, by its name in the game's files. The Poses page writes it. | Live; a name the game has not loaded plays nothing. | Safe |
+| `anim_no_idle` (default `0`) | `1`: Link stands still instead of yawning, stretching or shaking his hand when left alone (runtime/anim_player.c). | Live. | Safe |
 | `fast_quick_menu` (default `0`) | `1`: faster quick menus (QOL tab). The weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go. Idea from the GameBanana mod Faster Quick Menu by Catzy123; the port makes its own edits. [More](#fast_quick_menu) | Off: the game's menu timing. Read at start; needs overlays from the current installer or `tools/make_romfs_patches.py`. | Safe |
 
 #### `fast_quick_menu`
@@ -233,7 +239,7 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 
 `1` fills the menu's Game, Actors page with a live list of every actor the game has loaded: name, distance from Link, type and health, sorted by a click on a column's head, with a search over the shown and the internal name and a filter by type. The health of a weapon, bow or shield is its uses. The chosen actor gets a ring with its name and distance on the screen and these tools:
 
-- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. A small idle movement such as breathing can go on.
+- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. Its animation stops with it, down to the ears and loose clothing. Hits do nothing to a frozen enemy, also not later: it takes damage again once it is let go, and its animation goes on from the same pose.
 - **Hide** stops drawing it and what it holds. It is still there and still acts.
 - **Move** puts it at typed coordinates or two metres from Link, with its own rotation.
 - **Delete** takes it out of the world, as the spawner takes its actors away. What the map places comes back when the game loads that place again.
@@ -309,6 +315,49 @@ Measured on 1.2.1 with ZGW and a 4K texture pack, the same four trips with each 
 The built-in Descend, on game versions 1.2.1 and 1.4.3 (QOL tab). While aiming Ascend, a click of the left stick switches the aim down: a green marker shows where Link comes out under the roof, floor or ground he stands on, the A prompt reads Descend (Depths, with a dimmer marker, over a route down to the Depths), and A goes there through the same preview as Ascend, where B returns. It is based on Ultimate Ascend (MIT): its patch files for 1.2.1 and 1.4.3 in `recomp/descend/` become the patch set `descend` of every build (`tools/exefs_patches.py` descend_lines), with the mod's new code lifted into the game, and the runtime stores the mod's words in main's zero gaps at start whether the setting is on or not (`runtime/mods.c` descend_apply), since only the set's code reads them. One word differs from the release: the Descend prompt takes the message id -3 instead of -1. The game redraws a prompt's text only on a new id and can hold -1 already, so the release's prompt could keep the layout's default text (Japanese "[長押し]"). `recomp/descend/README.md` names it. The switch takes effect at once (`runtime/ui/menu.cpp` qol_apply); the mod starts itself at its first input poll after the set goes on. With Ultimate Ascend installed as a mod that patches the same sites, the mod's copy runs while it is on and this setting does nothing.
 
 **Effect of changing it.** `0` is vanilla Ascend: no left-stick switch and no Descend prompt.
+
+## Online co-op
+
+Not finished, so the game does not show it: `online_tab = 1` adds the Online tab and the chat keys to the menu on 1.4.3. Without it none of the settings below do anything. How it works and how to test it: [online.md](online.md).
+
+| Setting | What it does | Effect of changing it | Safety |
+|---|---|---|---|
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts up to 3 guests on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_port` (default `5578`) | TCP port for hosting or joining a co-op session (1 to 65535). Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_name` (default `Player`) | Display name shown above your character to other players. | Online co-op only. | Caution |
+| `coop_name_color` (default `auto`) | Name and marker color as RRGGBB, or auto for a marker based on your name. | Online co-op only. | Caution |
+| `coop_voice` (default `0`) | Room voice. Enable to listen and hold Right Ctrl during gameplay to talk. | Online co-op only. | Caution |
+| `coop_mic_gain` (default `100`) | Microphone input gain in percent (0 to 400), applied before auto gain, compression and the limiter. | Online co-op only. | Caution |
+| `coop_agc` (default `1`) | Automatically adjust microphone gain toward speech level. Keeps quiet and loud mics even. | Online co-op only. | Caution |
+| `coop_compressor` (default `1`) | Compress loud peaks before the always-on limiter to keep speech even. | Online co-op only. | Caution |
+| `coop_gate` (default `0`) | Reduce quiet background audio between words. Uses the voice threshold. | Online co-op only. | Caution |
+| `coop_threshold` (default `3`) | Minimum average mic level as a percentage of full scale. Lower values pick up quieter sounds. | Online co-op only. | Caution |
+| `coop_activation` (default `0`) | Open your mic during focused gameplay and transmit above the threshold. Off uses Right Ctrl only. | Online co-op only. | Caution |
+| `coop_proximity` (default `0`) | Fade received voices between 10 and 60 metres. | Online co-op only. | Caution |
+| `coop_chat_key` (default `enter`) | Keys of online chat, used while another player is in the room: type a message, local on/off (text and voice reach only players within 60 metres), private on/off (only one player; each press picks the next), team on/off (only your team). Key names of the bind_ lines, or none. | Online co-op only. | Caution |
+| `coop_local_key` (default `k`) | Goes with `coop_chat_key`. | Online co-op only. | Caution |
+| `coop_private_key` (default `p`) | Goes with `coop_local_key`. | Online co-op only. | Caution |
+| `coop_team_key` (default `o`) | Goes with `coop_private_key`. | Online co-op only. | Caution |
+| `coop_quick_pad` (default `none`) | The same by gamepad combo, plus one that opens a list of ready-made messages (up and down choose, A sends, B leaves). Gamepad buttons joined by +, such as l+r+dpad_up or zl+zr+dpad_up, or none. | Online co-op only. | Caution |
+| `coop_local_pad` (default `none`) | Goes with `coop_quick_pad`. | Online co-op only. | Caution |
+| `coop_private_pad` (default `none`) | Goes with `coop_local_pad`. | Online co-op only. | Caution |
+| `coop_team_pad` (default `none`) | Goes with `coop_private_pad`. | Online co-op only. | Caution |
+| `coop_party_hud` (default `1`) | Show teammate health, distance and activity during co-op. | Online co-op only. | Caution |
+| `coop_arrows` (default `1`) | Point to teammates who are out of view, with their name and distance. | Online co-op only. | Caution |
+| `coop_ping_hud` (default `always`) | Show every player's ping to the room during play, with a warning for connection problems: off, problems (only while something is wrong) or always. | Online co-op only. | Caution |
+| `coop_progress` (default `0`) | Shared progress (experimental): quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good, so back it up first. Everyone must enable it. | Online co-op only. | Caution |
+| `coop_rescue` (default `0`) | Allow teammates to revive you in a player-hosted room when everyone opts in. | Online co-op only. | Caution |
+| `coop_trading` (default `0`) | Stackable material trading (experimental): reviewed offers with both players confirming. Everyone must enable it. | Online co-op only. | Caution |
+| `coop_duel` (default `0`) | Player duels (experimental): other players' melee strikes and arrows hurt this Link, with shield blocks and no deaths. Only this game's setting counts: a player without it cannot be hit. Both players must enable it to hit each other. | Online co-op only. | Caution |
+| `coop_team` (default `none`) | Team: players of the same one cannot hurt each other in duels, wear its color on their names and map markers, and have a chat of their own. none, red, blue, green or yellow. | Online co-op only. | Caution |
+| `coop_bump` (default `0`) | Player bumping (experimental): other players' copies block this Link, so you can bump into each other. Both players must enable it for mutual bumping. | Online co-op only. | Caution |
+| `coop_mic` | Voice device names. Empty uses the system default. Game sound has its own output. | Online co-op only. | Caution |
+| `coop_output` | Goes with `coop_mic`. | Online co-op only. | Caution |
+| `coop_character` (default `link`) | Character other players see you as (and you play as when character models are installed): link, zelda, zelda_dress, riju, tulin, purah, teba, yona or mineru. | Online co-op only. | Caution |
+| `coop_password` | Optional room password checked on join (hashed before sending, never logged). Leave empty for no password. | Online co-op only. | Caution |
+| `coop_local_only` (default `0`) | When hosting, bind only to 127.0.0.1 so only local games on this PC can connect (1 = loopback only, 0 = all interfaces). | Online co-op only. | Caution |
 
 ## Input
 
@@ -840,7 +889,7 @@ offsets below are the ones that version's patch table patches.
 | `cheat_food` (default `0`) | Patch set `native_food`, 1.2.1 main+0x1A6D2C0 and main+0x1A6D3D0 (1.4.3 main+0x20B3ABC and 0x20B3B98): a food use asks for 0 items and always takes the branch that skips the removal. | `1` makes eating free; `0` runs the game's own code and eating consumes the dish. | Safe |
 | `cheat_free_shopping` (default `0`) | Patch set `native_shopping`, 1.2.1 main+0x1E8B2A0 (1.4.3 main+0x250767C): the purchase price the shop computes becomes 0. | `1` buys and sells with no rupee cost (the amount paid is 0); `0` runs the game's own price. | Safe |
 | `cheat_battery` (default `0`) | Patch set `native_battery`, 1.2.1 main+0xB96074 and main+0xB960EC (1.4.3 main+0x78251C and 0x782568): the battery store keeps the full charge instead of the drained one. | `1` keeps the Zonai battery from being spent (devices and vehicles stay powered); `0` runs the game's own drain. | Safe |
-| `cheat_damage` (default `0`) | Patch sets `native_damage_2`, `native_damage_4`, `native_damage_10` and `native_damage_30`, 1.2.1 main+0x9FA138 and main+0x9FA174: the outgoing damage scale becomes 2, 4, 10 or 30. | `2`/`4`/`10`/`30` multiplies the damage your weapons deal; only one multiplier is active at a time, `0` runs the game's own scale. The value is a selector in the Cheats tab. | Safe |
+| `cheat_damage` (default `1`) | Patch set `damage_dealt`, 1.2.1 main+0x9FA178 (1.4.3 main+0x335CA4): the attack multiplier of Link's status effects is multiplied by this number as it is stored. | `0.1`-`100` times the damage Link deals, on top of attack meals and armour bonuses; `1` (and `0`, the old "off") is the game's own. | Safe |
 | `cheat_timestop` (default `0`) | Patch set `native_timestop`, 1.2.1 main+0xB3920C: the clock's delta read becomes `nop`, so the world clock stands still. | `1` stops time: the world's clock and the events timed by it do not advance; `0` runs the game's own clock. | Caution |
 | `cheat_fall_damage` (default `0`) | Patch set `native_fall_damage`, 1.2.1 main+0x9E442C: the fall check always takes the branch that skips the damage and the landing reaction. | `1` makes falls harmless (`cbnz` becomes `b`); `0` runs the game's own check. | Safe |
 | `cheat_stealth` (default `0`) | Patch set `native_stealth`, 1.2.1 main+0x695E28 and main+0x699360: the noise/stealth factor becomes `0.0` at the two places it is computed. | `1` keeps enemies from noticing you; `0` runs the game's own factor. | Safe |
@@ -871,13 +920,29 @@ offsets below are the ones that version's patch table patches.
 | `cheat_blood_moon` (default `0`) | Patch set `native_blood_moon`, 1.2.1 main+0x280A5D8: blood moon timer becomes -1.0. | `1` triggers a Blood Moon on the next check; turn back to `0` afterwards. | Caution |
 | `cheat_shield_surf` (default `0`) | Patch set `native_shield_surf`, 1.2.1 main+0x1D81A68 (1.4.3 main+0x240CBF8): the shield-surf friction multiplier is stored as 0.0. | `1` lets shield surfing keep its speed on any shield; `0` restores normal friction. | Safe |
 | `cheat_mask` (default `0`) | Patch set `native_mask`, 1.2.1 main+0xAD9AD4 and 0xAD9ADC (1.4.3 main+0x48ED64 and 0x48ED6C): every mask an enemy honours counts as worn in its `IsMaskTarget` check. | `1` makes monsters that fall for Majora's Mask leave you alone until you hit them; `0` restores normal aggression. Bosses are unaffected. | Safe |
+| `cheat_fairies` (default `0`) | Patch set `native_fairies`, 1.2.1 main+0x1701718 (1.4.3 main+0x1CD7FD0): the call that takes a used fairy out of the pouch becomes `nop`. | `1`: a fairy that saves Link stays in the pouch; `0`: it is used up. | Safe |
+| `cheat_no_fairy` (default `0`) | Patch set `native_no_fairy`, 1.2.1 main+0xE48134 (1.4.3 main+0x1D0BF34): the test for a fairy that can help always says no. | `1`: Link is defeated at zero hearts even with fairies, which stay in the pouch; `0`: a fairy saves him. | Safe |
+| `cheat_arrow_materials` (default `0`) | Patch set `native_arrow_materials`, 1.2.1 main+0x1736C68, main+0x17370B4, main+0x16CE76C and main+0x16CE8DC (1.4.3 main+0x1D1FA58, main+0x1D1FFD4 and main+0x1C95A2C): the call that takes the material as it goes on the arrow does not run, and the calls that give it back when it comes off unused skip that same one. | `1`: materials put on arrows are not used up, also with `auto_attach`; at least one must be in the pouch; `0`: one per arrow. | Safe |
 | `cheat_attack_speed` (default `0`) | Patch sets `native_attack_speed_1_5` and `native_attack_speed_2`, 1.2.1 main+0x62E868 (1.4.3 main+0x41CA28). | `1.5` or `2` multiplies melee attack speed; `0` restores normal speed. | Safe |
 | `cheat_day_length` (default `0`) | Patch sets `native_day_length_2`, `_3` and `_4`, 1.2.1 main+0xB3920C (1.4.3 main+0x68C15C). | `2`/`3`/`4` slows the world clock; `0` restores normal day length. | Caution |
+| `damage_taken` (default `1`) | Patch set `player_life` (runtime/player_cheats.c), 1.2.1 main+0x64B490 (1.4.3 main+0x4403A0): the damage of the frame is multiplied before Link's life component takes it. Parts under a quarter heart add up over hits. | `0`-`10` times the damage Link takes; at `0` hits still knock him back. | Safe |
+| `health_regen` (default `0`) | runtime/player_cheats.c, the same site: out of combat, Link's life grows by this many quarter hearts a second of play. | `0` off, up to `40`; hearts broken by gloom stay broken. | Safe |
+| `health_regen_delay` (default `5`) | runtime/player_cheats.c: how many seconds after the last hit on Link or on an enemy `health_regen` starts. | `0`-`60`. | Safe |
+| `drop_copies` (default `0`) | Patch set `player_drop`, 1.2.1 main+0xCD74E8, 0x1A66454, 0x1A66D4C and 0x1A674E0 (1.4.3 main+0x8998DC, 0x20A57F4, 0x20A6190 and 0x20A69BC): when you drop the materials Link holds, or a weapon, bow or shield from the inventory, the actor spawner makes this many more in front of him. Copied gear is new, with the same material fused to it and without its bonus. | `0`-`20`. | Safe |
 | `world_time` (default `game`) | runtime/world_env.c: the world manager's setTime (1.2.1 main+0x1B576E4, 1.4.3 main+0x21CD794), the setter of the game's ExecuteWmSetTime node, once per change or new world; patch set `world_time_hold` (the clock step's load at 1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C, becomes `fmov s8/s9, wzr`) while the value is not `game`. | `0`-`23` sets that hour and holds it; `hold` stops the clock where it is; `game` lets it run. | Safe |
 | `world_weather` (default `game`) | runtime/world_env.c: setWeather (1.2.1 main+0x1E0D604, 1.4.3 main+0x21D0798), the setter of OneShotWmSetWeatherForFlowchart, asked again once a second; resetWeather (1.2.1 main+0x1E0D714, 1.4.3 main+0x21D0814) on `game`. | `clear`, `cloudy`, `rain`, `heavy_rain`, `snow`, `heavy_snow`, `thunderstorm`, `thunder_rain` or `sunshower` holds that weather everywhere; `game` hands it back to the forecast. | Safe |
 | `world_blood_sky` (default `0`) | runtime/world_env.c: setBloodyMoonRate (1.2.1 main+0x1E0889C, 1.4.3 main+0x21CFD94), the setter of the cutscene node ExecuteWmSetBloodyMoonTransitionForTimeline; resetBloodyMoonRate (1.2.1 main+0x1E088FC, 1.4.3 main+0x21CFDE8) at `0`. | `1`-`100` blends that share of the Blood Moon's sky palette in; the Blood Moon event, its respawn and cutscene, do not start. | Safe |
-| `spawn_count` (default `1`) | runtime/spawner.c: how many actors one spawn of the Cheats tab's Spawn group makes, side by side ([spawner.md](spawner.md)). | `1`-`20`. | Safe |
-| `spawn_distance` (default `4`) | runtime/spawner.c: how far in front of Link spawned actors appear, in metres. | `1`-`30`. | Safe |
+| `spawn_count` (default `1`) | runtime/spawner.c: how many actors one spawn of the Cheats tab's Spawn group makes, in rows of ten ([spawner.md](spawner.md)). | `1`-`100`. | Safe |
+| `spawn_distance` (default `4`) | runtime/spawner.c: how far in front of Link or the free camera spawned actors appear, in metres. | `1`-`30`. | Safe |
+| `random_enemies`, `random_bosses`, `random_items`, `random_weapons`, `random_sizes` (default `0`) | runtime/randomizer.c: at start, the overworld's placement files get other actors, contents and sizes ([randomizer.md](randomizer.md)). | `1` on, from the next start. The save remembers what was defeated or picked up. | Caution |
+| `random_seed` (default `1`) | runtime/randomizer.c: the number the changes are drawn from. | `0`-`999999`; the same number gives the same world. | Safe |
+| `spawn_size` (default `100`) | runtime/spawner.c: the size of spawned actors, in percent of their own. | `10`-`1000`. Extreme sizes can move oddly. | Safe |
+| `spawn_place` (default `link`) | runtime/spawner.c start_job: where spawned actors appear. | `link` in front of Link, `camera` in front of the free camera, `spot` at `spawn_spot`. | Safe |
+| `spawn_spot` (default `0 0 0`) | runtime/spawner.c start_job: the coordinates for `spawn_place = spot`. | East, north and height as the game's map shows them. | Safe |
+| `spawn_offset_right`, `spawn_offset_up`, `spawn_offset_forward` (default `0`) | runtime/spawner.c start_job: shifts the place, in metres; at coordinates east, up and north. | `-100`-`100`. | Safe |
+| `spawn_health` (default `0`) | runtime/spawner.c keep_health: the life written into a spawned actor. | `1`-`99999`; `0` leaves the actor's own. | Safe |
+| `anim_key` (default `none`) | runtime/input.c: the key that plays the favorite animation or stops the one that plays ([poses.md](poses.md)). | A key name as for the other port hotkeys; `none` for none. | Safe |
+| `anim_pad` (default `none`) | runtime/input.c: the gamepad combo that does the same. | `none`, `l+r+north` or `zl+zr+north`. | Safe |
 | `spawn_again_key` (default `insert`) | runtime/input.c: the key that spawns the last setup again in play. | A key name as for the other port hotkeys; `none` for none. | Safe |
 | `spawn_again_pad` (default `none`) | runtime/input.c: the gamepad combo that spawns the last setup again in play. | `none`, `l+r+north` or `zl+zr+north`. | Safe |
 | `world_time_hold` (default `0`) | Patch set `world_time_hold`, switched by runtime/world_env.c while `world_time` is not `game` (the Time stop and Day length sets of the same site are off meanwhile). | The world code switches this set itself, so a value here is replaced. | Unknown |

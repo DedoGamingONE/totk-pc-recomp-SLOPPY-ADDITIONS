@@ -253,7 +253,7 @@ extern uintptr_t __asan_shadow_memory_dynamic_address;
 uintptr_t __asan_shadow_memory_dynamic_address;
 
 // ---- calls from the copies and from our function
-static GuestFn copy_at(uint64_t pc) {
+static LiftedFn copy_at(uint64_t pc) {
     int lo = 0, hi = ncopies;
     while (lo < hi) {
         int m = (lo + hi) / 2;
@@ -286,36 +286,38 @@ __attribute__((noinline)) static int host_memcpy(Check *k, Cpu *c) {
     if (!k->log) return 0;   // more than the check keeps: the check has ended
     if (k->mode == LIFTED) {
         set_current(NULL);
-        rt_dispatch(c);
+        rt_dispatch(CPUB(c));
         set_current(k);
     } else memmove((void *)(uintptr_t)dst, (const void *)(uintptr_t)src, n);
     return 1;
 }
 
-void rt_replace_dispatch(Cpu *c) {
+void RT_LIFTED rt_replace_dispatch(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     Check *k = current();
     if (k && k->c == c && k->log && host_memcpy(k, c)) return;
     if (k && k->c == c && k->log) {
-        GuestFn f = copy_at(c->pc);
-        if (f) __attribute__((musttail)) return f(c);
+        LiftedFn f = copy_at(c->pc);
+        if (f) __attribute__((musttail)) return f(cb);
         if (c->pc == c->x[30] && c->pc != RT_RET_HOST) return;   // a return written as br (dispatch.c dispatch_slow)
         const char *why = no_copy(k, c->pc);
         k->foreign = 1;
         if (k->mode != LIFTED) leave(k, why);
         abandon(k, why);
     }
-    __attribute__((musttail)) return rt_dispatch(c);
+    __attribute__((musttail)) return rt_dispatch(cb);
 }
 
 // ---- one call
-static int run(Check *k, int mode, GuestFn fn) {   // 1 when it returned
+static int run(Check *k, int mode, LiftedFn copy, GuestFn ours) {   // the one that is given; 1 when it returned
     k->mode = mode;
     k->why = NULL;
     k->foreign = 0;
     k->log = log_take();
     set_current(k);
     int back = plat_jmp_save(&k->out);
-    if (!back) fn(k->c);
+    if (!back && copy) copy(CPUB(k->c));
+    else if (!back) ours(k->c);
     if (k->log) set_current(NULL);   // else abandon did, maybe on another host thread
     return !back;
 }
@@ -401,15 +403,15 @@ static void check(Cpu *c, int n) {
     State *s = &S[n];
     uint64_t call = bump(&s->s.calls);
     if (every > 1 && call > 256 && call % every) {   // no check is running here: its copies call no f_<addr>
-        r->lifted(c);
+        r->lifted(CPUB(c));
         return;
     }
     Cpu entry = *c, lifted, ours;
     Check k = {.c = c, .frame = (uintptr_t)__builtin_frame_address(0)};
-    GuestFn copy = copy_at(r->addr);
+    LiftedFn copy = copy_at(r->addr);
     if (!copy) rt_fatal("replace check: %s has no copy", r->name);
 
-    run(&k, LIFTED, copy);
+    run(&k, LIFTED, copy, NULL);
     if (!k.log) {   // abandoned: that was the real call
         note_skip(r, s, k.why);
         return;
@@ -424,7 +426,7 @@ static void check(Cpu *c, int n) {
                "replace it: %s", r->name, own);
 
     *c = entry;
-    int returned = run(&k, OURS, r->ours);
+    int returned = run(&k, OURS, NULL, r->ours);
     const char *why = k.why;
     char stopped[sizeof k.text];
     if (why) snprintf(stopped, sizeof stopped, "%s", why), why = stopped;
@@ -442,7 +444,7 @@ static void check(Cpu *c, int n) {
     if (diff[0]) {
         char again[400];
         *c = entry;
-        int ok = run(&k, AGAIN, copy);
+        int ok = run(&k, AGAIN, copy, NULL);
         log_undo(k.log);
         unstable = !ok || registers_differ(r, &lifted, c, &lifted, again, sizeof again) ||
                    memory_differs(r, entry.sp, first, k.log, "first", "again", again, sizeof again);

@@ -29,6 +29,7 @@
 #include "vk_color_grade.h"
 #include "vk_dlaa.h"
 #include "vk_exec.h"
+#include "coop_core.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_pass.h"
@@ -838,6 +839,7 @@ static VkProfScope prof_pass_scope(const VkExec *ex) {
 
 void vk_exec_pass_begin(VkExec *ex) {
     if (ex->in_pass) return;
+    coop_view_pass(ex);   // co-op name tags: the G-buffer depth is complete once a pass on another depth target begins
     resolve_rt(ex);
     vk_msaa_pre_pass(ex);   // resolves dirty MSAA companions this pass cannot attach (vk_msaa.c)
     vk_fx_pass_begin(ex);   // contact shadows, the scene effects (AO, SSRT, DoF), DLAA: the hooks of vk_pass.c

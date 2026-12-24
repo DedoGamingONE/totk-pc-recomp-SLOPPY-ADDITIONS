@@ -281,13 +281,12 @@ or entries that mix instruction writes with other opcodes.
 
 ## The second tranche (M5): the multi-value switches
 
-Six more effects from the same 1.2.1 cheat file. Three are plain switches (`cheat_timestop`, `cheat_fall_damage`,
-`cheat_stealth`); the other three have variants, and each is **one setting** whose values are the variants (D2), drawn
+Five more effects from the same 1.2.1 cheat file. Three are plain switches (`cheat_timestop`, `cheat_fall_damage`,
+`cheat_stealth`); the other two have variants, and each is **one setting** whose values are the variants (D2), drawn
 as a selector in the Cheats tab:
 
 | setting | values | sets (1.2.1 sites) |
 |---|---|---|
-| `cheat_damage` | `0`, `2`, `4`, `10`, `30` | `native_damage_2`/`_4`/`_10`/`_30`: main+0x9FA138 and 0x9FA174 (the damage scale) |
 | `cheat_glider` | `0`, `1.5`, `2`, `3` | `native_glider_1_5`/`_2`/`_3`: main+0x1D6EDEC, 0x1D6EDF0 and 0x1D6EE0C (the glider's final step) |
 | `cheat_pickup` | `0`, `2`, `4`, `8` | `native_pickup_2`/`_4`/`_8`: main+0x162A408 (the pickup count) |
 
@@ -299,6 +298,39 @@ the hidden `TOTK_CHEAT_<EFFECT>_<VALUE>` keys exist only for the generated code.
 | `cheat_timestop` | `native_timestop` | main+0xB3920C, `bd403e68` → `d503201f` (the clock's delta read becomes `nop`) |
 | `cheat_fall_damage` | `native_fall_damage` | main+0x9E442C, `35ffed88` → `17ffff6c` (`cbnz` → `b`: always skip the damage) |
 | `cheat_stealth` | `native_stealth` | main+0x695E28 and 0x699360, the noise factor → `1e2703e0` (0.0) |
+
+## Link and enemies (runtime/player_cheats.c)
+
+The top group of the Cheats tab. Its patch sets are on only while a row needs them; the module switches them once a
+frame (`player_cheats_frame`).
+
+| row | setting | set | 1.2.1 | 1.4.3 |
+|---|---|---|---|---|
+| Damage dealt | `cheat_damage`, 0.1-100 | `damage_dealt` | main+0x9FA178 | main+0x335CA4 |
+| Damage taken | `damage_taken`, 0-10 | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Slow healing | `health_regen`, `health_regen_delay` | `player_life` | the same | the same |
+| Copies of dropped items | `drop_copies`, 0-20 | `player_drop` | main+0xCD74E8, 0x1A66454, 0x1A66D4C and 0x1A674E0 | main+0x8998DC, 0x20A57F4, 0x20A6190 and 0x20A69BC |
+| Hearts now, Heart containers, Heal, Defeat Link, Defeat all enemies nearby | none, they act at once | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Stamina now, Stamina wheels, Heal | none | `player_stamina` | main+0x9E6528 | main+0x318B28 |
+
+- **Damage dealt** multiplies the attack multiplier of Link's status effects as the game stores it, so attack meals and
+  set bonuses still count. It took the place of the four fixed sets of the cheat file (2x, 4x, 10x, 30x), which
+  replaced that multiplier; their values in `totk.ini` still work, and `0` still means the game's own damage.
+- **Life** is one component every actor has (on 1.2.1 its update is main+0x64B264, on 1.4.3 main+0x4400B0). The site has
+  the sum of the frame's damage in a register. `Player` gets it multiplied; enemies get a deadly sum while "Defeat all
+  enemies nearby" runs (1.5 s). Hearts are set in the component's values, which the update then stores in the save's
+  data itself.
+- **Limits:** heart containers are whole hearts from 3 to 40, never fewer than the hearts gloom has broken plus one;
+  stamina is 1 to 3 wheels in fifths; both are values the game itself can reach.
+- **Bosses:** the enemies whose names hold `DungeonBoss`, `MiddleBoss`, `Ganon`, `Dragon_` or `Assassin_Boss` are left
+  alone: a story step waits for the stages of their fights.
+
+Three plain switches of the native group came with it: `cheat_fairies` (set `native_fairies`, main+0x1701718; 1.4.3
+main+0x1CD7FD0), `cheat_no_fairy` (`native_no_fairy`, main+0xE48134; main+0x1D0BF34) and `cheat_arrow_materials`
+(`native_arrow_materials`, main+0x1736C68, 0x17370B4, 0x16CE76C and 0x16CE8DC; main+0x1D1FA58, 0x1D1FFD4 and 0x1C95A2C).
+
+Tests: an input script's `CHEAT heal`, `kill`, `enemies`, `life <quarters>`, `max_life <quarters>`, `stamina <n>` and
+`max_stamina <n>` lines ask for the same as the rows, and `TOTK_PLAYER_CHEATS_LOG=1` logs Link's hearts and all damage.
 
 ## Unlimited amiibo (M14)
 
@@ -337,7 +369,7 @@ All 13 sets are verified by `recomp/patches.py` at lift time (the original word 
 ### The second tranche on 1.4.3
 
 The same 13 sets in `recomp/patches-v143.txt` (2026-12-10), every original word read from the 1.4.3 main and matching.
-Time stop, stealth and the damage multipliers are the 1.4.3 cheat file's own sites and words. That file has no fall
+Time stop and stealth are the 1.4.3 cheat file's own sites and words. That file has no fall
 damage or pickup cheat, and its glider cheat rewrites a constant while A is held instead, so those three were found by
 their code:
 
@@ -345,7 +377,6 @@ their code:
 |---|---|---|
 | `cheat_timestop` | main+0x68C15C, `bd403e69` → `d503201f` | cheat 54 of the 1.4.3 file |
 | `cheat_stealth` | main+0x4C4D14 (`1e204100`) and 0x4CB9BC (`1e200c20`) → `1e2703e0` | cheat 6 |
-| `cheat_damage` | main+0x335C40 (`1e2e1008`) and 0x335CA0 (`bd400008`) → `fmov s8, #2/4/10/30` | cheats 13 to 16 |
 | `cheat_glider` | main+0x23F9FA0, 0x23F9FA4 and 0x23F9FC0, the 1.2.1 words | the same twelve instructions around the glider's clamp |
 | `cheat_pickup` | main+0x209E6FC, `52800021` → `mov w1, #2/4/8` | the same load between the hashes 0x22344481 and 0xe1754905 |
 | `cheat_fall_damage` | main+0x313F20, `34000e68` (`cbz w8, 0x3140ec`) → `d503201f` | the fall state byte +0x56d, stored and compared with 1 as on 1.2.1 |
