@@ -610,9 +610,16 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
         opt_focus_key(id);
         return ROW_ACT_NONE;
     }
-    if (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()) {
+    // The cursor went to another row, or the mouse was pressed anywhere else (a tab or a button takes no cursor). That
+    // sets a value as Enter does. A row that takes words needs Enter, A or a click on it, as setting one may act at once
+    // (the spawner's name row makes the actor), so there the text is dropped.
+    const bool clicked_away = ImGui::IsMouseClicked(0) &&
+                              !ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    if (!ImGui::IsItemFocused() || clicked_away) {
         g_ui.editor.active_id[0] = 0;
-        return ROW_ACT_NONE;
+        if (takes_name || strchr(allowed_extra, ' ') || !g_ui.editor.text[0]) return ROW_ACT_NONE;
+        snprintf(out, cap, "%s", g_ui.editor.text);
+        return ROW_ACT_COMMIT;
     }
 
     size_t len = strlen(g_ui.editor.text);
@@ -643,6 +650,8 @@ static int draw_editable_row(const char *id, const char *label, const char *desc
     if (act == ROW_ACT_PRESS && strchr(allowed_extra, ' ') && ImGui::IsKeyDown(ImGuiKey_Space)) act = ROW_ACT_NONE;
     bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
     if (act != ROW_ACT_PRESS && !enter) return ROW_ACT_NONE;
+    // The second click of a double-click: the first one opened the entry, so an empty one stays open.
+    if (len == 0 && ImGui::IsMouseReleased(0)) return ROW_ACT_NONE;
 
     g_ui.editor.active_id[0] = 0;
     if (len == 0) return ROW_ACT_NONE;

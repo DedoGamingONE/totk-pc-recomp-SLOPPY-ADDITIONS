@@ -516,6 +516,60 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "Applies at once.",
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
+    [UI_MENU_GRP_VFOG] = "Volumetric fog",
+    [UI_MENU_GRP_SKYCOLOR] = "Sky color",
+    [UI_MENU_GRP_ENVCOLOR] = "Environment color",
+    [UI_MENU_VFOG] = "Volumetric fog",
+    [UI_MENU_VFOG_DESC] = "Fog that lies over the ground and that light shines into: the sun stands in it in shafts "
+                          "and lamps, fires and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
+                          "off.",
+    [UI_MENU_VFOG_HEIGHT] = "Fog height",
+    [UI_MENU_VFOG_HEIGHT_DESC] = "How far up the fog reaches above the ground the character stands on, in meters. "
+                                 "Low values keep it at knee height; high values fill the valley.",
+    [UI_MENU_VFOG_START] = "Clear distance",
+    [UI_MENU_VFOG_START_DESC] = "How far from the camera the fog begins, in meters. 0 starts it right in front of "
+                                "you.",
+    [UI_MENU_VFOG_SUN] = "Sunlight in the fog",
+    [UI_MENU_VFOG_SUN_DESC] = "How strongly the sun and moon light the fog. Higher makes the shafts stand out; 0 "
+                              "leaves only the light of the sky.",
+    [UI_MENU_VFOG_LAMPS] = "Lamps in the fog",
+    [UI_MENU_VFOG_LAMPS_DESC] = "How strongly the game's own torches, lanterns and fires glow in the fog. The nearest "
+                                "ones do; 0 turns their glow off.",
+    [UI_MENU_VFOG_TINT] = "Fog tint",
+    [UI_MENU_VFOG_TINT_DESC] = "How strongly the fog takes the color below. 0 keeps the color of the light around "
+                               "it.",
+    [UI_MENU_VFOG_HUE] = "Fog tint: hue",
+    [UI_MENU_VFOG_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, "
+                              "180 cyan, 240 blue, 300 magenta.",
+    [UI_MENU_CLOUD_SHADOWS] = "Cloud shadows",
+    [UI_MENU_CLOUD_SHADOWS_DESC] = "Shadows of drifting clouds on the land. The game shows them only in clear weather; 0 leaves that as "
+                                   "it is. Up to 100 they also show under a cloudy sky; above 100 they are darker and wider "
+                                   "in every weather.",
+    [UI_MENU_SKY_BRIGHT] = "Sky brightness",
+    [UI_MENU_SKY_BRIGHT_DESC] = "How bright the sky and the haze over far land are. The shade on the land follows "
+                                "it a little, because the sky lights it. 100 is the game's own.",
+    [UI_MENU_SKY_SAT] = "Sky saturation",
+    [UI_MENU_SKY_SAT_DESC] = "How strong the colors of the sky and the haze are: 0 makes them gray, 100 is the "
+                             "game's own.",
+    [UI_MENU_SKY_TINT] = "Sky tint",
+    [UI_MENU_SKY_TINT_DESC] = "How strongly the sky and the haze take the color below. 0 keeps the game's colors; "
+                              "100 makes the whole sky that color.",
+    [UI_MENU_SKY_HUE] = "Sky tint: hue",
+    [UI_MENU_SKY_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
+    [UI_MENU_ENV_BRIGHT] = "Environment brightness",
+    [UI_MENU_ENV_BRIGHT_DESC] = "How bright sunlight, moonlight and the light in the shade are on the land and "
+                                "everything on it. Lamps, fires and glowing things stay as they are. 100 is the "
+                                "game's own.",
+    [UI_MENU_ENV_SAT] = "Environment saturation",
+    [UI_MENU_ENV_SAT_DESC] = "How strong the color of that light is: 0 makes it white, 100 is the game's own, more "
+                             "deepens sunsets and blue shade.",
+    [UI_MENU_ENV_TINT] = "Environment tint",
+    [UI_MENU_ENV_TINT_DESC] = "How strongly that light takes the color below. 0 keeps the game's colors; 100 lights "
+                              "the whole land in that color.",
+    [UI_MENU_ENV_HUE] = "Environment tint: hue",
+    [UI_MENU_ENV_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
     [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
     [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "
@@ -1912,6 +1966,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
     [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
         "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_KEY] = "Hood up / down key",
+    [UI_MENU_HOOD_KEY_DESC] = "A key or mouse button that lowers or raises the Hylian Hood, in play, as Cece in Hateno Village "
+        "does. None by default. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_PAD] = "Hood up / down button",
+    [UI_MENU_HOOD_PAD_DESC] = "Gamepad combo that lowers or raises the Hylian Hood, as the key does. The game does not see "
+        "the combo's buttons while they are held together. Off by default.",
+    [UI_MENU_HOOD_NONE] = "Only the Hylian Hood can be lowered",
     [UI_MENU_PAUSE_KEY] = "Pause the world key",
     [UI_MENU_PAUSE_KEY_DESC] = "A key or mouse button that freezes the world: Link, enemies, physics, weather, effects and "
         "sound. The free camera and this menu keep working. Press it again to go on. Off by default.",

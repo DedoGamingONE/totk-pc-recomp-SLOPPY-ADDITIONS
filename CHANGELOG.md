@@ -96,6 +96,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
   empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
   conversations through.
+- **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
+  a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
+  work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
 - **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
   shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
   after a teleport are normal.
@@ -107,6 +110,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Cheaper calls inside the game code:** the calls between the game's own functions do less work, about 5 % fewer processor
   instructions in the busiest code on 1.2.1 and 1.4.3. Frame rates have not been compared yet. Setup rebuilds the game's
   code once for it.
+- **No more line across Zelda's forehead with Cel shading off:** the skin's shine stepped in a hard line above the
+  brows, down the middle of the forehead and around the nose, brighter on one side and moving with the sun. Skin
+  shine now has 48 levels instead of 7, and the recomp no-cel-shading changes for ZGW's Zelda blend it over her face
+  and body, across the seams of ZGW's texture layout. Setup makes the new skin maps the next time it runs; until then
+  the old ones keep working. Thanks to death0425 for the report.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.
@@ -121,6 +129,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
   textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
   and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
@@ -142,7 +153,8 @@ The latest setup includes the features below. Each dated entry records what chan
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
-  Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
+  Type an exact value on any slider or number row; it shows the range it takes. Enter, a click elsewhere or moving to
+  another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
   It replaces the old menu. ([guide](docs/menu.md))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
@@ -287,6 +299,16 @@ The latest setup includes the features below. Each dated entry records what chan
   (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
 - **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
   stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
+- **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
+  through a cave's mouth, and torches, lanterns, campfires and your placed lights glow. Set its strength, height, clear
+  distance, sunlight, lamps and tint under
+  *F1 › Graphics › Sky and weather*. Off by default (`vfog`).
+- **Cloud shadows in every weather:** the game's drifting cloud shadows can also show under a cloudy sky, and darker than
+  the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
+- **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
+  land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
 ## 1.8.0 — 2026-12-23
 

@@ -35,9 +35,15 @@ enum {
     VK_C9_FOG_NEAR = 19,   // rows 19..21: the other distance layer
     VK_C9_FOG_SKY = 26,    // rows 26, 27: the sky haze; [26].x its slope over distance, [27].z its opacity
     VK_C9_FOG_HEIGHT = 30, // rgb and opacity of the height fog; its ramp is row 29, its fade-in over distance row 28
+    VK_C9_FOG_HEIGHT_COPY = 10,   // rgb: the height fog's colour once more
     VK_C9_FOG_LOW = 68,    // rgb and opacity of a second height layer; its ramp is row 69
     // The environment block (fragment slot 10, c13 in the shader dumps), 0x3a0 bytes
     VK_C13_BYTES = 0x3a0,
+    VK_C13_BYTES_143 = 0x370,   // on 1.4.3: three rows less, all of them between rows 39 and 49; rows 0 to 39 are the same
+    VK_C13_CLOUDS = 1,     // [1].z: added to the map of cloud shadows the sun's light goes through (0 none .. 1 all of it):
+                           // 0 in clear weather, so clouds cast shadows, and 1 under a closed sky, so none show
+    VK_C13_FAR_AMBIENT = 38,   // rows 38, 39 rgb: the light in the shade far from the camera; near it that light is the
+                           // environment cube's times [37].x
     VK_C13_OCC_CURVE = 49, // the curve the lighting shaders put a surface's baked occlusion through (occ_curve)
 };
 
@@ -73,6 +79,8 @@ void vk_frame_read_env(uint64_t c13, VkFrame *f);
 // depth then reads as d * zfar, as every effect read it before). depth_near = 0 gives 0 always and depth_near = ab
 // in the A blocks of an A/B run, to compare the two readings in one start of the game.
 float vk_depth_near(float znear);
+// A tint as a colour factor of brightness 1: hue 0..360 (0 red, 120 green, 240 blue), amount 0 (white) to 1 (the full hue)
+void vk_frame_tint(float hue, float amount, float rgb[3]);
 // A world direction as the game's environment cube takes it, and a view-space direction in the world
 void vk_frame_view_to_world(const VkFrame *f, const float v[3], float out[3]);
 

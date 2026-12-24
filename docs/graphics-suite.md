@@ -208,6 +208,56 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Volumetric fog
+
+Fog that lies over the ground and that light shines into (`runtime/vk_vfog.c`, shaders `vfog_march.comp` and
+`vfog_apply.comp`). The game's own fog is a colour laid over things by their distance and has its own *Fog* setting;
+both can be on.
+
+- At a quarter of the scene's size each pixel walks its view ray: 32 steps through the first 160 m, finer near the
+  camera, then 8 long ones up to 4 km. Each step adds the light the fog there scatters and takes away what it hides.
+  The result is laid over the finished scene at full size, water and transparent things included, with a blur that
+  respects depth edges.
+- The fog is thickest at the ground and thins with height. The ground is the height the character stands at, followed
+  slowly, so a valley and a sky island each have theirs.
+- Its light: the game's environment cube from around, the sun or moon through the game's four shadow cascades
+  (stronger looking toward it), the [placed lights](#placed-lights) and the game's own torches, lanterns and fires. In a cave or a house the cascades keep the sun
+  out, so light stands in the opening only.
+- The lamps come from the game's own light draws (`runtime/vk_gamelights.c`; what they hold is in
+  [pipeline.md](pipeline.md)): position, reach, colour and, for the nearer ones, a coarse cube of the distances to the
+  walls around them, which keeps the glow on its side of a wall. The 12 nearest the camera light the fog. A lamp fades
+  toward the distance of the first one left out and over a quarter of a second, so none pops in or out. A lamp's glow grows with less
+  than its strength, or a cave torch, fourteen times a wall lamp, would drown the cave.
+- **On:** *Volumetric fog* on **Graphics → Sky and weather**: strength (`vfog`), height (`vfog_height`), clear distance
+  (`vfog_start`), sunlight in the fog (`vfog_sun`), lamps in the fog (`vfog_lamps`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
+  fog's light alone, `2` writes the lamps to the log once a second. All live.
+- **Cost:** 0.10 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090, 0.18 ms with 12 of the game's lamps in it.
+- **Caveats:** lamps far from the camera carry no wall distances and can glow through a wall. Beyond the shadow maps'
+  reach the fog counts as sunlit.
+
+### Cloud shadows
+
+The game lets the shadows of drifting clouds pass over the land, but only in clear weather. *Cloud shadows*
+(`cloud_shadows`, percent) sets the number it does that with while the land is lit (`runtime/vk_skycolor.c`). 0 leaves
+the game alone. Up to 100 the shadows also show under a cloudy sky; from 100 to 150 they get darker and wider in every
+weather. It never makes them weaker than the game has them. Live. **Graphics → Sky and weather**, Clouds.
+
+### Sky color and environment color
+
+Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
+All live.
+
+- **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
+  up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
+  reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
+- **Environment color** (`env_brightness`, `env_saturation`, `env_tint`, `env_hue`) changes the sunlight or moonlight and
+  the light in the shade. Lamps, fires and glowing things keep their colours. The light in the shade is changed as the
+  lighting starts and put back once the scene is drawn, because the game measures it for its exposure: left in, the
+  change was measured each frame and grew.
+- **Cost:** 0.04 ms on an RTX 4090 with the sky, the environment and the cloud shadows all changed; nothing at the defaults.
+- **Caveats:** the fog layers' colours are also those of cave fog and of the murk under water, so the sky's settings
+  reach those too.
+
 ### Particles
 
 Small things in the air round the camera, and water in the rain (`runtime/vk_particles.c`, `runtime/vk_rain_lens.c`).
@@ -640,6 +690,9 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
+| Cloud shadows | `cloud_shadows` |
+| Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |
 | Placed particles | `emitters` `emitter_kind` `emitter_amount` `emitter_radius` `emitter_key` `emitter_pad` |

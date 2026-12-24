@@ -1742,6 +1742,34 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_vfog.c: our own fog, walked through and lit
+    opt_group(UI_MENU_GRP_VFOG);
+    opt_slider("TOTK_VFOG", UI_MENU_VFOG, 0, 100, UI_MENU_VFOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_VFOG") > 0) {
+        opt_slider("TOTK_VFOG_HEIGHT", UI_MENU_VFOG_HEIGHT, 2, 300, UI_MENU_VFOG_HEIGHT_DESC, 2, "%.0f m");
+        opt_slider("TOTK_VFOG_START", UI_MENU_VFOG_START, 0, 200, UI_MENU_VFOG_START_DESC, 5, "%.0f m");
+        opt_slider("TOTK_VFOG_SUN", UI_MENU_VFOG_SUN, 0, 300, UI_MENU_VFOG_SUN_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_LAMPS", UI_MENU_VFOG_LAMPS, 0, 300, UI_MENU_VFOG_LAMPS_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
+    }
+
+    // vk_skycolor.c: the sky and its haze
+    opt_group(UI_MENU_GRP_SKYCOLOR);
+    opt_slider("TOTK_SKY_BRIGHTNESS", UI_MENU_SKY_BRIGHT, 0, 400, UI_MENU_SKY_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_SATURATION", UI_MENU_SKY_SAT, 0, 300, UI_MENU_SKY_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_TINT", UI_MENU_SKY_TINT, 0, 100, UI_MENU_SKY_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_SKY_TINT") > 0)
+        opt_slider("TOTK_SKY_HUE", UI_MENU_SKY_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
+
+    // vk_skycolor.c: sunlight and the light in the shade
+    opt_group(UI_MENU_GRP_ENVCOLOR);
+    opt_slider("TOTK_ENV_BRIGHTNESS", UI_MENU_ENV_BRIGHT, 0, 400, UI_MENU_ENV_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_SATURATION", UI_MENU_ENV_SAT, 0, 300, UI_MENU_ENV_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_TINT", UI_MENU_ENV_TINT, 0, 100, UI_MENU_ENV_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_ENV_TINT") > 0)
+        opt_slider("TOTK_ENV_HUE", UI_MENU_ENV_HUE, 0, 360, UI_MENU_ENV_HUE_DESC, 10, "%.0f");
+
     // vk_particles.c, vk_rain_lens.c: what drifts in the air and the water of the rain; 0 = that one is off
     opt_group(UI_MENU_GRP_PARTICLES);
     static const UiTextId part_when[] = {UI_MENU_PART_AUTO, UI_MENU_PART_ALWAYS};
@@ -1787,6 +1815,8 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_GLOW_REACH", UI_MENU_SCENERY_GLOW_REACH, 50, 400, UI_MENU_SCENERY_GLOW_REACH_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_CLOUDS);
+    // vk_skycolor.c: the environment block's number for the game's cloud map; live
+    opt_slider("TOTK_CLOUD_SHADOWS", UI_MENU_CLOUD_SHADOWS, 0, 150, UI_MENU_CLOUD_SHADOWS_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
                "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_OPACITY", UI_MENU_SCENERY_CLOUD_OPACITY, 0, 350, UI_MENU_SCENERY_CLOUD_OPACITY_DESC, 5,
@@ -3066,6 +3096,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY},
         {"TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY},
         {"TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY},
+        {"TOTK_HOOD_KEY", UI_MENU_HOOD_KEY},
         {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
         {"TOTK_ANIM_KEY", UI_MENU_ANIM_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
@@ -3101,7 +3132,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_HOOD_KEY", "TOTK_PAUSE_KEY",
         "TOTK_EMITTER_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
         "TOTK_COOP_TEAM_KEY",
@@ -3168,6 +3199,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD},
         {"TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD},
         {"TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD},
+        {"TOTK_HOOD_PAD", UI_MENU_HOOD_PAD},
         {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
         {"TOTK_ANIM_PAD", UI_MENU_ANIM_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
@@ -3503,6 +3535,20 @@ static void rows_chat_keys(void) {
     row_chat_pad("TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD, UI_MENU_COOP_LOCAL_KEY_DESC, "dpad_left", PAD_DPAD_LEFT);
     row_chat_pad("TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD, UI_MENU_COOP_PRIVATE_KEY_DESC, "dpad_right", PAD_DPAD_RIGHT);
     row_chat_pad("TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD, UI_MENU_COOP_TEAM_KEY_DESC, "dpad_down", PAD_DPAD_DOWN);
+}
+
+// The hood's key and combo (armor_sets.c armor_hood_request), shown while this build has it
+static void rows_hood_keys(void) {
+    if (!armor_hood_available()) return;
+    static const char *const combos[] = {"none", "l+r+east", "zl+zr+east"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_EAST));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(PAD_EAST));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_HOOD_PAD", UI_MENU_HOOD_PAD, combos, names, 3, UI_MENU_HOOD_PAD_DESC,
+                    -1, pad_taken("TOTK_HOOD_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_HOOD_KEY", UI_MENU_HOOD_KEY, UI_MENU_HOOD_KEY_DESC,
+                  key_taken("TOTK_HOOD_KEY", note, sizeof note));
 }
 
 // The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
@@ -3879,6 +3925,7 @@ static void tab_keybinds(float scale) {
     rows_first_person_keys();
     rows_ragdoll_keys();
     rows_chat_keys();
+    rows_hood_keys();
     rows_pause_keys();
     rows_anim_keys();
     {
@@ -3926,7 +3973,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
-            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "ANIM_KEY", "ANIM_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "HOOD_KEY", "HOOD_PAD", "ANIM_KEY", "ANIM_PAD",
             "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
             "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
             "PAUSE_KEY", "PAUSE_PAD",

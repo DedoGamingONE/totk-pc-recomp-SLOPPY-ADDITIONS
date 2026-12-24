@@ -127,6 +127,8 @@ class Face:
         self.off = {k: attrs[k][1] for k in need}
         if attrs.get("_u1", (0, 0, 1))[0::2] == (F32X2, 0):   # the occlusion layout; the slime faces have none
             self.off["_u1"] = attrs["_u1"][1]
+        if attrs.get("_u0", (0, 0, 1))[0::2] == (F32X2, 0):   # the colour layout (tools/zgw_matmaps.py)
+            self.off["_u0"] = attrs["_u0"][1]
         self.stride = b.u32(b.u64(fv + 0x38))
         if self.stride % 4 or any(v % 4 for v in self.off.values()):
             raise ValueError("unaligned vertex layout")
