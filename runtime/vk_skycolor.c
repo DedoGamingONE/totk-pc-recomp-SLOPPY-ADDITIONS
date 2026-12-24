@@ -293,7 +293,8 @@ void vk_skycolor_pass_end(VkExec *ex) {
 
 // What the plan has seen, on the thread that plans (in replay order)
 static struct {
-    VkExecTarget cube;     // the environment cube, level 0
+    VkExecTarget cube;     // the environment cube, level 0, and the frame it was last drawn in
+    uint64_t cube_frame, first;   // first: the frame of the first change
     uint64_t c13;          // the environment block's address
     uint32_t scene_w;      // the width of the scene the open change was made for
     VkExecTarget at_cube;  // what is changed now: the cube (no img: not) and the block (0: not)
@@ -315,13 +316,15 @@ static int restore_job(VkExecJob *j) {
 int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     Recolor r, cl;
     int env = settings(ENV, &r), clouds = settings(CLOUDS, &cl), open = N.at_cube.img || N.at_c13;
-    if (!pass || (!env && !clouds && !open)) return 0;
+    if (!pass) return 0;
+    if (!open && vk_pass_is_sky_cube(ex)) N.cube = ex->color[0], N.cube_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    if (!env && !clouds && !open) return 0;
     const p_bind_buf *e = &ex->ubo[1][10];
     // The size of this game version only: a block of the other version's size in this slot is something else
     int c13 = e->addr && e->size == (RT_V143 ? VK_C13_BYTES_143 : VK_C13_BYTES);
     if (c13) N.c13 = e->addr;
     if (N.check) {   // the lighting pass has bound its own by now: was it the one that was changed?
-        N.check = 0, N.changes++;
+        N.check = 0;
         if (c13 && e->addr != N.at_c13 && ((++N.missed & (N.missed - 1)) == 0))
             rt_log("vk: the environment block changed was not the lighting's in %u of %u frames", N.missed, N.changes);
     }
@@ -331,21 +334,25 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
         return vk_pass_is_bloom_start(ex, N.scene_w) || vk_pass_is_sky_lookup(ex) || vk_pass_is_env_cube_level(ex)
                    ? restore_job(j) : 0;
     }
-    if (vk_pass_is_sky_cube(ex)) N.cube = ex->color[0];
     const VkExecTarget *t = &ex->color[0];
     // The half-size lighting pass (vk_pass_is_lighting), which needs no scene colour to be told here
     if (ex->pass_noatt || ex->pass_ncolor != 8 || !t->image || t->level || t->format != VK_FORMAT_R8G8B8A8_UNORM ||
-        !vk_pass_scene_shaped(t) || !N.cube.img)
+        !vk_pass_scene_shaped(t))
         return 0;
     memset(j, 0, sizeof *j);
     j->kind = VK_JOB_ENV_COLOR;
     j->phase = ENV_APPLY;
-    if (env) j->sky_cube = N.at_cube = N.cube;
+    // The game renews two of the cube's faces at a time and not in every frame, so the last one seen counts; one that is
+    // long gone may be another place's (vk_scene.c holds it as long)
+    uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    if (env && N.cube.img && now - N.cube_frame <= 3) j->sky_cube = N.at_cube = N.cube;
     j->at = N.at_c13 = N.c13;
     N.check = N.c13 != 0;
     N.scene_w = ex->pass_w * 2;
-    N.cube = (VkExecTarget){0};   // the next change waits for a cube of its own frame, whose record is alive
-    return j->sky_cube.img || j->at;
+    if (!j->sky_cube.img && !j->at) return 0;
+    if (!N.changes++) N.first = now;
+    if (N.changes == 512) rt_log("vk: the environment block changed %u times in %u frames", N.changes, (unsigned)(now - N.first) + 1);
+    return 1;
 }
 
 // The save and work images for a cube like t; under G.lock
