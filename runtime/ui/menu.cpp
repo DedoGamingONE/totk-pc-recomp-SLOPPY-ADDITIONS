@@ -45,6 +45,7 @@ static int g_font_bad;
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
 #include "ui/actor_page.h"
+#include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
@@ -74,6 +75,8 @@ extern "C" {
 #include "ptbr_import.h"
 #include "ui_text_user.h"
 #include "input_map.h"
+#include "coop_core.h"
+#include "coop_chat.h"
 #include "map_chests.h"
 #include "menu_cam.h"
 #include "mods.h"
@@ -171,6 +174,7 @@ static void set_open(int open) { change_open(open); }
 
 static int g_failed_flag();
 extern "C" int menu_is_open(void) { return g_open.load(std::memory_order_relaxed); }
+extern "C" int menu_takes_text(void) { return menu_is_open() || coop_chat_typing(); }
 extern "C" void menu_toggle(void) {
     if (!g_failed_flag()) change_open(-1);
 }
@@ -183,7 +187,7 @@ static Ev ev_q[EV_MAX];
 static int ev_n;
 
 static void push(Ev e) {
-    if (!menu_is_open()) return;
+    if (!menu_is_open() && coop_chat_typing() < 2) return;
     plat_mutex_lock(&ev_lock);
     if (e.type == EV_POS && ev_n && ev_q[ev_n - 1].type == EV_POS) ev_q[ev_n - 1] = e;   // only the newest position
     else if (ev_n < EV_MAX) ev_q[ev_n++] = e;
@@ -595,7 +599,10 @@ static void menu_colors_apply(const uint32_t pal[MENU_PALETTE_SLOTS]) {
     opt_save_soon();
 }
 
+static void dock_fit(void);   // ui/menu_dock.inc: the tabs this game offers
+
 static void make_context(void) {
+    dock_fit();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
@@ -821,7 +828,7 @@ extern "C" void menu_vk_release(void) {
 // The row functions (draw_page): each draws a set of related rows. Where a row stands in the menu is the plan's to say
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
+       TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 64 };
@@ -1519,6 +1526,7 @@ static void go_to(int tab, const char *key);
 // A page's confirmation opens at the level of the menu's window, where it is drawn (BeginPopupModal looks it up there).
 // The rows are drawn inside the list, a level below, so the window opens what they asked for afterwards (layout_dock).
 static const char *g_ask_popup;
+static char g_asked_from[64];   // the row that had the cursor when it opened: Cancel goes back there
 static void ask_popup(const char *id) {
     g_ask_popup = id;
 }
@@ -1783,6 +1791,8 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_HWRT_STRENGTH", UI_MENU_HWRT_STR, 0, 150, UI_MENU_HWRT_STR_DESC, 5, "%.0f %%");
             if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
+            if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
+                opt_slider("TOTK_HWRT_SHADOW_DIST", UI_MENU_HWRT_DIST, 20, 150, UI_MENU_HWRT_DIST_DESC, 5, "%.0f m");
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
@@ -2987,6 +2997,9 @@ static int key_action(const InputMap *m, int key) {
 
 // "also <action>" when another port hotkey or Switch binding also uses the key the setting names, else NULL; note holds
 // the text.
+// Online chat's keys and combos where online co-op is not offered: they do nothing, so nothing clashes with them
+static bool setting_hidden(const char *setting) { return !strncmp(setting, "TOTK_COOP_", 10) && !cfg_online(); }
+
 static const char *key_taken(const char *setting, char *note, size_t size) {
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -3013,6 +3026,10 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY},
+        {"TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY},
+        {"TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY},
+        {"TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY},
+        {"TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY},
         {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
@@ -3021,7 +3038,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
     for (const auto &hk : kHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         const char *other = cfg_value(hk.setting);
         int ok = !*other || !strcasecmp(other, "none") ? KEY_NONE : input_key_id(other);
         if (ok == key) {
@@ -3047,13 +3064,15 @@ static int port_key_taken(const char *setting) {
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
+        "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
+        "TOTK_COOP_TEAM_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
     if (key == KEY_NONE) return 0;
     for (const char *other : kHotkeys) {
-        if (!strcmp(other, setting)) continue;
+        if (!strcmp(other, setting) || setting_hidden(other)) continue;
         const char *v = cfg_value(other);
         if ((!*v || !strcasecmp(v, "none") ? KEY_NONE : input_key_id(v)) == key) return 1;
     }
@@ -3105,6 +3124,10 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
+        {"TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD},
+        {"TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD},
+        {"TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD},
+        {"TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD},
         {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
@@ -3113,7 +3136,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         if (parse_pad_mask_quiet(cfg_value(hk.setting)) == mask) {
             snprintf(note, size, menu_text(UI_MENU_WALK_KEY_TAKEN), menu_text(hk.label));
             return note;
@@ -3398,6 +3421,36 @@ static void rows_ragdoll_keys(void) {
                   key_taken("TOTK_RAGDOLL_KEY", note, sizeof note));
 }
 
+// One of online chat's combos: L + R or ZL + ZR with a direction of its own, so that the four can be on together
+static void row_chat_pad(const char *setting, UiTextId label, UiTextId desc, const char *way, int pad) {
+    char lr[32], zlzr[32], name[2][128], note[64];
+    snprintf(lr, sizeof lr, "l+r+%s", way);
+    snprintf(zlzr, sizeof zlzr, "zl+zr+%s", way);
+    snprintf(name[0], sizeof name[0], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(pad));
+    snprintf(name[1], sizeof name[1], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(pad));
+    const char *const combos[] = {"none", lr, zlzr};
+    const char *names[] = {menu_text(UI_MENU_OFF), name[0], name[1]};
+    opt_choice_list(setting, label, combos, names, 3, desc, -1, pad_taken(setting, note, sizeof note));
+}
+
+// Online chat's keys and combos (coop_chat.c coop_chat_keys), shown where online play exists
+static void rows_chat_keys(void) {
+    if (!cfg_online()) return;
+    static char note[4][64];
+    binds_key_row("TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY, UI_MENU_COOP_CHAT_KEY_DESC,
+                  key_taken("TOTK_COOP_CHAT_KEY", note[0], sizeof note[0]));
+    binds_key_row("TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY, UI_MENU_COOP_LOCAL_KEY_DESC,
+                  key_taken("TOTK_COOP_LOCAL_KEY", note[1], sizeof note[1]));
+    binds_key_row("TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY, UI_MENU_COOP_PRIVATE_KEY_DESC,
+                  key_taken("TOTK_COOP_PRIVATE_KEY", note[2], sizeof note[2]));
+    binds_key_row("TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY, UI_MENU_COOP_TEAM_KEY_DESC,
+                  key_taken("TOTK_COOP_TEAM_KEY", note[3], sizeof note[3]));
+    row_chat_pad("TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD, UI_MENU_COOP_QUICK_PAD_DESC, "dpad_up", PAD_DPAD_UP);
+    row_chat_pad("TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD, UI_MENU_COOP_LOCAL_KEY_DESC, "dpad_left", PAD_DPAD_LEFT);
+    row_chat_pad("TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD, UI_MENU_COOP_PRIVATE_KEY_DESC, "dpad_right", PAD_DPAD_RIGHT);
+    row_chat_pad("TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD, UI_MENU_COOP_TEAM_KEY_DESC, "dpad_down", PAD_DPAD_DOWN);
+}
+
 // The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
 static void rows_pause_keys(void) {
     if (!true_pause_supported()) return;
@@ -3494,7 +3547,7 @@ static void restart_confirm(void) {
     if (close) {
         ImGui::CloseCurrentPopup();
         restart_rebuild = false;
-        opt_focus_key(restart_update ? "##update_install" : "##restart");   // back on the row it came from
+        opt_focus_key(restart_update ? "##update_install" : g_asked_from);   // back on the row it came from
         restart_update = false;
     }
     ImGui::EndPopup();
@@ -3614,6 +3667,8 @@ static void tab_controls(float scale) {
         opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f,
                    cfg_double("TOTK_MOUSE_SENS") <= 0 ? off_fmt : "%.1f");
     }
+    if (rt_game_version == 143 && !strcmp(cfg_value("TOTK_MOUSE_MODE"), "direct"))   // mouse_direct.c, where it applies
+        opt_slider("TOTK_MOUSE_AIM_SCALE", UI_MENU_MOUSE_AIM, 0.1f, 3, UI_MENU_MOUSE_AIM_DESC, 0.1f, "%.1fx");
     opt_toggle("TOTK_MENU_CURSOR", UI_MENU_MENU_CURSOR, UI_MENU_MENU_CURSOR_DESC);
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);
@@ -3744,6 +3799,7 @@ static void tab_keybinds(float scale) {
     rows_armor_keys();
     rows_first_person_keys();
     rows_ragdoll_keys();
+    rows_chat_keys();
     rows_pause_keys();
     {
         static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
@@ -3791,6 +3847,8 @@ static void tab_keybinds(float scale) {
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
+            "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
+            "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
             "PAUSE_KEY", "PAUSE_PAD",
             "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
         };
@@ -4691,7 +4749,8 @@ static void tab_inventory(float scale) {
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
     UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, UI_MENU_COOP_PAGE_TRADING, UI_MENU_COOP_PAGE_CONNECTION,
+    UI_MENU_TAB_QOL,      UI_MENU_TAB_INVENTORY,   UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_CHEATS,
@@ -4913,17 +4972,17 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
-        if (m->patch[0]) {
+        // under a mod the setup made patches for (mods.c, mod patches): each patch's switch, the winning one first
+        for (int k = m->patch_count - 1; k >= 0; k--) {
+            const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d", i);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
-            bool stale = m->patch_state == MOD_PATCH_STALE;
+            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->label);
+            bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
-                !stale) {
-                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
+                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
             }
         }
@@ -5106,6 +5165,10 @@ static void draw_page(int tab, float scale) {
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_ONLINE: coop_menu_tab(scale); break;   // ui/coop_menu.cpp, as the next three
+    case TAB_PLAYERS: coop_menu_players(scale); break;
+    case TAB_TRADE: coop_menu_trade(scale); break;
+    case TAB_CONNECTION: coop_menu_connection(scale); break;
     case TAB_QOL: tab_qol(scale); break;
     case TAB_INVENTORY: tab_inventory(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
@@ -6227,7 +6290,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         return;
     }
     int height = (int)icon_pixels.size() / (icon_width * 4);
-    VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
+    VkDescriptorSet atlas = menu_texture(MENU_TEX_ARMOR, t, icon_pixels.data(), icon_width, height, icons_changed);
     icons_changed = false;
     auto draw_icon = [&](int k, float left, float top, float size) {
         if (!atlas || k < 0 || !icon_present[k]) return;
@@ -6641,6 +6704,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     actor_page_tick();
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
+    int coop_shown = coop_menu_overlay_begin();   // ui/coop_overlay.cpp: names, messages or a panel to draw
     if (!open) {
         // closed: the last change goes to totk.ini now, and the folders it needs start being made
         if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
@@ -6651,8 +6715,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() &&
+        } else if (!g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live()) {
             layout_edit_stop();
             return 0;
@@ -6710,7 +6774,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     double dt = g_last_ns ? (t0 - g_last_ns) / 1e9 : 1 / 60.0;
     io.DeltaTime = (float)(dt < 1e-4 ? 1e-4 : dt > 0.1 ? 0.1 : dt);
     g_last_ns = t0;
-    if (!open) {   // the overlay alone: no input reaches ImGui
+    static bool typed;   // a chat message is typed over the game: the keyboard is its own
+    bool typing = !open && coop_chat_typing();
+    if (typing != typed) typed = typing, io.ClearInputKeys();
+    if (typing) {
+        drain_events(io);
+    } else if (!open) {   // the overlay alone: no input reaches ImGui
     } else if (g_test.page < 0) {
         drain_events(io);
         pad_events(io, reset);
@@ -6735,10 +6804,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     flight_overlay_draw(t, scale);
     game_hud_draw(t, scale);   // behind the menu: enemy health, stamina and the like
     guides_draw(t, scale);   // under the other overlays
+    coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    if (!open) armor_effects_draw(t);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     if (!open && inv_armor_pins()) armor_pins_draw(t);

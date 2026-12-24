@@ -10,6 +10,9 @@ extern "C" {
 int inv_cam_available(void);
 uint64_t inv_doll(void);   // the inventory Link's actor now, 0 without one
 int inv_armor_tab(void);
+struct Cpu;
+// The actor name of the armour piece in a pouch slot, 0 when it has none. On the game's thread; keeps every register.
+int inv_armor_name(struct Cpu *c, int32_t index, char name[64]);
 int inv_armor_rows(void);
 int inv_armor_pins(void);   // the armour tab's grid takes ZL to pin the piece Link tries on (armor_preview.c)
 int inv_armor_action(void);

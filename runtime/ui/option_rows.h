@@ -83,6 +83,10 @@ int opt_text_row(const char *id, const char *label, const char *value, const cha
 bool opt_toggle_text(const char *id, const char *label, const char *desc, bool on, const char *value = nullptr);
 void opt_group_text(const char *title);
 void opt_text_str(const char *text, bool warn = false);
+// Something the caller draws itself (a graph, a colour field), placed and found like a row: draw it only when this is true.
+bool opt_area(const char *id, const char *label);
+// For the ImGui item just drawn in an area: its description while the mouse is on it.
+void opt_custom_item(const char *id, const char *label, const char *desc);
 // lo..hi in steps of step (left and right held for a second go ten times as fast); fmt formats the value ("%.0f %%").
 // The keyboard can type a value in: Enter, a click on the value or a digit typed while the row is selected (a
 // controller's A steps it, as before).
@@ -165,4 +169,6 @@ void opt_host_words(const char *shown, const char *hidden, const char *more, con
 const char *opt_host_word(int hidden);
 // The row the strip shows while the menu is held out of view: its name and value.
 void opt_host_current(const char **name, const char **value);
+// True when the row under the cursor takes a typed value.
+bool opt_host_typable(void);
 int opt_restarts_due(void);                   // settings changed that only the next start reads
