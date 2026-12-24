@@ -1902,3 +1902,6 @@ site player_drop main cd74e8 94001904 @call:main+472b2a0 d503201f   # bl removeI
 site player_drop main 1a66454 97cdc978 @call:main+472b2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
 site player_drop main 1a66d4c 97cdc73a @call:main+472b2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
 site player_drop main 1a674e0 97cdc555 @call:main+472b2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

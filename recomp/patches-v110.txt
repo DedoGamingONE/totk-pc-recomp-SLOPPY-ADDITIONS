@@ -1184,3 +1184,6 @@ spin sdk 23a590 23a5d8   # 19 instructions; loads
 spin sdk 23a658 23a6a0   # 19 instructions; loads
 spin sdk 23a7fc 23a918   # 19 instructions; loads
 spin sdk 3d3250 3d3270   # 9 instructions; loads
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

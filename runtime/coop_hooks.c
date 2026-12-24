@@ -42,7 +42,7 @@
 #define X(n) (c->x[n])
 #define GAME(at) (0x7000000000ull + (at))   // a function of the game, by its place in main
 
-static void go_on(Cpu *c, uint64_t at) { c->pc = GAME(at), rt_dispatch(c); }
+static void go_on(Cpu *c, uint64_t at) { c->pc = GAME(at), rt_dispatch(CPUB(c)); }
 static uint64_t as_was(Cpu *c, uint64_t at) { return rt_call(c, GAME(at), 8, X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7)); }
 typedef struct { uint64_t x[31], sp, nzcv; __uint128_t v[32]; } Registers;   // v too: what a module calls in the game uses them
 static Registers registers(const Cpu *c) {
@@ -135,7 +135,7 @@ static void died(Cpu *c) {
 }
 static void actor_made(Cpu *c) {   // of any kind: x8 is that kind's function
     coop_actor_created(X(0), X(2), (int)X(1));
-    c->pc = X(8), rt_dispatch(c);
+    c->pc = X(8), rt_dispatch(CPUB(c));
 }
 static void fuse_asked(Cpu *c) { if (!coop_fuse_request(X(0), X(1))) go_on(c, 0x1b23ed0); }
 static void fused(Cpu *c) {
@@ -236,7 +236,7 @@ static void zgw_value_for(Cpu *c, uint64_t name_at) {
     c->v[0] = c->v[0] >> 32 << 32 | bits;
 }
 static void zgw_frame(Cpu *c) { zgw_value_for(c, 0x30), go_on(c, 0x67ba78); }
-static void zgw_float(Cpu *c) { zgw_value_for(c, 0x20), c->pc = X(8), rt_dispatch(c); }
+static void zgw_float(Cpu *c) { zgw_value_for(c, 0x20), c->pc = X(8), rt_dispatch(CPUB(c)); }
 // ZGW's scripts on clothes also keep what this player wears on his head (his colours are looked up by it), and change his colours
 // when he presses the buttons for it. On another player's figure they do neither: they write what he wears, and see no controller.
 static uint64_t text_kept(uint64_t node) {   // the node's text: a word that holds where the characters are, with two bits of its own
