@@ -110,6 +110,7 @@ typedef struct VkExecJob {
     float pc[16];                        // the march's push constants
     float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
     uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
+    uint8_t part;                        // scene_late, DLSS: the slot of this frame's particles (vk_particles.c), 0: none
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).

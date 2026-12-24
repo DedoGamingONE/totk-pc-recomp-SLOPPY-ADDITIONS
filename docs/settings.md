@@ -55,6 +55,7 @@ Many rows below are developer tools that only act together with another setting 
 | `skip_fs` | Leaves out every draw whose fragment shader it names, in the form `skip_cs` takes: the 16 hex digits after `fs` in the `first draw vs ... fs ...` or `first vs ... fs ..., last vs ... fs ...` part of a pass-mark line of a lost device (fewer digits match every id that starts with them). [More](#skip_fs) | Whatever the skipped draws write is missing, so objects, effects or whole passes can be gone or black; remove the line once the test is done. | Risky |
 | `skip_vs` | As `skip_fs`, for the vertex shader: the 16 hex digits after `vs` in a pass-mark line. | As `skip_fs`. | Risky |
 | `speed_probe` | `1` adds the player's position and ground speed to the frame-rate line that `TOTK_TRACE=perf` prints every 120 presents. | Only adds log text; has no effect without `TOTK_TRACE=perf`. | Safe |
+| `world_state_log` (default `0`) | `1` logs a line each time what the particles follow changes: the hour, the weather type, the cave share, a menu that covers the picture, a pause. | Only adds log lines. | Safe |
 
 #### `barrier_merge`
 

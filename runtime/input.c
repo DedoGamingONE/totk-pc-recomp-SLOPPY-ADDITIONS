@@ -1479,6 +1479,32 @@ static int world_light_key(void) {
     return key;
 }
 
+// TOTK_EMITTER_PAD, TOTK_EMITTER_KEY (live): the same for a particle emitter, none by default. Under lock.
+static uint32_t emitter_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EMITTER_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_EMITTER_PAD", s) : 0;
+    return mask;
+}
+
+static int emitter_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EMITTER_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_EMITTER_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_ARMOR_NEXT_PAD / TOTK_ARMOR_BACK_PAD (live): the gamepad combos of the armor sets (armor_sets.c), none by
 // default. back: 0 the next set, 1 the outfit before. Under lock.
 static uint32_t armor_pad_mask(int back) {
@@ -1885,6 +1911,12 @@ static int input_world_light_gate(int key_down, int act) {
     return input_press_gate(key_down, act, world_light_pad_mask(), &key_held, &combo_held);
 }
 
+// The particle emitters' key (vk_emitters.c vk_emitters_hotkey), as the placed lights'
+static int input_emitter_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, emitter_pad_mask(), &key_held, &combo_held);
+}
+
 // The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
 // placed lights' key. Under lock; the caller acts after unlocking.
 static int input_spawn_again_gate(int key_down, int act) {
@@ -1977,6 +2009,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
+    int emitter = 0, em_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
     int ragdoll = 0, rag_key_down = 0;
@@ -2089,6 +2122,8 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The placed lights' key reaches no binding while it is set; checked with its combo below
             int wl_key = world_light_key();
             if (wl_key != KEY_NONE) { wl_key_down = down[wl_key]; down[wl_key] = 0; }
+            int em_key = emitter_key();   // the particle emitters', likewise
+            if (em_key != KEY_NONE) { em_key_down = down[em_key]; down[em_key] = 0; }
             // The armor sets' keys reach no binding while they are set; checked with their combos below
             for (int k = 0; k < 2; k++) {
                 int ak = armor_key(k);
@@ -2198,6 +2233,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
+    emitter = input_emitter_gate(em_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
@@ -2219,6 +2255,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
+    if (emitter) vk_emitters_hotkey();
     if (fp_toggle) first_person_toggle();
     if (ragdoll) ragdoll_request();
     if (pause) true_pause_toggle();

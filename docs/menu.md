@@ -58,6 +58,7 @@ running behind the menu.
 | | **Lighting** | shadows, ambient occlusion, bounce light, reflections, placed lights, radiant armor |
 | | **Ray tracing** | the ray tracing level and its parts |
 | | **Sky and weather** | day, night and cave brightness, sun rays, fog, clouds |
+| | **Particles** | fireflies, butterflies, leaves, ash and embers, snow, drops on the lens, dripping edges, placed particles |
 | | **Effects** | bloom, lens flare, motion blur, vignette, grain, chromatic aberration |
 | | **Color** | colour profile, LUT and the colour grading (see below) |
 | Game | **Quality of life** | fast travel, Descend, walking speed, Ultrahand parts, Free Autobuild, quick menus, item sparkle |

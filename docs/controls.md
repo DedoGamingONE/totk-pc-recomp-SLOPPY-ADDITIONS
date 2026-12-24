@@ -245,6 +245,11 @@ Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **P
 (`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
 D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
 
+With *Placed particles* on (**Graphics → Particles**), a key of your choice (`emitter_key`, none by default) or a gamepad
+combo (`emitter_pad`: Capture, L + R + D-pad down or ZL + ZR + D-pad down; none by default) sets down a spot that gives
+off particles at Link's feet or at the free camera. Press it again there to remove it.
+[Placed particles](graphics-suite.md#particles)
+
 Press **Insert** in play to spawn the [actor spawner](spawner.md)'s last setup again. Under **Keybinds**, change **Spawn
 again** (`spawn_again_key`) or assign a controller shortcut (`spawn_again_pad`: L + R + North or ZL + ZR + North; off by
 default).

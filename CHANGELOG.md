@@ -225,6 +225,15 @@ The latest setup includes the features below. Each dated entry records what chan
   default (`stamina_bar`).
 - **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
   and shield on the screen. Off by default (`durability_hud`).
+- **Particles in the air:** fireflies at night, butterflies by day, falling leaves, ash and embers around Death Mountain
+  and extra snowflakes, each with its own amount under *F1 › Graphics › Particles*. They follow the time and the weather
+  and stay out of caves and houses, or show all the time when you set *When they show* to Always. All off by default.
+  ([guide](docs/graphics-suite.md#particles))
+- **Rain you can see on things:** drops on the camera lens, and water dripping from roofs, rocks and branches while it
+  rains and for a while after (*F1 › Graphics › Particles*, off by default).
+- **Placed particles:** set down up to eight spots in the world that give off fireflies, butterflies, leaves, embers,
+  snow or sparkles, and choose their amount and reach. They stay after a restart. Turn it on under *F1 › Graphics ›
+  Particles*; you can pick a key or gamepad button under *Keybinds*. Off by default (`emitters`).
 
 ## 1.8.0 — 2026-12-23
 
