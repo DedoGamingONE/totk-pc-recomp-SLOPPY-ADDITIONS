@@ -4,25 +4,21 @@ TotK Recomp loads the mods players make for the Switch emulators (Ryujinx, yuzu 
 packs, gameplay and text changes from GameBanana and similar sites, TKMM's merged output, code patches (`.ips`,
 `.pchtxt`) and Atmosphère cheat files. No mod or cheat file ships with the port.
 
-## Dream Home Limit++ on 1.2.1 and 1.4.3
+## Bigger dream home
 
-**Back up your save before enabling this option.** In a build with the module included, choose
-**F1 → Gameplay & saves → Dream Home Limit++** and restart. The setting is `dream_home = 0` by default
-under `[cheats]`. Keep it enabled for saves with expanded houses. Restore a backup before returning to the
-original limit. Loading an expanded home with the option off may lose rooms.
+*F1 › Game › Quality of life › Building › Bigger dream home* (`dream_home = 1`, off by default) gives your house in
+Tarrey Town room for 128 rooms instead of 15, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is needed.
+Restart the game after changing it.
 
-The toggle allows 128 rooms and stocks 99 of each eligible room. Racks, stables and picture rooms keep their
-original limits. A mod that changes the shop data keeps its own stock. Leave **Ultrahand part unlimited** on
-to attach more than 21 parts. Autobuild still has its own limit.
+- The shop stocks 99 of most rooms. The racks, the stable and the picture room keep the game's numbers, because what
+  you put there is saved separately. A mod that changes the shop keeps its own stock.
+- **Keep it on once your house has more than 15 rooms.** With it off, the game reads only the first 15 and the next
+  save drops the rest.
+- Leave **Unlimited Ultrahand parts** on to attach more than 21 parts. Autobuild has a limit of its own.
+- A mod that changes the same game code or the house's save data wins: the row is then grey, says so, and the house
+  keeps 15 rooms for that start. Turn that mod off before you load a house with more rooms.
 
-For a source build, download [Dream Home Limit++ 2.0](https://gamebanana.com/mods/711571) by Mindstormman
-and use the **No Host** ZIP. From the repository root, with Unicorn installed in the lift environment, run
-`.venv\Scripts\python recomp\dream_home.py path\to\download.zip` before the normal lift and build.
-This imports only the checked module into the ignored `build/dream-home/` folder (the lifter also accepts
-`mods/dream-home/houselimit.wxlm` next to `exefs` or a path set in `TOTK_DREAM_HOME_MODULE`). The generator
-runs its installer in Unicorn and lifts the callbacks into the executable; if Unicorn is not installed in the
-lift Python environment, the module is skipped cleanly without failing the build. Leave the original TKCL out
-of the mods folder to avoid applying its shop changes separately. Builds without the local module omit the row.
+How it works is described at the top of `runtime/dream_home.c` and `runtime/house_schema.c`.
 
 ## Install a mod
 
@@ -425,21 +421,40 @@ move the pack folder out of mods.
 Texture packs made for the emulators replace the game's textures with larger ones, so the heap the world's textures
 stream into must grow. Such a pack grows it in its own `System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs`, sized for
 the emulators' 8 GB memory option. The port reads that file at startup, applies the limits above and grows the game's
-memory pool by up to twice the applied increase. It serves the game's own heap table with the new sizes (the log says
+memory pool by the applied increase, plus the 13 % ZGW adds to it. It serves the game's own heap table with the new sizes (the log says
 `resolution: mod <name> ships a HeapDef with TextureHeap ...`). Nothing needs to be set. For a pack without such a file
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
-pack needs: at 16384 with the 4K pack the game used about 22 GB of RAM and reserved about 43 GB of RAM and page file.
+pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and page file, against about 15 GB with the pack alone.
 
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
 (set it back to 0), or game 1.2.1's limit (4 GiB of texture memory with `TOTK_POOL64_PATCH=0`). The log says it as `resolution: the texture heap gets ... KiB short`.
 
+The next line says how much of that memory textures use now, and the most they used since the start: set
+**Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or
+not. The log has the same numbers as `heap: texture heap at frame ...`.
+
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of
 textures in memory (4.5 GB of game memory pools against 1.2 GB without it). Other packs are not tested and come with no
 guarantee. Such a pack needs a lot of video memory; on a GPU with less than 8 GB, `astc_bc = 1` under `[performance]`
 keeps its textures at a quarter of the size.
+
+### Reddish lines on the ground
+
+HDPacks 4K's ground colours (`TexToGo/MaterialAlb.txtg`, one layer per ground tile) have a faint reddish band along one
+edge of 108 of the 121 tiles, about 4 of 255 levels. The tiles repeat every few metres, so the bands join into long
+parallel lines across open ground, clearest on snow. The game's own file has none.
+
+The setup corrects this from your own files (step `ground_bands`, `tools/ground_bands.py`): each tile's average colour
+offset to the game's tile is taken out row by row and column by column, the pack's detail stays, and the smaller mip
+levels are made again. The result is a mod patch, `mod-patches/ground-bands-<id>`, loaded directly above the pack; the
+pack is not changed. It takes one to two minutes and about 120 MB, once per pack. The 1440p copy gets a patch of its
+own. Another mod's ground is left alone unless most of its tiles have the same band.
+
+**Run the setup again after you import the pack or make the 1440p copy**: the menu does not make the patch. To see the
+pack as it was, turn off *Remove the reddish lines from its ground texture* under the pack in the Mods tab and restart.
 
 ## What does not work
 

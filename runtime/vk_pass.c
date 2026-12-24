@@ -6,6 +6,7 @@
 #include "host.h"
 #include "vk_exec.h"
 #include "vk_hud_hide.h"
+#include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_scene.h"
 
@@ -28,8 +29,9 @@ int vk_pass_gbuffer(const VkExec *ex, VkPassGbuf *g) {
 
 int vk_pass_is_lighting(const VkExec *ex, const VkExecTarget *scene) {
     const VkExecTarget *t = &ex->color[0];
+    // Half the scene, rounded down: the scene is 2133x1199 at a 2560x1440 output with DLAA
     return scene->image && ex->pass_ncolor == 8 && t->image && t->img && !t->level &&
-           t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w * 2 == scene->width && ex->pass_h * 2 == scene->height;
+           t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w == scene->width / 2 && ex->pass_h == scene->height / 2;
 }
 
 int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene) {
@@ -157,7 +159,8 @@ static int cel_draw(VkExec *ex, VkFxDraw *d) {
 
 // In replay order, indexed by the VK_FX_HOOK_* names. At a pass start contact shadows come before the scene effects,
 // which read the scene colour the march darkened, and DLAA's records last, as it copies the lit scene both finished. At
-// a draw: DLSS's skip, then cel shading's swap, then the scene's tonemap mark (vk_scene.c), then the colour grade, which
+// a draw: DLSS's skip, then cel shading's swap, the material layer's and the
+// ray-traced character shadows' textures, then the scene's tonemap mark (vk_scene.c), then the colour grade, which
 // sees the tonemap draw with the shader it is recorded with, then the HUD hide, which marks that draw too (the colour
 // grade's stand-in has the size of the target it replaces) and skips the HUD's draws after it.
 const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
@@ -169,6 +172,7 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
                          .draw = dlaa_draw, .scan_draw = dlaa_scan_draw},
     [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},
     [VK_FX_HOOK_MATL] = {.name = "material layer", .draw = vk_matlayer_draw, .scan_draw = vk_matlayer_scan_draw},
+    [VK_FX_HOOK_CHAR_SUN] = {.name = "character sun shadows", .draw = vk_hwrt_char_draw},
     [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
     [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},

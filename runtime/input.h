@@ -65,6 +65,7 @@ int menu_cursor_camera(void);
 // parts layout parts with root pane root (usable_out: it can be pressed), 0 none; the load list's first entry with a
 // save; the focus to node (1 once it is there)
 int menu_ui_open(const char *layout);
+uint64_t menu_ui_screen(const char *layout);   // the open screen's own object (also 1.2.1), 0 none
 // For ui_layout.c, one thread at a time. menu_ui_look once before a round of the two below: it notes changed screens.
 void menu_ui_look(void);
 // The guest address of a layout's pane by name, whether its screen is open or not; 0 when there is none
@@ -74,6 +75,7 @@ uint64_t menu_ui_pane(const char *layout, const char *name);
 int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]);
 // Bit i is set when names[i] is open. One screen walk for 1 to 31 layout names.
 unsigned menu_ui_open_mask(const char *const *names, unsigned n);
+uint64_t menu_ui_open_screen(const char *layout);   // the first open screen of that layout, 0 when none
 int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);
@@ -133,6 +135,9 @@ void freecam_wheel(int notches);        // mouse wheel zooms live FOV while in F
 void freecam_reset_pose(void);          // reset roll/FOV and snap back to game camera on next frame
 void freecam_reset_roll(void);          // zero Dutch roll angle
 int  freecam_warp_request(void);         // while flying: teleport Link to the camera and switch it off; 1 when asked
+int  freecam_warp_undo(void);            // Link back to where he was before the last teleport; 0 when there is none to undo
+int  freecam_warp_can_undo(void);        // 1 until the undo is used, Link travels or a place loads
+int  freecam_back(void);                 // while flying: the camera back to Link; 0 otherwise
 int  freecam_teleport(const double pos[3]);   // an input script's TELEPORT: Link to pos at the next pad read
 int  freecam_place(const double eye[3], const double target[3]);   // an input script's CAMERA: the free camera there, on
 int  freecam_hide_hud_active(void);     // 1 when game HUD draws after tonemap should be suppressed
@@ -156,6 +161,8 @@ enum { FREECAM_VIEWS = 5 };
 int  freecam_view_saved(int slot);      // 1 when the slot holds a view
 int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0 with the camera off or a failed write
 int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
+int  freecam_view_next(void);           // the next saved view; its slot, -1 with none saved
+int  freecam_view_save_free(void);      // saves into the first empty slot; the slot, -1 with none empty or a failed write
 float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be

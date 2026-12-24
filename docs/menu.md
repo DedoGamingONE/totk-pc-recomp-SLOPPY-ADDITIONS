@@ -155,8 +155,8 @@ Use [Armor sets](settings-gallery.md#armor-sets) to save up to nine outfits. **S
 changes the upgrade requirement after a restart.
 
 Descend and the higher Ultrahand limit are on by default (the limit works on 1.2.1 and 1.4.3). Durability numbers, Hide
-item sparkle and Hide quest hint start off. Builds with [Dream Home Limit++](mods.md#dream-home-limit-on-121-and-143)
-also show a row for it. Back up your save before enabling it. **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys shown in a row that opens Keybinds), and
+item sparkle and Hide quest hint start off. [Bigger dream home](mods.md#bigger-dream-home)
+gives the house in Tarrey Town 128 rooms and starts off too. **Saves:** Quick save and load (game 1.4.3, with its `F6` / `F7` keys shown in a row that opens Keybinds), and
 *Save commit backups* and *Save boot snapshots*, how many automatic save backups stay in `save-backup` (3 and 10).
 
 | row | what it does |
@@ -203,13 +203,15 @@ turn speed scale, invert pitch. L and R halve and double the speed in flight, an
 (Keybinds tab) cuts every movement to a fifth while held.
 
 **Saved views.** Five camera positions with angle and zoom, kept in `freecam-views.txt`: choose one, go to it, or save
-the current view there.
+the current view there. In flight, hotkeys go to the next one and save into an empty slot (Keybinds tab).
 
 **Time scale.** Slow-motion speed (15 %–200 %) and its scope (free camera only, or always). The display rate is capped
 automatically so Havok physics stay stable at low time scales.
 
 **Keyframe spline paths.** Add keyframe (position, yaw, pitch, roll and FOV, up to 64), remove last, clear, play / stop
-(Catmull-Rom, at least two keys), duration, loop, ease in / out, save to `freecam-paths/`, and load a saved `.path`.
+(Catmull-Rom, at least two keys), duration, even speed, loop, ease in / out, save to `freecam-paths/`, and load a saved `.path`. With *Even speed* on (the default) the camera keeps one speed however far
+apart the keys are, slows down only where it has to turn or zoom fast, and pauses where two keys share a pose. Off,
+every stretch between two keys takes the same time. Hotkeys add a keyframe and play or stop the path in flight.
 
 **Photo-mode depth of field.** Enable, focus mode, focus distance, aperture (f-stop), max blur radius, near-field blur,
 bokeh highlight gain. Press **F5** or choose **Measure focus distance** to switch to Manual and hold the distance
@@ -257,8 +259,8 @@ needs the game re-lifted ([cheats.md](cheats.md)).
 ## Sound
 
 **Volume** adjusts the master level from 0 to 200% and starts at 100%. Music, SFX and Voice each have a separate
-0–100% slider. Five switches mute the pickup chime, talk cue, action cue, pouch-full cue and dialogue clicks
-individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
+0–100% slider. Seven switches mute the pickup chime, talk cue, action cue, pouch-full cue, dialogue clicks, heart
+refills and heart loss individually after a restart. **Mute in the background** (on by default) fades the sound out while another window is
 in front. Choose stereo or surround and the output device here too. [Screenshot](settings-gallery.md#sound)
 
 ## Companion, Language, Menu look and General

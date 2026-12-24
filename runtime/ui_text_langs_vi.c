@@ -663,7 +663,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Sao chép thông tin hệ thống",
     [UI_MENU_COPY_INFO_DESC] = "Sao chép GPU, trình điều khiển, CPU, RAM và các cài đặt đã đổi vào bộ nhớ tạm.",
     [UI_MENU_COPY_INFO_DONE] = "Đã sao chép", [UI_MENU_ACTION_FAILED] = "không thành công",
-    [UI_MENU_RESET] = "Đặt lại mọi cài đặt về mặc định", [UI_MENU_RESET_DESC] = "Áp dụng cho tất cả các tab, bao gồm cả các tùy chỉnh phím và nút. Dream Home Limit++ vẫn giữ nguyên: tắt nó khi có số lượng phòng vượt quá giới hạn của trò chơi có thể gây hỏng dữ liệu lưu, vì vậy chỉ dòng riêng của nó mới thay đổi được nó.",
+    [UI_MENU_RESET] = "Đặt lại mọi cài đặt về mặc định", [UI_MENU_RESET_DESC] = "Áp dụng cho tất cả các tab, bao gồm cả các tùy chỉnh phím và nút. “Nhà mơ ước lớn hơn” vẫn giữ nguyên: tắt nó khi có số lượng phòng vượt quá giới hạn của trò chơi có thể gây hỏng dữ liệu lưu, vì vậy chỉ dòng riêng của nó mới thay đổi được nó.",
     [UI_MENU_RESET_CONFIRM] = "Đặt lại mọi cài đặt về mặc định?", [UI_MENU_RESET_YES] = "Đặt lại",
     [UI_MENU_RESET_NO] = "Hủy",
 
@@ -708,17 +708,13 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_TP_FAILED] = "Không nhập được gói do %s",
     [UI_MENU_TP_INSTALLED_GROUP] = "Gói đã cài",
     [UI_MENU_TP_NONE] = "Không tìm thấy gói nào. Gói cần có kết cấu TexToGo và bảng tăng bộ nhớ kết cấu.",
-    [UI_MENU_TP_PACK_DESC] = "Gói yêu cầu thêm bộ nhớ kết cấu ở mức %llu MiB. Trò chơi có thể dùng thêm tới gấp đôi mức đó. "
-                             "Các mod khác được ưu tiên. Thay đổi có hiệu lực khi khởi động lại. Xem thứ tự và xung "
-                             "đột ở thẻ Mod.",
+    [UI_MENU_TP_PACK_DESC] = "Gói yêu cầu thêm bộ nhớ kết cấu ở mức %llu MiB. Bộ nhớ của trò chơi tăng thêm đúng mức đó, với ZGW thì nhiều hơn một chút. Các mod khác được ưu tiên. Thay đổi có hiệu lực khi khởi động lại. Xem thứ tự và xung đột ở thẻ Mod.",
     [UI_MENU_TP_OVERRIDDEN] = "Các mod khác đã sử dụng %u tệp của gói này khi khởi động: các tệp của một mod thông thường sẽ được ưu tiên hơn các tệp của một gói họa tiết, bất kể thứ tự tải. A hoặc nhấp chuột sẽ mở gói trong Mods, từ đó bạn có thể xem tên các mod đã sử dụng các tệp đó.",
     [UI_MENU_TP_MEMORY_GROUP] = "Bộ nhớ",
     [UI_MENU_TP_HEAP] = "Bộ nhớ kết cấu bổ sung",
-    [UI_MENU_TP_HEAP_DESC] = "Giá trị 0 dùng mức tăng lớn nhất mà các gói đang bật yêu cầu. Tăng giá trị để dành thêm "
-                             "chỗ. Trò chơi có thể dùng thêm tới gấp đôi lượng bộ nhớ này.",
-    [UI_MENU_TP_MEMORY_NOTE] = "Gói 4K cần thêm khoảng 7 GB RAM và nhiều bộ nhớ video hơn. Nén giúp giảm bộ nhớ video "
-                               "dùng cho kết cấu xuống còn một phần tư.",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
+    [UI_MENU_TP_HEAP_DESC] = "Giá trị 0 dùng mức tăng lớn nhất mà các gói đang bật yêu cầu. Tăng giá trị để dành thêm chỗ. Trò chơi chiếm thêm chừng đó RAM, với ZGW thì nhiều hơn một chút, kể cả khi kết cấu không dùng hết.",
+    [UI_MENU_TP_MEMORY_NOTE] = "Gói 4K cần thêm khoảng 6 GB RAM và nhiều bộ nhớ video hơn. Nén giúp giảm bộ nhớ video dùng cho kết cấu xuống còn một phần tư.",
+    [UI_MENU_DREAM_HOME] = "Nhà mơ ước lớn hơn",
     [UI_MENU_DREAM_HOME_DESC] = "Cho phép 128 phòng và 99 phòng mỗi loại với hầu hết các loại. Cần khởi động lại. Hãy sao lưu dữ liệu trước và giữ tùy chọn này bật cho nhà đã mở rộng.",
     [UI_MENU_QOL_ULTRAHAND] = "Bộ phận Ultrahand không giới hạn",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand tiếp tục nhận bộ phận quá 21; giới hạn đã bị bỏ (128 bộ phận). Tắt là nguyên bản, bộ phận thứ 22 bị từ chối. Trên ~40 chưa kiểm chứng.",
@@ -940,6 +936,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL_DESC] = "Rút ngắn hoạt ảnh dịch chuyển: Link rời đi và đến nơi mỗi lần trong khoảng một giây thay vì khoảng năm giây. Thời gian tải ở giữa vẫn như cũ.",
     [UI_MENU_MAP_TRAVEL] = "Dịch chuyển đến tem bản đồ",
     [UI_MENU_MAP_TRAVEL_DESC] = "Trên bản đồ, giữ nhấn cần trái (Left Ctrl) và nhấn A trên một tem hoặc ghim để dịch chuyển đến đó như đến một đền thờ. Link được đặt xuống mặt đất bên dưới: đỉnh một hòn đảo trên trời, mặt đất hoặc đáy Vực sâu, theo lớp bản đồ. Chỉ nhấn A vẫn mở menu tem. Phiên bản game 1.2.1.",
+    [UI_MENU_TP_HEAP_USE] = "Kết cấu hiện dùng %llu trong %llu MiB bộ nhớ kết cấu. Mức cao nhất từ khi khởi động: %llu MiB.",
     [UI_MENU_TP_HEAP_OK] = "Ở lần khởi động này, bộ nhớ kết cấu đã nhận đủ %llu MiB yêu cầu.",
     [UI_MENU_TP_HEAP_SHORT] = "Ở lần khởi động này, bộ nhớ kết cấu nhận được %llu trên %llu MiB yêu cầu: thiếu %llu MiB. Kết cấu không vừa khiến trò chơi bắt đầu Trăng Máu hết lần này đến lần khác.",
     [UI_MENU_TP_SHORT_BUDGET] = "Độ phân giải, bản đồ bóng và tầm cỏ không còn chỗ. Hãy giảm một trong số đó rồi khởi động lại.",
@@ -1248,8 +1245,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Gần nhất: hãy tải một bản lưu trước, rồi tạo %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Gần nhất: đã xóa %d thực thể",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Gần nhất: hiện game không thể tạo %s",
-    [UI_MENU_SPAWN_NO_LIST] = "Thiếu danh sách thực thể: hãy chạy lại trình cài đặt để tạo. Nhập tên thực thể vẫn "
-                              "dùng được.",
+    [UI_MENU_SPAWN_NO_LIST] = "Không đọc được văn bản của game nên không có danh sách. Nhập tên thực thể vẫn dùng được.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Không có trên phiên bản game này",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Kẻ địch",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Vũ khí",
@@ -1261,6 +1257,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Động vật và ngựa",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Giáp",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Đồ vật",
+    [UI_MENU_SPAWN_CAT_MODS] = "Thực thể khác từ mod",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Tạo lại",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "Phím tạo lại thứ được tạo gần nhất (Cheat, Tạo thực thể).",
     [UI_MENU_SPAWN_AGAIN_PAD] = "Tạo lại",

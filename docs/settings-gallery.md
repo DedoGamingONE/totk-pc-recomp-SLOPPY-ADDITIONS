@@ -299,7 +299,7 @@ with a **Turntable speed** circles him by itself. **Saved views** keeps five cam
 
 [![Record a camera path](images/focus/path.png)](images/focus/path.png)
 
-Move to each position and choose **Add spline keyframe**. Preview the move with **Play / Stop spline path**, set the duration and save the path.
+Move to each position and choose **Add spline keyframe**, or press `K` (hold both triggers and press D-pad up). Preview the move with **Play / Stop spline path**, or press `P` (both triggers and the top face button). Set the duration and save the path. **Even speed** keeps the camera at one speed however far apart the keyframes are.
 
 ### Set depth of field
 

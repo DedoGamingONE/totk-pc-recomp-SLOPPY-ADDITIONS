@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 from installer.companion import report  # noqa: E402
 
 USER = 'jdoe-testuser'
+PC = 'DESKTOP-TEST01'
 KEY = '0123456789abcdef0123456789ABCDEF'
 SHA = 'e5aa8d48e68cbb82ed4416c7b6b29a46fe4a998ee149d6dbf979164c628efcb6'
 
@@ -40,7 +41,8 @@ class ReportTest(unittest.TestCase):
                f'setup: keys {self.keys}\n'
                f'title key {KEY} for {USER}\n'
                f'RomFS index {self.inst}/romfs-index.bin: SHA-256 {SHA}\n'
-               f'mail me at jdoe@example.com\n'
+               f'mail me at jdoe@example.com or {USER}@private-host.example\n'
+               f'computer {PC.lower()}\n'
                f'other path {self.home}\\Documents\\notes.txt\n'
                'mods: ZGW: on, romfs exefs subsdk, ok\n'
                'crash: access violation at main+0x1234 in ActorSystem::update\n')
@@ -56,7 +58,7 @@ class ReportTest(unittest.TestCase):
             'format': 1, 'release': '1.4.9', 'lang': 'en-US',
             'inputs': {'base': {'name': 'My Private Dump.nsp', 'size': 1, 'sha256': SHA}},
             'steps': {'compile': {'finished': '2026-12-15T10:00:00Z', 'release': '1.4.9', 'key': KEY}}}))
-        self.redact = report.Redactor(install=self.inst, home=self.home, user=USER, keys=self.keys)
+        self.redact = report.Redactor(install=self.inst, home=self.home, user=USER, keys=self.keys, computer=PC)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -69,7 +71,8 @@ class ReportTest(unittest.TestCase):
     def test_nothing_private(self):
         files = self.zip_text()
         blob = '\n'.join(files.values())
-        for secret in (USER, KEY, KEY.lower(), 'prod.keys', str(self.keys), str(self.home), 'jdoe@example.com',
+        for secret in (USER, KEY, KEY.lower(), 'prod.keys', str(self.keys), str(self.home), 'jdoe@example.com', PC,
+                       'private-host',
                        'My Private Dump', 'SAVEDATA', str(self.inst)):
             self.assertNotIn(secret.lower(), blob.lower(), secret)
         self.assertNotIn('progress.sav', ' '.join(files))

@@ -531,6 +531,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Light that sunlit ground and walls pass on to what is near them, gathered by light probes "
                            "around the camera. 100 % is the physical amount, which is subtle outdoors; higher values "
                            "exaggerate it. 0 % turns it off. Applies at once.",
+    [UI_MENU_RT_CHARS] = "Detailed character shadows",
+    [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
+                              "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
+                              "Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
@@ -963,6 +967,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_PINNED] = "Pinned:",
     [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
     [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
+    [UI_MENU_WARDROBE_PIN_SAVE] = "Hold ZR   Save as set",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -992,6 +997,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_FUSE_HIDE_WEAPON] = "Hide what is fused to weapons",
+    [UI_MENU_FUSE_HIDE_WEAPON_DESC] = "The weapon in Link's hand or on his back keeps its own look; the fused material still "
+                                      "gives its power and effects. Magic rods keep showing their gem. Off by default. Game "
+                                      "versions 1.2.1 and 1.4.3.",
+    [UI_MENU_FUSE_HIDE_SHIELD] = "Hide what is fused to shields",
+    [UI_MENU_FUSE_HIDE_SHIELD_DESC] = "Link's shield keeps its own look; what is fused to it still works. Off by default. "
+                                      "Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
     [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
                                  "still uses one from your pouch. Pick another material to switch, or remove it to stop. "
@@ -1083,6 +1095,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
                                 "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
                                 "the stamp menu. Game version 1.2.1.",
+    [UI_MENU_MAP_ZGW_CHESTS] = "ZGW chests on the map",
+    [UI_MENU_MAP_ZGW_CHESTS_DESC] = "Shows a chest on the Purah Pad's map at each of ZGW's own chests you have opened, "
+                                    "on the layer it is on. Chests you have not opened stay hidden. Nothing is written "
+                                    "to your save.",
+    [UI_MENU_MAP_ZGW_CHESTS_NO_LIST] = "Needs the ZGW chest list from the companion: open the companion's Map tab once "
+                                       "with your ZGW chosen as its source, then come back here.",
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
@@ -1258,20 +1276,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_INSTALLED_GROUP] = "Installed texture packs",
     [UI_MENU_TP_NONE] = "No pack found. A texture pack contains TexToGo textures and a heap table that "
                         "grows the texture heap, as packs made for the emulators' 8 GB memory option have.",
-    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The port grows the game's memory by "
-                             "up to twice that. Other mods keep any textures they replace. Switching "
-                             "it applies at the next start. Mods, Installed mods has its load order and conflicts.",
+    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The game's memory grows by that much, a little more with ZGW. Other mods keep any textures they replace. Switching it applies at the next start. Mods, Installed mods has its load order and conflicts.",
     [UI_MENU_TP_OVERRIDDEN] = "Other mods took %u of this pack's files at startup: an ordinary mod's files win over a texture pack's whatever the load order. A or a click opens the pack on Mods, which names the mods that took them.",
     [UI_MENU_TP_MEMORY_GROUP] = "Memory",
     [UI_MENU_TP_HEAP] = "Extra texture heap",
-    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve "
-                             "more space for textures. The game can commit up to twice this amount in extra memory. "
-                             "Return to 0 when you no longer need it.",
-    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 7 GB more PC memory and much more video memory. Texture "
-                               "compression keeps its textures at a quarter of the video memory.",
+    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve more space for textures. The game takes this much extra PC memory, a little more with ZGW, even when textures do not fill it. Return to 0 when you no longer need it.",
+    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 6 GB more PC memory and much more video memory. Texture compression keeps its textures at a quarter of the video memory.",
     [UI_MENU_TP_HEAP_OK] = "At this start the texture heap got all %llu MiB asked for.",
     [UI_MENU_TP_HEAP_SHORT] = "At this start the texture heap got %llu of the %llu MiB asked for: %llu MiB short. "
                               "Textures that do not fit make the game start its Blood Moon again and again.",
+    [UI_MENU_TP_HEAP_USE] = "Textures now use %llu of %llu MiB of texture memory, %llu MiB at most so far.",
     [UI_MENU_TP_SHORT_BUDGET] = "The resolution, shadow map and grass range leave no more room. Lower one of them "
                                 "and restart.",
     [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
@@ -1282,6 +1296,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_REFILL] = "Mute heart refill sounds",
+    [UI_MENU_MUTE_HEART_REFILL_DESC] = "Silences the sound of hearts filling up, extra hearts and broken hearts coming "
+                                       "back. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_LOSS] = "Mute heart loss sounds",
+    [UI_MENU_MUTE_HEART_LOSS_DESC] = "Silences the sound of hearts broken by gloom. The low-health alarm stays. Applies "
+                                     "after a restart.",
     [UI_MENU_AUDIO_CHANNELS] = "Speakers",
     [UI_MENU_AUDIO_CHANNELS_DESC] = "Stereo or 5.1 surround output. Automatic picks 5.1 when the Windows speaker setup "
                                     "has six or more channels. Applies after a restart.",
@@ -1544,6 +1564,53 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
         "default.",
     [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
+    [UI_MENU_FREECAM_BACK_PAD] = "Camera back to Link combo",
+    [UI_MENU_FREECAM_BACK_PAD_DESC] = "While the free camera flies: the view jumps back to Link and you fly on from there. Zoom and "
+        "roll stay. Default: both triggers held and the left face button pressed.",
+    [UI_MENU_FREECAM_BACK_KEY] = "Camera back to Link key",
+    [UI_MENU_FREECAM_BACK_KEY_DESC] = "A key that does the same while the free camera flies. H by default.",
+    [UI_MENU_FREECAM_UNDO_PAD] = "Undo teleport combo",
+    [UI_MENU_FREECAM_UNDO_PAD_DESC] = "While the free camera flies: puts Link back where he stood before the last Teleport to camera. "
+        "It works once per teleport, until he travels or a place loads. Default: both triggers held and "
+        "the right face button pressed.",
+    [UI_MENU_FREECAM_UNDO_KEY] = "Undo teleport key",
+    [UI_MENU_FREECAM_UNDO_KEY_DESC] = "A key that does the same, with the free camera on or off. U by default.",
+    [UI_MENU_FREECAM_PATH_ADD_PAD] = "Add path keyframe combo",
+    [UI_MENU_FREECAM_PATH_ADD_PAD_DESC] = "While the free camera flies: adds the current view to the camera path, as Add spline keyframe "
+        "does. Default: both triggers held and D-pad up pressed.",
+    [UI_MENU_FREECAM_PATH_ADD_KEY] = "Add path keyframe key",
+    [UI_MENU_FREECAM_PATH_ADD_KEY_DESC] = "A key that does the same while the free camera flies. K by default.",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD] = "Play / stop path combo",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD_DESC] = "While the free camera flies: plays the camera path, or stops it where it is. Default: both "
+        "triggers held and the top face button pressed.",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY] = "Play / stop path key",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. P by default.",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD] = "Next saved view combo",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC] = "While the free camera flies: goes to your next saved view, one after the other. Default: both "
+        "triggers held and D-pad right pressed.",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY] = "Next saved view key",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC] = "A key that does the same while the free camera flies. V by default.",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD] = "Save view combo",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC] = "While the free camera flies: saves the current view in the first empty slot. It never replaces "
+        "a view; do that on the Free camera page. Default: both triggers held and D-pad down pressed.",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY] = "Save view key",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC] = "A key that does the same while the free camera flies. B by default.",
+    [UI_MENU_CAM_WARP_UNDO] = "Undo teleport",
+    [UI_MENU_CAM_WARP_UNDO_DESC] = "Puts Link back where he stood before the last Teleport to camera. It works once per teleport, "
+        "until he travels or a place loads.",
+    [UI_MENU_CAM_PATH_EVEN] = "Even speed",
+    [UI_MENU_CAM_PATH_EVEN_DESC] = "On: the camera keeps one speed along the whole path, however far apart the keyframes are, and "
+        "slows down only for sharp turns and fast zooms. Two keyframes in the same spot make a pause. "
+        "Off: every stretch between two keyframes takes the same time.",
+    [UI_FREECAM_UNDONE] = "Link is back where he was",
+    [UI_FREECAM_UNDO_NONE] = "No teleport to undo",
+    [UI_FREECAM_KEY_ADDED] = "Keyframe %.0f added",
+    [UI_FREECAM_PATH_FULL] = "The path is full: 64 keyframes",
+    [UI_FREECAM_PATH_SHORT] = "Add at least two keyframes first",
+    [UI_FREECAM_VIEW_NOW] = "View %.0f",
+    [UI_FREECAM_VIEW_NONE] = "No saved views yet",
+    [UI_FREECAM_VIEW_KEPT] = "Saved as view %.0f",
+    [UI_FREECAM_VIEW_FULL] = "All five views are in use. Replace one on the Free camera page.",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "
@@ -1922,7 +1989,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Copy system info",
     [UI_MENU_COPY_INFO_DESC] = "Copies GPU, driver, CPU, RAM and changed settings to the clipboard.",
     [UI_MENU_COPY_INFO_DONE] = "Copied", [UI_MENU_ACTION_FAILED] = "did not work",
-    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Dream Home Limit++ stays as it is: turning it off with more rooms than the game allows can damage the save, so only its own row changes it.",
+    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Bigger dream home stays as it is, because a house with more than 15 rooms needs it: only its own row changes it.",
     [UI_MENU_RESET_CONFIRM] = "Reset every setting to its default?", [UI_MENU_RESET_YES] = "Reset",
     [UI_MENU_RESET_NO] = "Cancel",
 
@@ -1948,13 +2015,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_DOWN] = "bilinear (FSR only enlarges)",
     [UI_MENU_TAB_CHEATS] = "Cheats",
     [UI_MENU_TAB_QOL] = "Quality of life",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
-    [UI_MENU_DREAM_HOME_DESC] = "Allows 128 rooms and stocks 99 of most room types. Restart required. Back up your save first. "
-                                "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME] = "Bigger dream home",
+    [UI_MENU_DREAM_HOME_DESC] = "Your house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most "
+                                "rooms. Restart required. Keep this on once you have more than 15 rooms: with it off, the "
+                                "game drops the rest. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
+                                   "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
+    [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
+    [UI_MENU_QOL_AUTOBUILD_LOOK_DESC] = "Parts Autobuild makes from Zonaite show their own colors instead of green; the glue "
+                                        "between them stays green. You can no longer tell them from real parts, and they "
+                                        "still vanish like Zonaite copies. "
+                                        "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "
                             "cheats folder, named after the game's build: mods\\<mod>\\cheats\\%s. Restart the game to "
                             "read them. For cheats that change the game's code, the game rebuilds itself at start (a "
@@ -2092,6 +2167,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
+    [UI_MENU_NATIVE_MASK] = "Majora's Mask everywhere", [UI_MENU_NATIVE_MASK_DESC] = "Monsters that would fall for Majora's Mask see you and leave you alone, as if you wore it. Hit one and it fights back. Bosses still attack.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",
@@ -2137,7 +2213,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_ST_NO_SAVE] = "Last: load a save first, then spawn %s",
     [UI_MENU_SPAWN_ST_REMOVED] = "Last: took away %d actors",
     [UI_MENU_SPAWN_ST_NO_MANAGER] = "Last: the game cannot make %s right now",
-    [UI_MENU_SPAWN_NO_LIST] = "The spawn list is missing: run the setup again to make it. Typed actor names still work.",
+    [UI_MENU_SPAWN_NO_LIST] = "The game's text could not be read, so there is no list. Typed actor names still work.",
     [UI_MENU_SPAWN_UNAVAILABLE] = "Not available on this game version",
     [UI_MENU_SPAWN_CAT_ENEMIES] = "Enemies",
     [UI_MENU_SPAWN_CAT_WEAPONS] = "Weapons",
@@ -2149,6 +2225,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SPAWN_CAT_ANIMALS] = "Animals and horses",
     [UI_MENU_SPAWN_CAT_ARMOR] = "Armor",
     [UI_MENU_SPAWN_CAT_OBJECTS] = "Objects",
+    [UI_MENU_SPAWN_CAT_MODS] = "Other actors from mods",
     [UI_MENU_SPAWN_AGAIN_KEY] = "Spawn again",
     [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "The key that spawns the actor spawner's last setup again (Cheats, Spawn).",
     [UI_MENU_SPAWN_AGAIN_PAD] = "Spawn again",
@@ -2498,8 +2575,47 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
     [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
                                    "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
-                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces. "
+                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_DYE] = "Dye outfit",
+    [UI_MENU_DYE_ALL] = "Whole outfit",
+    [UI_MENU_DYE_HEAD] = "Head",
+    [UI_MENU_DYE_BODY] = "Body",
+    [UI_MENU_DYE_LEGS] = "Legs",
+    [UI_MENU_DYE_DESC] = "Dyes the clothes Link is wearing, at once and for free. No dye shop or materials needed. The dye "
+                         "is saved with your game like one from the shop. Default takes it off.",
+    [UI_MENU_DYE_MIXED] = "Mixed",
+    [UI_MENU_DYE_NOTHING] = "Nothing worn here",
+    [UI_MENU_DYE_CANNOT] = "This piece cannot be dyed",
+    [UI_MENU_DYE_0] = "Default",
+    [UI_MENU_DYE_1] = "Blue",
+    [UI_MENU_DYE_2] = "Red",
+    [UI_MENU_DYE_3] = "Yellow",
+    [UI_MENU_DYE_4] = "White",
+    [UI_MENU_DYE_5] = "Black",
+    [UI_MENU_DYE_6] = "Purple",
+    [UI_MENU_DYE_7] = "Green",
+    [UI_MENU_DYE_8] = "Light blue",
+    [UI_MENU_DYE_9] = "Navy",
+    [UI_MENU_DYE_10] = "Orange",
+    [UI_MENU_DYE_11] = "Pink",
+    [UI_MENU_DYE_12] = "Crimson",
+    [UI_MENU_DYE_13] = "Light yellow",
+    [UI_MENU_DYE_14] = "Brown",
+    [UI_MENU_DYE_15] = "Gray",
+    [UI_MENU_GRP_ZGW_COLORS] = "ZGW colors",
+    [UI_MENU_ZGWC_SCOPE] = "Change for",
+    [UI_MENU_ZGWC_SCOPE_DESC] = "All outfits changes the colors every outfit shares. This outfit only gives the clothes "
+                                "worn now colors of their own.",
+    [UI_MENU_ZGWC_SCOPE_ALL] = "All outfits",
+    [UI_MENU_ZGWC_SCOPE_OWN] = "This outfit only",
+    [UI_MENU_ZGWC_SKIN] = "Skin",
+    [UI_MENU_ZGWC_HAIR] = "Hair",
+    [UI_MENU_ZGWC_EYES] = "Eyes",
+    [UI_MENU_ZGWC_NAILS] = "Nails",
+    [UI_MENU_ZGWC_DESC] = "The same colors as ZGW's Advanced Customisation in the dye shop, and saved in the same place.",
+    [UI_MENU_ZGWC_SHARED] = "Use the shared colors",
+    [UI_MENU_ZGWC_SHARED_DESC] = "The clothes worn now go back to the colors all outfits share.",
     [UI_MENU_GRP_UI_LAYOUT] = "Inventory layout",
     [UI_MENU_UI_LAYOUT] = "Layout",
     [UI_MENU_UI_LAYOUT_DESC] = "Where the inventory's panels are and how big. Pick one of your saved layouts, or the game's own. It changes at once.",

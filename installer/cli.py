@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import layout as layouts
 from . import state as statefile
+from .companion import saves
 from .events import Reporter
 from .runner import Context, run_steps
 from .steps import adopt_old_temp, all_steps, migrate_state
@@ -38,6 +39,21 @@ class Parser(argparse.ArgumentParser):
 
 def cancel(signum, frame):
     raise KeyboardInterrupt
+
+
+def hold_build_lock(dest, tries=20):
+    """Lock <dest>/build-cache as the game locks its profile, so the companion does not start the game or change its
+    mods while the steps run (companion/play.py building). None for a first install, which has no build-cache, and when
+    the lock cannot be taken: it never stops the setup. The companion's own look takes the lock for a moment, so a busy
+    one is tried again."""
+    for _ in range(tries):
+        try:
+            return saves.lock(dest / 'build-cache')
+        except saves.Busy:
+            time.sleep(0.05)
+        except OSError:
+            break
+    return None
 
 
 def main(argv=None):
@@ -90,7 +106,12 @@ def main(argv=None):
     steps = all_steps()
     rep.emit('start', release=layout.release, mode=ctx.mode, dev=layout.dev, dest=str(dest), log=str(log),
              steps=[s.id for s in steps])
-    result = run_steps(steps, ctx)
+    held = hold_build_lock(dest)
+    try:
+        result = run_steps(steps, ctx)
+    finally:
+        if held:
+            held.release()
     rep.emit('end', result=result, seconds=round(time.monotonic() - t0, 1))
     rep.close()
     return EXIT[result]

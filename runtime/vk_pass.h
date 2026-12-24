@@ -82,6 +82,8 @@ typedef struct VkFxDraw {
     uint8_t texture_slot;
     uint64_t texture2;
     uint8_t texture_slot2;
+    uint64_t texture3;
+    uint8_t texture_slot3;
 } VkFxDraw;
 enum { VK_FX_DRAW_SKIP = 1, VK_FX_DRAW_PASS_END = 2 };   // what a draw hook returns, or 0
 
@@ -110,7 +112,8 @@ typedef struct VkFxHook {
 extern const VkFxHook vk_fx_hooks[];
 // The rows a caller names: DLSS's also takes frame generation's HUD copy, which the scan plans at each draw
 // (vk_dlaa_hud_plan) and its exec records.
-enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL, VK_FX_HOOK_MATL, VK_FX_HOOK_TONEMAP,
+enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL, VK_FX_HOOK_MATL, VK_FX_HOOK_CHAR_SUN,
+       VK_FX_HOOK_TONEMAP,
        VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOKS };
 extern const int vk_fx_nhooks;
 

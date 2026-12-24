@@ -61,9 +61,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
 - **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
-- **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
-  A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
-  the ground (Quality of life tab). All off by default.
+- **Sound mutes and a hidden item sparkle:** seven separate switches silence the pickup chime, the talk cue, the other
+  A-button cues, the pouch-full refusal, the dialogue clicks, hearts filling up and hearts breaking (Sound tab), and
+  one hides the glint on items lying on the ground (Quality of life tab). All off by default.
 
 - **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
   as a code or a `.cai` file (Autobuild tab).
@@ -92,18 +92,77 @@ The latest setup includes the features below. Each dated entry records what chan
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
   by default (`freecam_player_look`).
+- **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
+  Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
+  still attack. Off by default; game 1.2.1 and 1.4.3.
 - **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
+  next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
+  button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
+  instead of at the next tab switch or the next time you open the inventory.
+  ([guide](docs/inventory-plus.md#try-armour-on))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
+- **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
+  Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
+  drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
   `freecam_slow_key`).
+- **More free camera hotkeys:** in flight, hold both triggers and press a button, or use a key. Left face button or `H`
+  brings the camera back to Link, right face button or `U` undoes the last teleport, D-pad up or `K` adds a path
+  keyframe, top face button or `P` plays or stops the path, D-pad right or `V` goes to the next saved view, and D-pad
+  down or `B` saves the view in an empty slot. `U` also works right after a teleport, with the free camera off. Change
+  them under *Keybinds*.
+- **Camera paths at an even speed:** a path keeps one speed all along, however far apart its keyframes are. Put two
+  keyframes in the same spot for a pause. Your saved paths play this way too; turn *Even speed* off to get the old
+  timing back (`freecam_path_even`).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
+- **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
+  hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
+  stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
+- **Normal colors on Autobuild parts:** turn it on under *F1 › Game › Quality of life*, and parts Autobuild makes from
+  Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
+  Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
+  Off by default (`autobuild_normal_look`).
+- **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
+  profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
+  all mods off to see whether a mod causes a problem. Each profile keeps its own marks on the Compendium map.
+  ([guide](docs/companion.md#play-and-profiles))
+- **Problem reports hide more:** the Ctrl+F8 report now also takes out the game folder, your home folder, key files,
+  32-digit hex values and e-mail addresses, as the Companion's report does. The Companion's report now also takes out the
+  computer name.
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
+  reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
+  makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
+  you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
+- **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
+  rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
+  game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default
+  (`hwrt_chars`).
+- **Ray tracing at 1440p:** at output sizes where the scene has an odd width or height, such as 2560x1440 with DLAA, the
+  ray-traced sun shadows darkened the finished picture instead of only the sunlight, and the sky light and the bounce
+  light did nothing. All three now work at every size.
+- **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
+  objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
+  mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23
 

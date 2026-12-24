@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import manager, map_catalog, map_formats as formats, map_places, map_temples, map_tiles, paths, saves
+from . import manager, map_catalog, map_formats as formats, map_places, map_temples, map_tiles, paths, profiles, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
@@ -985,7 +985,41 @@ def load_places(app, atlas):
             atlas.book = stored['book']
             atlas.temples = stored['temples']
             atlas.places = stored['places']
+            if atlas.zgw:
+                write_game_chests(app.install, atlas.places)
     return atlas.places
+
+
+# ZGW's own chests for the game's map (runtime/map_chests.c, the setting "ZGW chests on the map"): one line per chest,
+# its actor hash (the save's opened-actor list holds it once the chest is opened), x, z and layer (G surface, S sky,
+# U Depths). Temple interiors have maps of their own and stay out. Written into the install whenever the companion's
+# map opens with the player's ZGW, so the game shows nothing until the player has given the companion their ZGW.
+GAME_CHESTS = 'map-chests.txt'
+
+
+def write_game_chests(install, places):
+    """build-cache/map-chests.txt in the install, when it changed; False when there is no install to write to."""
+    folder = Path(install) / 'build-cache' if install else None
+    if not folder or not folder.is_dir():
+        return False
+    lines = ['# ZGW chests for the game map, written by the companion: hash x z layer']
+    for p in places:
+        if p.get('cat') == 'ZGW Custom Chest' and p.get('layer') in ('G', 'S', 'U') and (p.get('track') or [''])[0] == 'guid':
+            lines.append(f"{int(p['track'][1])} {p['x']:.2f} {p['z']:.2f} {p['layer']}")
+    text = '\n'.join(lines) + '\n'
+    path = folder / GAME_CHESTS
+    try:
+        if path.read_text(encoding='utf-8') == text:
+            return True
+    except OSError:
+        pass
+    tmp = path.with_name(path.name + '.tmp')
+    try:
+        tmp.write_text(text, encoding='utf-8', newline='\n')
+        os.replace(tmp, path)
+    except OSError:
+        return False
+    return True
 
 
 @route('POST', '/api/map/places')
@@ -1028,15 +1062,38 @@ def object_route(app, query, body):
 
 
 # The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.
+# A profile the Play page made (play.py: <install>/profiles/<id>, a random id) has a file of its own; Main and a save
+# folder that is none of these profiles use MARKS.
 MARKS = 'map-marks.json'
+
+
+def marks_file(state, profile):
+    """The file with the marks of a save folder."""
+    p = Path(profile) if profile else None
+    if p and re.fullmatch(r'[0-9a-f]{8}', p.name) and (p.parent / 'profiles.json').is_file():
+        return state / f'map-marks-{p.name}.json'
+    return state / MARKS
+
+
+def _marks_now(app):
+    # current_profile's order; with a profile or install given, the other installs on this PC are not looked at
+    known = app.data.get('profile') or app.profile or (profiles.profile_of(app.install) if app.install else None)
+    return marks_file(app.state, known or current_profile(app)[0])
+
+
+def copy_marks(state, source, dest):
+    """Give the profile folder dest, whose saves were copied from source, the marks of source."""
+    old, new = marks_file(state, source), marks_file(state, dest)
+    if old != new and old.is_file():
+        paths.write_json(new, read_marks(old))
 # The old ZGW-based map (tools/compendium-patcher) keeps its state in map-progress.json beside its app settings, the
 # same object it stores in localStorage under this key. An export of that storage holds the object as a string.
 LEGACY_KEY = 'zgw-complete-map:state:v1'
 LEGACY_MAX = 4 * 1024 * 1024
 
 
-def read_marks(state):
-    data = paths.read_json(state / MARKS) or {}
+def read_marks(file):
+    data = paths.read_json(file) or {}
     clean = lambda d: {k: v for k, v in d.items() if isinstance(k, str) and type(v) is bool} \
         if isinstance(d, dict) else {}
     legacy = data.get('legacy') if isinstance(data.get('legacy'), dict) else {}
@@ -1066,10 +1123,10 @@ def legacy_target(old, markers, found):
     return None
 
 
-def resolve_legacy(state, atlas):
+def resolve_legacy(file, atlas):
     """Move imported old marks whose places are on the open map into the player's marks. A mark the player set
     here is newer and wins. Returns the marks as stored."""
-    data = read_marks(state)
+    data = read_marks(file)
     pending = data['legacy']['pending']
     if not atlas or not pending:
         return data
@@ -1082,7 +1139,7 @@ def resolve_legacy(state, atlas):
             del pending[old]
             changed = True
     if changed:
-        paths.write_json(state / MARKS, data)
+        paths.write_json(file, data)
     return data
 
 
@@ -1090,23 +1147,25 @@ def resolve_legacy(state, atlas):
 @route('POST', '/api/map/marks')
 def marks(app, query, body):
     """GET: the marks, after resolving imported ones against the open map. POST {id, done: true|false|null} sets or
-    clears one mark; POST {clear: 'all'} removes every mark the player set (imported ones still waiting stay)."""
+    clears one mark; POST {clear: 'all'} removes every mark the player set (imported ones still waiting stay). The
+    marks are those of the profile in use."""
     with app.lock:
+        file = _marks_now(app)
         if isinstance(body, dict) and body.get('clear') == 'all':
-            data = read_marks(app.state)
+            data = read_marks(file)
             data['marks'] = {}
-            paths.write_json(app.state / MARKS, data)
+            paths.write_json(file, data)
         elif body is not None:
             if not isinstance(body, dict) or not isinstance(body.get('id'), str) or not 0 < len(body['id']) <= 200 \
                     or 'done' not in body or body['done'] is not None and type(body['done']) is not bool:
                 return 400, {'error': 'Invalid mark.'}
-            data = read_marks(app.state)
+            data = read_marks(file)
             if body['done'] is None:
                 data['marks'].pop(body['id'], None)
             else:
                 data['marks'][body['id']] = body['done']
-            paths.write_json(app.state / MARKS, data)
-        data = resolve_legacy(app.state, app.data.get('atlas'))
+            paths.write_json(file, data)
+        data = resolve_legacy(file, app.data.get('atlas'))
         return 200, {'marks': data['marks'], 'pending': len(data['legacy']['pending'])}
 
 
@@ -1148,8 +1207,8 @@ def import_legacy(app, query, body):
 
     The original file is kept as it was in the companion's state folder. Marks for places this map lacks stay
     pending and resolve when they appear (for example once ZGW map data is added). Importing the same file again
-    changes nothing; another file adds only marks and preferences the player has not set. The import counts only
-    after the written file reads back the same."""
+    changes nothing; another file adds only marks and preferences the player has not set. The marks go to the profile
+    in use. The import counts only after the written file reads back the same."""
     path = Path((body or {}).get('path') or '')
     if not path.name or not path.is_file():
         return 422, {'error': 'Choose the old map\'s map-progress.json.'}
@@ -1162,7 +1221,8 @@ def import_legacy(app, query, body):
         return 422, {'error': f'Cannot import this file. {e}'}
     digest = hashlib.sha256(raw).hexdigest()
     with app.lock:
-        data = read_marks(app.state)
+        file = _marks_now(app)
+        data = read_marks(file)
         legacy = data['legacy']
         if any(i.get('sha256') == digest for i in legacy['imports']):
             return 200, {'already': True, 'marks': 0, 'prefs': 0, 'pending': len(legacy['pending'])}
@@ -1177,14 +1237,14 @@ def import_legacy(app, query, body):
                 added += 1
         chosen = chosen_prefs(app.state)
         new_prefs = {k: v for k, v in legacy_prefs(old).items() if k not in chosen}
-        paths.write_json(app.state / MARKS, data)
+        paths.write_json(file, data)
         if new_prefs:
             paths.write_json(app.state / PREFS, dict(chosen, **new_prefs))
-        if read_marks(app.state) != data or any(read_prefs(app.state)[k] != v for k, v in new_prefs.items()):
+        if read_marks(file) != data or any(read_prefs(app.state)[k] != v for k, v in new_prefs.items()):
             return 500, {'error': 'The imported state did not read back the same. Nothing was marked as imported.'}
         legacy['imports'].append({'sha256': digest, 'file': path.name, 'marks': added, 'prefs': sorted(new_prefs),
                                   'at': time.strftime('%Y-%m-%dT%H:%M:%S')})
-        paths.write_json(app.state / MARKS, data)
-        data = resolve_legacy(app.state, app.data.get('atlas'))
+        paths.write_json(file, data)
+        data = resolve_legacy(file, app.data.get('atlas'))
         return 200, {'already': False, 'marks': added, 'prefs': len(new_prefs),
                      'pending': len(data['legacy']['pending'])}

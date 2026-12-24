@@ -162,6 +162,23 @@ once they are let go. Both are on the Keybinds tab and change live; `none` turns
 Hold `freecam_slow_pad` (the left stick's click by default) or `freecam_slow_key` (Left Shift by default) in flight to
 move, turn, roll and zoom at a fifth of the speed, for exact framing. Both are on the Keybinds tab and live.
 
+More hotkeys work in flight. On a gamepad hold both triggers and press the button; positions are those of the pad, so
+*left face button* is X on an Xbox pad.
+
+| Hold ZL + ZR and press | Key | What it does | Settings |
+|---|---|---|---|
+| left face button | H | the camera goes back to Link and flies on from there; zoom and roll stay | `freecam_back_pad`, `freecam_back_key` |
+| right face button | U | puts Link back where he stood before the last teleport | `freecam_undo_pad`, `freecam_undo_key` |
+| D-pad up | K | adds a keyframe to the camera path | `freecam_path_add_pad`, `freecam_path_add_key` |
+| top face button | P | plays the path, or stops it where it is | `freecam_path_play_pad`, `freecam_path_play_key` |
+| D-pad right | V | goes to the next saved view | `freecam_view_next_pad`, `freecam_view_next_key` |
+| D-pad down | B | saves the view in the first empty slot, never over another one | `freecam_view_save_pad`, `freecam_view_save_key` |
+
+The undo key also works with the free camera off, for the moment right after a teleport; *Undo teleport* on the Free
+camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
+falls is safe: he takes no fall damage for the three seconds after it. After a long way
+back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`

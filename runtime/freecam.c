@@ -7,11 +7,12 @@
 //   - L / R halve / double the flight speed, which the next flight keeps; TOTK_FREECAM_SLOW_PAD / _KEY held slows
 //     every movement down for exact framing
 //   - Orbit mode around live Player actor (frame_step_player_pos) or anchor with distance/pan controls
-//   - Keyframe Catmull-Rom spline recorder & player (up to 64 keys, ease-in/out, loop, freecam-paths/*.path)
+//   - Keyframe Catmull-Rom spline recorder & player (up to 64 keys, even speed, ease-in/out, loop, freecam-paths/*.path)
 //   - Hide HUD (Off / In Free Camera / Always; F1 settings menu stays visible)
 //   - Follow Link (the camera travels with him), keep aiming at him, turn around him on its own (orbit), dolly zoom,
 //     level flight, hand-held sway, and five saved views (freecam-views.txt)
-//   - Teleport Link to the camera (TOTK_FREECAM_WARP_PAD / _KEY while flying; freecam_warp_request)
+//   - Teleport Link to the camera (TOTK_FREECAM_WARP_PAD / _KEY while flying; freecam_warp_request) and take it back
+//     (freecam_warp_undo); bring the camera back to him (freecam_back)
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -29,6 +30,7 @@
 #include "cfg.h"
 #include "first_person.h"
 #include "freecam_math.h"
+#include "freecam_path.h"
 #include "garments.h"
 #include "host.h"
 #include "input.h"
@@ -61,7 +63,7 @@
 #define LOST_NS 500000000ull
 #define STEP_MAX_S 0.1
 #define MAX_DRIVEN 8
-#define MAX_PATH_KEYS 64
+#define MAX_PATH_KEYS FCP_MAX_KEYS
 #define LINK_CENTRE_M 1.35    // height of Link's chest and head above his feet, what orbit and aim centre on
 #define LINK_NEAR_M 1.0       // the camera that keeps aiming at him stops this far in front of him
 #define LINK_JUMP_M 20.0      // Link further than this from where he was a step ago was moved (travel, a load), not walking
@@ -93,6 +95,7 @@ typedef struct {
     double path_dur;      // 2..120 s
     int path_loop;
     int path_ease;
+    int path_even;
 } FcCfg;
 
 static struct {
@@ -130,6 +133,7 @@ static FcCfg read_fc_cfg(void) {
             s->path_dur = clampd(cfg_double("TOTK_FREECAM_PATH_DURATION"), 2.0, 120.0);
             s->path_loop = cfg_bool("TOTK_FREECAM_PATH_LOOP");
             s->path_ease = cfg_bool("TOTK_FREECAM_PATH_EASE");
+            s->path_even = cfg_bool("TOTK_FREECAM_PATH_EVEN");
             __atomic_store_n(&C.cur, !C.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&C.seen, v, __ATOMIC_RELEASE);
         }
@@ -181,19 +185,15 @@ void freecam_speed_click(int faster) { __atomic_add_fetch(&speed_clicks, faster 
 
 // ---- Keyframe Spline Path State (shared between Camera tab UI and game thread)
 
-typedef struct {
-    double pos[3];
-    double yaw, pitch, roll; // radians
-    double fov_deg;          // 0 = game default, else 15..120
-} FcKey;
-
 static struct {
     PlatMutex lock;
     FcKey keys[MAX_PATH_KEYS];
     int count;
+    unsigned edits;                        // grows with every change of the keys, so path_even_eval plans anew
     int playing;
     double elapsed;
     int reset_pose_req;
+    int back_req;                          // freecam_back
     int place_req;                         // freecam_place: the pose below waits for the game thread's next step
     double place_eye[3], place_target[3];
     int reset_roll_req;
@@ -208,59 +208,17 @@ static double wrap_delta(double target, double current) {
     return remainder(target - current, 2.0 * M_PI);
 }
 
-static double catmull(double p0, double p1, double p2, double p3, double t) {
-    double t2 = t * t, t3 = t2 * t;
-    return 0.5 * ((2.0 * p1) + (-p0 + p2) * t +
-                  (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
-                  (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
-}
-
-static void eval_spline(double u, double pos[3], double *yaw, double *pitch, double *roll, double *fov_deg) {
-    int n = P.count;
-    if (n <= 0) return;
-    if (n == 1) {
-        memcpy(pos, P.keys[0].pos, 3 * sizeof(double));
-        *yaw = P.keys[0].yaw, *pitch = P.keys[0].pitch, *roll = P.keys[0].roll, *fov_deg = P.keys[0].fov_deg;
-        return;
+// The pose at the share t (0..1) of an even path's time. Its plan takes thousands of points of the curve, so it is kept
+// until the keys or the duration change. Under P.lock.
+static void path_even_eval(double t, double seconds, FcKey *out) {
+    static FcPlan plan;
+    static double made_for = -1.0;
+    static unsigned made_edits;
+    if (made_for != seconds || made_edits != P.edits) {
+        fcp_plan(P.keys, P.count, seconds, &plan);
+        made_for = seconds, made_edits = P.edits;
     }
-    u = clampd(u, 0.0, 1.0);
-    double segf = u * (double)(n - 1);
-    int i1 = (int)floor(segf);
-    if (i1 >= n - 1) i1 = n - 2;
-    double t = segf - (double)i1;
-    int i0 = i1 > 0 ? i1 - 1 : 0;
-    int i2 = i1 + 1;
-    int i3 = i2 + 1 < n ? i2 + 1 : n - 1;
-
-    const FcKey *k0 = &P.keys[i0], *k1 = &P.keys[i1], *k2 = &P.keys[i2], *k3 = &P.keys[i3];
-    for (int k = 0; k < 3; k++) pos[k] = catmull(k0->pos[k], k1->pos[k], k2->pos[k], k3->pos[k], t);
-
-    // Unwrap consecutive yaws & rolls so spline never spins 360 degrees across +/-pi
-    double y1 = k1->yaw;
-    double y0 = y1 + wrap_delta(k0->yaw, y1);
-    double y2 = y1 + wrap_delta(k2->yaw, y1);
-    double y3 = y2 + wrap_delta(k3->yaw, y2);
-    *yaw = remainder(catmull(y0, y1, y2, y3, t), 2.0 * M_PI);
-
-    double r1 = k1->roll;
-    double r0 = r1 + wrap_delta(k0->roll, r1);
-    double r2 = r1 + wrap_delta(k2->roll, r1);
-    double r3 = r2 + wrap_delta(k3->roll, r2);
-    *roll = remainder(catmull(r0, r1, r2, r3, t), 2.0 * M_PI);
-
-    *pitch = clampd(catmull(k0->pitch, k1->pitch, k2->pitch, k3->pitch, t),
-                    -PITCH_MAX_DEG * M_PI / 180.0, PITCH_MAX_DEG * M_PI / 180.0);
-
-    // FOV: if all keys are 0 (game default), keep 0; otherwise substitute 50 deg for any 0 key
-    if (k1->fov_deg <= 0.5 && k2->fov_deg <= 0.5) {
-        *fov_deg = 0.0;
-    } else {
-        double f0 = k0->fov_deg > 0.5 ? k0->fov_deg : 50.0;
-        double f1 = k1->fov_deg > 0.5 ? k1->fov_deg : 50.0;
-        double f2 = k2->fov_deg > 0.5 ? k2->fov_deg : 50.0;
-        double f3 = k3->fov_deg > 0.5 ? k3->fov_deg : 50.0;
-        *fov_deg = clampd(catmull(f0, f1, f2, f3, t), FOV_MIN_DEG, FOV_MAX_DEG);
-    }
+    fcp_even_eval(P.keys, &plan, t, out);
 }
 
 static void ensure_paths_dir(void) {
@@ -276,6 +234,7 @@ int freecam_path_add_key(void) {
     int ok = 0;
     if (P.count < MAX_PATH_KEYS && P.telem.started) {
         FcKey *k = &P.keys[P.count++];
+        P.edits++;
         memcpy(k->pos, P.telem.pos, sizeof k->pos);
         k->yaw = P.telem.yaw_deg * M_PI / 180.0;
         k->pitch = P.telem.pitch_deg * M_PI / 180.0;
@@ -291,7 +250,7 @@ int freecam_path_add_key(void) {
 
 int freecam_path_del_last(void) {
     plat_mutex_lock(&P.lock);
-    if (P.count > 0) P.count--;
+    if (P.count > 0) P.count--, P.edits++;
     if (P.count < 2) P.playing = 0;
     int n = P.count;
     plat_mutex_unlock(&P.lock);
@@ -301,6 +260,7 @@ int freecam_path_del_last(void) {
 void freecam_path_clear(void) {
     plat_mutex_lock(&P.lock);
     P.count = 0;
+    P.edits++;
     P.playing = 0;
     P.elapsed = 0.0;
     plat_mutex_unlock(&P.lock);
@@ -383,6 +343,7 @@ int freecam_path_load(const char *name) {
         plat_mutex_lock(&P.lock);
         memcpy(P.keys, tmp, (size_t)n * sizeof(FcKey));
         P.count = n;
+        P.edits++;
         P.playing = 0;
         P.elapsed = 0.0;
         plat_mutex_unlock(&P.lock);
@@ -427,6 +388,18 @@ void freecam_reset_pose(void) {
     __atomic_store_n(&force_level_until, plat_now_ns() + 500000000ull, __ATOMIC_RELEASE);
 }
 
+// The camera back to where the game's own camera watches Link from, at once and still flying. Zoom and roll stay as they
+// were flown, unlike freecam_reset_pose.
+int freecam_back(void) {
+    if (freecam_state() != FREECAM_MOVE) return 0;
+    plat_mutex_lock(&P.lock);
+    P.back_req = 1;
+    P.playing = 0;
+    plat_mutex_unlock(&P.lock);
+    rt_log("freecam: back to Link");
+    return 1;
+}
+
 void freecam_reset_roll(void) {
     plat_mutex_lock(&P.lock);
     P.reset_roll_req = 1;
@@ -447,6 +420,7 @@ void freecam_get_telemetry(FreecamTelemetry *out) {
 // ---- Saved views: camera poses to come back to, kept in freecam-views.txt next to totk.exe, one line a slot
 static FcKey views[FREECAM_VIEWS];
 static int view_set[FREECAM_VIEWS], views_read;
+static int view_last = -1;   // the slot last saved or gone to
 
 static void views_load(void) {   // under P.lock
     if (views_read) return;
@@ -491,6 +465,7 @@ int freecam_view_save(int slot) {
     k->roll = P.telem.roll_deg * M_PI / 180.0;
     k->fov_deg = P.telem.fov_deg;
     view_set[slot] = 1;
+    view_last = slot;
     fprintf(f, "# TotK Recomp free camera views (slot pos_x pos_y pos_z yaw_deg pitch_deg roll_deg fov_deg)\n");
     for (int i = 0; i < FREECAM_VIEWS; i++)
         if (view_set[i])
@@ -510,11 +485,29 @@ int freecam_view_go(int slot) {
     if (!freecam_available() || !freecam_view_saved(slot)) return 0;
     plat_mutex_lock(&P.lock);
     P.view = views[slot];
+    view_last = slot;
     P.view_req = 1;
     P.playing = 0;
     plat_mutex_unlock(&P.lock);
     if (freecam_state() == FREECAM_OFF) freecam_set_state(FREECAM_MOVE);
     return 1;
+}
+
+// The views' two hotkeys (input.c freecam_hotkey_act): the saved view after the one last used, round and round, and
+// saving into the first empty slot, so a press never writes over a view. Both return the slot, -1 when there is none.
+int freecam_view_next(void) {
+    int last = view_last;
+    for (int i = 1; i <= FREECAM_VIEWS; i++) {
+        int slot = (last + i) % FREECAM_VIEWS;
+        if (freecam_view_go(slot)) return slot;
+    }
+    return -1;
+}
+
+int freecam_view_save_free(void) {
+    for (int i = 0; i < FREECAM_VIEWS; i++)
+        if (!freecam_view_saved(i)) return freecam_view_save(i) ? i : -1;
+    return -1;
 }
 
 // Where orbit, aim and focus on Link centre; 0 when he is not in the world.
@@ -551,9 +544,20 @@ float freecam_link_depth(void) {
 static PlatMutex warp_lock = PLAT_MUTEX_INIT;
 static int warp_armed;     // a teleport waits for the next pad read
 static float warp_to[3];   // the camera's position when it was asked for
+// Where Link stood before the last teleport, for one undo. It holds until he travels or a place loads: his actor is then
+// another one, or he is suddenly far from where he was (warp_watch), and the old spot may lie in another place's map.
+static int undo_ready, warp_is_undo;
+static float undo_to[3], undo_last[3];
+static uint64_t undo_actor, undo_since;
+#define HOLD_FAR_M 100.f
+#define HOLD_NS 8000000000ull
+#define HOLD_EVERY_NS 400000000ull
+static uint64_t hold_until, hold_next;   // warp_hold
+static uint64_t soft_until;   // falls do no harm until then (warp_soft_landing)
 
-static void warp_arm(const double pos[3]) {
+static void warp_arm(const double pos[3], int undo) {
     plat_mutex_lock(&warp_lock);
+    warp_is_undo = undo;
     for (int k = 0; k < 3; k++) warp_to[k] = (float)pos[k];
     __atomic_store_n(&warp_armed, 1, __ATOMIC_RELEASE);
     plat_mutex_unlock(&warp_lock);
@@ -570,11 +574,25 @@ int freecam_warp_request(void) {
         rt_log("freecam: teleport: the free camera has no position yet");
         return 0;
     }
-    warp_arm(pos);
+    warp_arm(pos, 0);
     rt_log("freecam: teleport Link to the camera at %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
     freecam_set_state(FREECAM_OFF);
     return 1;
 }
+
+// Link back to where he was before the last teleport, whether the camera flies or not. 0 when there is none to undo.
+int freecam_warp_undo(void) {
+    plat_mutex_lock(&warp_lock);
+    int ok = undo_ready;
+    double pos[3] = {undo_to[0], undo_to[1], undo_to[2]};
+    plat_mutex_unlock(&warp_lock);
+    if (!ok) return 0;
+    warp_arm(pos, 1);
+    rt_log("freecam: undo teleport: Link back to %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
+    return 1;
+}
+
+int freecam_warp_can_undo(void) { return __atomic_load_n(&undo_ready, __ATOMIC_ACQUIRE); }
 
 // The two placements an input script asks for by coordinates (input.c script_load, lines CAMERA and TELEPORT). A
 // scripted flight is no way to reach a test view: the camera flies on real time and the script's lines run on the
@@ -584,7 +602,7 @@ int freecam_warp_request(void) {
 // camera as it is. The same limits hold: the place may not be loaded yet, and Link falls if pos is above the ground.
 int freecam_teleport(const double pos[3]) {
     if (!isfinite(pos[0]) || !isfinite(pos[1]) || !isfinite(pos[2])) return 0;
-    warp_arm(pos);
+    warp_arm(pos, 0);
     rt_log("freecam: teleport Link to %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
     return 1;
 }
@@ -784,7 +802,7 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
     sync_cfg_sliders(&cfg);
 
     // Handle UI pose/roll reset requests
-    int do_reset_pose = 0, do_reset_roll = 0, do_place = 0, do_view = 0, playing = 0;
+    int do_reset_pose = 0, do_reset_roll = 0, do_place = 0, do_view = 0, do_back = 0, playing = 0;
     FcKey view;
     double path_u = 0.0, place_eye[3], place_target[3];
     plat_mutex_lock(&P.lock);
@@ -796,6 +814,7 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
     }
     if (P.reset_roll_req) do_reset_roll = 1, P.reset_roll_req = 0;
     if (P.view_req) do_view = 1, P.view_req = 0, view = P.view;
+    if (P.back_req) do_back = 1, P.back_req = 0;
     if (P.playing && P.count >= 2) {
         P.elapsed += dt;
         if (P.elapsed >= cfg.path_dur) {
@@ -804,12 +823,15 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         }
         path_u = clampd(P.elapsed / cfg.path_dur, 0.0, 1.0);
         if (cfg.path_ease) path_u = path_u * path_u * (3.0 - 2.0 * path_u);
-        eval_spline(path_u, fc.t_pos, &fc.t_yaw, &fc.t_pitch, &fc.t_roll, &fc.t_fov_deg);
-        memcpy(fc.pos, fc.t_pos, sizeof fc.pos);
-        fc.yaw = fc.t_yaw;
-        fc.pitch = fc.t_pitch;
-        fc.roll = fc.t_roll;
-        fc.fov_deg = fc.t_fov_deg;
+        FcKey k = {0};
+        if (cfg.path_even) path_even_eval(path_u, cfg.path_dur, &k);
+        else fcp_eval(P.keys, P.count, path_u, &k);
+        memcpy(fc.t_pos, k.pos, sizeof fc.t_pos);
+        memcpy(fc.pos, k.pos, sizeof fc.pos);
+        fc.yaw = fc.t_yaw = k.yaw;
+        fc.pitch = fc.t_pitch = k.pitch;
+        fc.roll = fc.t_roll = k.roll;
+        fc.fov_deg = fc.t_fov_deg = k.fov_deg;
         playing = 1;
     }
     P.telem.path_t = (float)path_u;
@@ -819,6 +841,13 @@ static void step(uint64_t now, int state, const double game_eye[3], const double
         start(game_eye, game_target, fov_rad, now);
         fc.roll = fc.t_roll = 0.0;
         fc.fov_deg = fc.t_fov_deg = 0.0;
+        return;
+    }
+    if (do_back) {   // freecam_back
+        double roll = fc.t_roll, fov = fc.t_fov_deg;
+        start(game_eye, game_target, fov_rad, now);
+        fc.roll = fc.t_roll = roll;
+        fc.fov_deg = fc.t_fov_deg = fov;
         return;
     }
     if (do_reset_roll) fc.roll = fc.t_roll = 0.0;
@@ -1116,41 +1145,122 @@ static uint64_t force_set_matrix(void) {
     return rt_game_version == 121 ? 0x6BA86C : rt_game_version == 143 ? 0x45CE70 : 0;
 }
 
-static void warp_locked(Cpu *c) {
-    warp_armed = 0;
-    uint64_t fn = force_set_matrix(), actor = frame_player_actor();
-    if (!fn || !actor) {
-        rt_log("freecam: teleport: %s; Link stays where he is", fn ? "Link is not in the world now" : "not on this game version");
-        return;
-    }
-    float r[9], m[12], was[3] = {0};
+static void warp_soft_landing(int start);
+
+// Puts the actor at to with his own rotation. 0, with a line in the log, when that does not read back sane.
+static int warp_move(Cpu *c, uint64_t fn, uint64_t actor, const float to[3]) {
+    float r[9], m[12];
     memcpy(r, (const void *)(uintptr_t)(actor + 0x2C0), sizeof r);
     for (int i = 0; i < 9; i++)
         if (!isfinite(r[i]) || fabsf(r[i]) > 2.f) {
             rt_log("freecam: teleport: Link's rotation does not read back sane; Link stays where he is");
-            return;
+            return 0;
         }
-    int have = frame_step_player_pos(was);
-    for (int i = 0; i < 3; i++) m[i * 4] = r[i * 3], m[i * 4 + 1] = r[i * 3 + 1], m[i * 4 + 2] = r[i * 3 + 2];
-    m[3] = warp_to[0], m[7] = warp_to[1], m[11] = warp_to[2];
+    for (int i = 0; i < 3; i++) m[i * 4] = r[i * 3], m[i * 4 + 1] = r[i * 3 + 1], m[i * 4 + 2] = r[i * 3 + 2], m[i * 4 + 3] = to[i];
     Cpu keep = *c;
     uint64_t mm = (c->sp - 0x100) & ~15ull;   // the matrix, on a frame below the guest's stack
     memcpy((void *)(uintptr_t)mm, m, sizeof m);
     c->sp = mm;
     rt_call(c, MOD_MAIN_BASE + fn, 3, actor, mm, (uint64_t)0);
     *c = keep;
+    return 1;
+}
+
+static void warp_locked(Cpu *c) {
+    uint64_t fn = force_set_matrix(), actor = frame_player_actor();
+    if (!fn || !actor) {
+        rt_log("freecam: teleport: %s; Link stays where he is", fn ? "Link is not in the world now" : "not on this game version");
+        return;
+    }
+    float was[3] = {0};
+    int have = frame_step_player_pos(was);
+    double d[3] = {warp_to[0] - was[0], warp_to[1] - was[1], warp_to[2] - was[2]};
+    double metres = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (!warp_move(c, fn, actor, warp_to)) return;
+    uint64_t now = plat_now_ns();
+    hold_until = 0;
+    if (warp_is_undo) {
+        warp_soft_landing(1);
+        if (have && metres > HOLD_FAR_M) hold_until = now + HOLD_NS, hold_next = now + HOLD_EVERY_NS;
+        __atomic_store_n(&undo_ready, 0, __ATOMIC_RELEASE);
+        menu_toast(UI_FREECAM_UNDONE, 1500);
+    } else if (have) {
+        memcpy(undo_to, was, sizeof undo_to);
+        memcpy(undo_last, warp_to, sizeof undo_last);
+        undo_actor = actor, undo_since = now;
+        __atomic_store_n(&undo_ready, 1, __ATOMIC_RELEASE);
+    }
     if (have)
         rt_log("freecam: teleported Link from %.1f %.1f %.1f to %.1f %.1f %.1f (%.0f m)", was[0], was[1], was[2], warp_to[0],
-               warp_to[1], warp_to[2],
-               sqrt((double)(warp_to[0] - was[0]) * (warp_to[0] - was[0]) + (double)(warp_to[1] - was[1]) * (warp_to[1] - was[1]) +
-                    (double)(warp_to[2] - was[2]) * (warp_to[2] - was[2])));
+               warp_to[1], warp_to[2], metres);
     else
         rt_log("freecam: teleported Link to %.1f %.1f %.1f", warp_to[0], warp_to[1], warp_to[2]);
 }
 
+// After an undo from far away the ground he stood on may not be loaded: he sinks into it, and stays below it once it is.
+// For HOLD_NS he is put back up whenever he sank straight down; the first step he takes ends it. Under warp_lock.
+static void warp_hold(Cpu *c) {
+    uint64_t now = plat_now_ns(), actor = frame_player_actor();
+    float at[3];
+    if (now >= hold_until || actor != undo_actor) {
+        hold_until = 0;
+        return;
+    }
+    if (now < hold_next || !frame_step_player_pos(at)) return;
+    hold_next = now + HOLD_EVERY_NS;
+    float dx = at[0] - undo_to[0], dz = at[2] - undo_to[2], side = dx * dx + dz * dz;
+    if (side > HOLD_FAR_M * HOLD_FAR_M) return;   // the actor still reports the far place
+    if (side > 0.25f) {
+        hold_until = 0;
+        return;
+    }
+    if (at[1] > undo_to[1] - 0.5f) return;
+    rt_log("freecam: undo teleport: the ground was not there yet, Link sank %.1f m; up again", undo_to[1] - at[1]);
+    if (warp_move(c, force_set_matrix(), actor, undo_to)) warp_soft_landing(1);
+}
+
+// An undo in mid-fall puts Link on firm ground with the whole fall still counted, which kills him from high up. So for
+// SOFT_LANDING_NS after an undo the no fall damage cheat's site is on; then it is what its setting says again.
+#define SOFT_LANDING_NS 3000000000ull
+static void warp_soft_landing(int start) {
+    int set = rt_patch_set("native_fall_damage");
+    if (start) {
+        __atomic_store_n(&soft_until, plat_now_ns() + SOFT_LANDING_NS, __ATOMIC_RELEASE);
+        if (set >= 0) rt_patch_switch(set, 1);
+    } else if (plat_now_ns() >= soft_until) {
+        __atomic_store_n(&soft_until, 0, __ATOMIC_RELEASE);
+        if (set >= 0) rt_patch_switch(set, cfg_bool("TOTK_CHEAT_FALL_DAMAGE"));
+    }
+}
+
+// Drops the undo once Link travelled or a place loaded. Under warp_lock, at every pad read while there is one. For a
+// moment after the teleport the actor still reports where he came from, so jumps count only after UNDO_SETTLE_NS. Up and
+// down never counts: the game lifts him out of the ground, and the place stays the same.
+#define UNDO_SETTLE_NS 1000000000ull
+static void warp_watch(void) {
+    float at[3], dx = 0, dz = 0;
+    uint64_t actor = frame_player_actor();
+    int here = actor == undo_actor && frame_step_player_pos(at);
+    if (here) {
+        dx = at[0] - undo_last[0], dz = at[2] - undo_last[2];
+        int near_by = dx * dx + dz * dz < (float)(LINK_JUMP_M * LINK_JUMP_M);
+        if (near_by) memcpy(undo_last, at, sizeof undo_last);
+        if (near_by || plat_now_ns() - undo_since < UNDO_SETTLE_NS) return;
+    }
+    __atomic_store_n(&undo_ready, 0, __ATOMIC_RELEASE);
+    if (here) rt_log("freecam: Link travelled %.0f m: the last teleport can no longer be undone", sqrt((double)dx * dx + dz * dz));
+    else rt_log("freecam: a place loaded: the last teleport can no longer be undone");
+}
+
 void freecam_warp_guest(Cpu *c) {
-    if (!__atomic_load_n(&warp_armed, __ATOMIC_ACQUIRE) || !plat_mutex_trylock(&warp_lock)) return;
-    if (warp_armed) warp_locked(c);
+    if (!__atomic_load_n(&warp_armed, __ATOMIC_ACQUIRE) && !__atomic_load_n(&undo_ready, __ATOMIC_ACQUIRE) &&
+        !__atomic_load_n(&soft_until, __ATOMIC_ACQUIRE) && !__atomic_load_n(&hold_until, __ATOMIC_ACQUIRE)) return;
+    if (!plat_mutex_trylock(&warp_lock)) return;
+    if (soft_until) warp_soft_landing(0);
+    if (hold_until) warp_hold(c);
+    if (undo_ready) warp_watch();
+    if (warp_armed && (!warp_is_undo || undo_ready)) warp_locked(c);
+    warp_armed = 0;
     plat_mutex_unlock(&warp_lock);
 }
 

@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_hwrt.h"
 #include "vk_pass.h"
 
 enum { TAB = 16384 };   // slots, a power of two; fits thousands of outfit dye variants plus user overrides
@@ -473,6 +474,7 @@ int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image) {
         plat_mutex_unlock(&LUT.lock);
         return ok;
     }
+    if (id == VK_MATL_SUN_ID) return vk_hwrt_char_view(view, image);
     int k = id - VK_MATL_OWN_ID;
     if (k < 0 || k >= M.n) return 0;
     plat_mutex_lock(&M.lock);
