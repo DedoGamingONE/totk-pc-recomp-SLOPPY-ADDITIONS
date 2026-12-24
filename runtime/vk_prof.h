@@ -68,6 +68,8 @@ typedef enum {
     PROF_BEAMS,    // light beams (vk_beams.c): the march through the shadow maps and the apply
     PROF_SKYCOLOR, // sky and environment colour (vk_skycolor.c): one span per image recoloured
     PROF_VFOG,     // volumetric fog (vk_vfog.c): the march and the apply
+    PROF_PARTICLES,   // particles (vk_particles.c): the search for drips and the draws into the scene
+    PROF_RAIN_LENS,   // rain on the lens (vk_rain_lens.c): the copy and the drops
     PROF_WLIGHT,   // placed lights (vk_wlight.c): the shading of every light in one pass
     PROF_CONTACT,  // contact shadows (vk_contact.c): the march, in one pass
     PROF_EYELIGHT, // eye light (vk_eyelight.c): the catchlights and the floor in one pass

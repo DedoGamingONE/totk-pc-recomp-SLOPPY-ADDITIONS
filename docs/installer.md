@@ -295,7 +295,14 @@ python -m installer --base FILE --update FILE --keys FILE --lang CODE --dest DIR
   Chinese text, and only when `shared-fonts/` is not already in the install folder.
 - stdout: one JSON event per line, types `start`, `plan`, `step` (started, done, skipped), `progress` (step, phase,
   done/total/unit), `space` (bytes needed and free on the install disk and the temp disk), `warning`, `error`, `end` (`installer/events.py`). Messages are ids with parameters;
-  `installer/text/en.json` holds their English text. The human-readable log goes to `<temp>/logs/`.
+  `installer/text/en.json` holds their English text. The human-readable log goes to `<temp>/logs/`, beside a log per tool
+  run: `lift-gen.log`, then `lift-gen-2.log` and so on when the same Setup run runs the tool again. Those of the run
+  before are in `logs/previous/`.
+- Random failures (an unstable processor or memory): `steps.py` `run_steady` runs a failed lift tool once more, and
+  `run_build` a crashed compiler once more with half the jobs; `recomp/gen.py` `emit_chunks` replaces a dead worker. When
+  the second try works, `warn.unsteady_build` tells the player. Mod code left out after all is recorded in
+  `build-cache/lift-skipped.json`, and the next Setup run tries again until two runs in a row fail for the same reason
+  without a crash (`note_skipped`).
 - Exit codes: 0 done, 1 failed, 2 bad command line, 3 cancelled. The window cancels with Ctrl+Break to the
   installer's process group.
 - Each step records a key over its inputs (runner.py). A step with the recorded key and intact output is skipped, so

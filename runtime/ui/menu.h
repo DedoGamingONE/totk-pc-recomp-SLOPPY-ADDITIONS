@@ -24,6 +24,7 @@ extern "C" {
 
 // ---- state, any thread
 int menu_is_open(void);
+int menu_takes_text(void);   // the menu is open, or a chat message is typed over the game (coop_chat.c)
 void menu_toggle(void);                   // F1 / Esc on the keyboard, Minus+Plus on the pad
 void menu_perf_cycle(void);               // F10: the performance overlay off, fps, full, pipeline
 void menu_prof_cycle_view(void);          // Shift+F10: profiler view options, calls, both
@@ -65,6 +66,10 @@ typedef struct {
 int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot);
 // Records the frame menu_overlay_frame laid out into cb, which is inside dynamic rendering on the image.
 void menu_overlay_draw(VkCommandBuffer cb);
+// The part of that frame a clean photo keeps, Inventory+'s own screens: whether there is one, and recording it alone.
+// menu_overlay_draw still draws all of it, so what this draws is covered again on the screen.
+int menu_overlay_photo(void);
+void menu_overlay_photo_draw(VkCommandBuffer cb);
 void menu_vk_release(void);               // before the device goes away (gfx_window_release_vk)
 // The check the font atlas runs on a system font, on the embedded font and damaged copies of it: 1 when it takes the
 // whole font and refuses a cut-off one, one without a character map and one with an unknown tag (--probe-window).

@@ -63,7 +63,7 @@ extern "C" int menu_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res)
     case WM_SYSKEYDOWN:
         // bit 30: auto-repeat
         // Esc with the menu open (opened by F1 too) is not a toggle here: it goes to the menu, which closes itself
-        if (!(l & (1 << 30)) && (w == VK_F1 || (w == VK_ESCAPE && !menu_is_open()))) {
+        if (!(l & (1 << 30)) && (w == VK_F1 || (w == VK_ESCAPE && !menu_takes_text()))) {
             menu_toggle();
             *res = 0;
             return 1;
@@ -91,11 +91,11 @@ extern "C" int menu_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res)
         [[fallthrough]];
     case WM_KEYUP:
     case WM_SYSKEYUP:
-        if (!menu_is_open()) return 0;
+        if (!menu_takes_text()) return 0;
         if (ImGuiKey k = key_of(w)) menu_event_key(k, m == WM_KEYDOWN || m == WM_SYSKEYDOWN);
         return 0;   // F11 and the system keys keep working
     case WM_CHAR:   // TranslateMessage's characters, for the search field; Ctrl and Esc combinations are below 0x20
-        if (!menu_is_open() || w < 0x20 || w == 0x7f) return 0;
+        if (!menu_takes_text() || w < 0x20 || w == 0x7f) return 0;
         menu_event_char16((unsigned)w);
         *res = 0;
         return 1;

@@ -10,21 +10,37 @@
 
 static _Atomic uint64_t *step_word;
 
-static int garment_mesh(uint64_t context) {
+static const char *mesh_name(uint64_t context) {
     uint64_t instance = LD64(context + 0x10);
-    if (!instance) return 0;
+    if (!instance) return NULL;
     uint64_t data = LD64(instance + 0x18);
-    if (!data) return 0;
+    if (!data) return NULL;
     uint64_t name = LD64(data + 0x18) & ~UINT64_C(1);   // hkStringPtr ownership bit
-    if (!name || !mem_guest_readable(name, 32)) return 0;
-    const char *s = (const char *)(uintptr_t)name;
-    return cloth_panel(s);
+    return name && mem_guest_readable(name, 32) ? (const char *)(uintptr_t)name : NULL;
+}
+
+static int garment_mesh(uint64_t context) {
+    const char *s = mesh_name(context);
+    return s ? cloth_panel(s) : 0;
 }
 
 static _Atomic int garment_motion;
 
 int garment_flowing(uint64_t context) {
     return atomic_load_explicit(&garment_motion, memory_order_relaxed) && garment_mesh(context);
+}
+
+static _Atomic float loose_cloth;
+
+void garment_loose_set(float percent) {
+    atomic_store_explicit(&loose_cloth, percent > 0.f ? fminf(percent, 100.f) / 100.f : 0.f, memory_order_relaxed);
+}
+
+float garment_loose(uint64_t context) {
+    float loose = atomic_load_explicit(&loose_cloth, memory_order_relaxed);
+    if (!(loose > 0.f) || atomic_load_explicit(&garment_motion, memory_order_relaxed)) return 0.f;
+    const char *s = mesh_name(context);
+    return s && cloth_loose_panel(s) ? loose : 0.f;
 }
 
 // Read the same 1.4.3 model dictionary and pose as the game's foot queries.
@@ -1336,6 +1352,13 @@ static int garment_tethers(uint64_t sim, uint64_t set, float strength) {
 
 void f_7003adfb50(Cpu *c) {
     unsigned type = LD32(c->x[25] + 0x24);
+    float loose = cloth_step_link(type) ? garment_loose(c->x[21]) : 0.f;
+    if (loose > 0.f) {
+        float s;
+        memcpy(&s, &c->v[0], sizeof s);
+        s *= cloth_loose_link(type, loose);
+        memcpy(&c->v[0], &s, sizeof s);
+    }
     // StandardLink, StretchLink, BendLink, BendStiffness and their packed (Mx) variants.
     if (!cloth_step_link(type) && type != 2) return;
     if (!step_word || LD8(c->x[23] + 0x2b) || LD32(c->x[19] + 0x178) != 1) return;

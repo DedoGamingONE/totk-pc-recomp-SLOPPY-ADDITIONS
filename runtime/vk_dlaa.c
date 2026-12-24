@@ -29,7 +29,9 @@
 #include "input.h"
 #include "nvn_api.h"
 #include "vk_exec.h"
+#include "vk_particles.h"
 #include "vk_pass.h"
+#include "vk_rain_lens.h"
 #include "vk_ffx.h"
 #include "vk_fg.h"
 #include "vk_fsr3.h"
@@ -314,6 +316,7 @@ static struct {
     uint32_t gbuf_w;             // the widest G-buffer's width this frame
     VkImage nodepth;             // this frame: a G-buffer-size target drawn without depth while nothing was armed
     int ended, up;               // this frame: the scene is drawn (jitter over), DLSS wrote the scaled output
+    uint8_t part;                // the particles in the scene colour (VkExecJob.part), for mv_pass
     uint64_t end_fence;          // a chunked replay: the submission and op the scan ended the scene at (ended_at)
     uint32_t end_pos;
     struct Size {                // a DLSS feature and its work images per scene size (dynamic resolution flips it)
@@ -822,6 +825,7 @@ static int mv_pass(VkExec *ex, struct Size *e, VkImageView zv, float jx, float j
     full_barrier(cb);
     times_mark(cb, T_MV1);
     if (!objects) {
+        vk_particles_motion(ex, D.part, e->mv_view, w, h);
         D.mv_frames++;
         e->chars_ok = 0;
         return 1;
@@ -839,6 +843,7 @@ static int mv_pass(VkExec *ex, struct Size *e, VkImageView zv, float jx, float j
     if (rejit) full_barrier(cb);
     if (vk_mvobj_execute(ex, D.cam_addr, e->mv_view, zv, D.depth.format, w, h)) full_barrier(cb);
     if (rejit && unj_put(cb, cb_bytes, osx, osy, cam.buffer, cam.offset)) full_barrier(cb);
+    vk_particles_motion(ex, D.part, e->mv_view, w, h);   // over both: they hang in front of what is there
     if (T.on > 0) T.cpu_mv += kern_now_ns() - c0;
     times_mark(cb, T_OBJ);
     if (T.on > 0) T.used[T.slot] = 1;   // the DLSS marks follow in evaluate
@@ -858,6 +863,23 @@ int vk_dlaa_prev_camera(VkDescriptorBufferInfo *out, float jitter[2]) {
     if (cam_mode()) jitter[0] = D.jit_used ? D.ux : 0.0f, jitter[1] = D.jit_used ? D.uy : 0.0f;
     else jitter[0] = D.jit_ok ? D.jx : 0.0f, jitter[1] = D.jit_ok ? D.jy : 0.0f;
     return 1;
+}
+
+// 1 while DLSS or FSR scales the tonemapped picture up later in the frame
+int vk_dlaa_scales(void) {
+    unsigned o[2], s[2];
+    res_sizes(o, s);
+    return dl_active() && s[0] < o[0];
+}
+
+// The offset, in pixels (right, down), of a scene whose upscaler has not run yet at the scan's or replay's place, for
+// what is drawn into it on top of the game's (vk_particles.c); 0 0 when it is not jittered or the upscaler is done.
+void vk_dlaa_pending_jitter(float px[2]) {
+    px[0] = px[1] = 0.0f;
+    if (!dl_active() || D.done) return;
+    // In the camera the offset was read from this frame's block (note_camera). A moved viewport's is the frame's own;
+    // the draws that take it may still be recording on other chunks, so jit_used is not asked.
+    if (cam_mode() ? D.jit_used : D.jit_ok && D.jdepth) px[0] = cam_mode() ? D.ux : D.jx, px[1] = cam_mode() ? D.uy : D.jy;
 }
 
 // ---------------------------------------------------------------- reactive mask
@@ -2045,6 +2067,7 @@ void vk_dlaa_sub_end(VkExec *ex) {
 
 void vk_dlaa_exec(VkExec *ex, const VkExecJob *j) {
     VkExecTarget t = j->scene;
+    if (j->kind == VK_JOB_DLSS) D.part = j->part;
     if (j->kind == VK_JOB_FG_HUD) {
         if (!D.fg_mv_ok) return;
         uint64_t c0 = kern_now_ns();
@@ -2066,6 +2089,7 @@ void vk_dlaa_exec(VkExec *ex, const VkExecJob *j) {
     if (!t.tex) return evaluate(ex, NULL);
     D.up = 1;
     evaluate(ex, &t);
+    vk_rain_lens_over(ex, &t);   // drops on the lens stand still on the screen: over the upscaler's picture
 }
 
 void vk_dlaa_pass_prep(VkExec *ex) {

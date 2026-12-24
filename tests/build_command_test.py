@@ -108,6 +108,17 @@ class CommandTest(unittest.TestCase):
         self.assertIn('main', (output / 'totk.map').read_text())
 
 
+class LiftedAbiTest(unittest.TestCase):
+    def test_the_system_v_form_never_comes_with_a_red_zone(self):
+        """runtime/cpu.h RT_LIFTED_ABI 2 on Windows needs -mno-red-zone, in the generated code and in the runtime."""
+        for win in (True, False):
+            for abi in (0, 1, 2):
+                with patch.multiple(build, WIN=win, GEN_FLAGS=[], RT_FLAGS=[]):
+                    build.set_lifted_abi(abi)
+                    want = [f'-DRT_LIFTED_ABI={abi}'] + ['-mno-red-zone'] * (win and abi == 2)
+                    self.assertEqual((build.GEN_FLAGS, build.RT_FLAGS), (want, want))
+
+
 class CrashSymsTest(unittest.TestCase):
     """tools/build_game.py write_crash_syms: COFF and ELF lld maps, excluding lifted code and internal labels."""
 

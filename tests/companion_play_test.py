@@ -268,11 +268,17 @@ class StartTest(Base):
         self.addCleanup(app.httpd.server_close)
         self.addCleanup(app.httpd.shutdown)
         call = lambda method, path, body=None: request(app, method, path, app.token, body)
+        self.assertEqual(call('POST', '/api/map/marks', {'id': 'cave', 'done': True})[0], 200)
+        fresh = call('POST', '/api/play/create', {'name': 'New game'})[1]
         st, made = call('POST', '/api/play/create', {'name': 'Mod free', 'saves': 'copy', 'mods': 'none'})
         self.assertEqual(st, 200)
         app.profile = self.main                                     # as after a pick on the Saves page
         self.assertEqual(call('POST', '/api/play/select', {'id': made['id']})[0], 200)
         self.assertEqual(Path(call('GET', '/api/info')[1]['profile']), self.inst / 'profiles' / made['id'])
+        self.assertEqual(call('GET', '/api/map/marks')[1]['marks'], {'cave': True}, 'copied with the saves')
+        self.assertEqual(call('POST', '/api/play/select', {'id': fresh['id']})[0], 200)
+        self.assertEqual(call('GET', '/api/map/marks')[1]['marks'], {}, 'a new game starts without marks')
+        self.assertEqual(call('POST', '/api/play/select', {'id': made['id']})[0], 200)
         self.assertEqual(call('POST', '/api/play/remove', {'id': made['id']})[0], 409)
         proc = mock.Mock(spec=subprocess.Popen)
         proc.poll.return_value = None

@@ -52,15 +52,15 @@ REG_PARAMS = ('d', 'n', 'm', 'a', 't')
 LANE_T = {'sa16': 'vu16', 'sa32': 'vu32', 'sa64': 'vu64', 'saf32': 'vf32', 'saf64': 'vf64', 'uint8_t': 'vu8',
           'uint16_t': 'vu16', 'uint32_t': 'vu32', 'uint64_t': 'vu64', 'float': 'vf32', 'double': 'vf64'}
 CALLEE_SAVED = frozenset(range(8, 16))
-# The base the syncs (runtime/simd.h VSYNC_IN/VSYNC_OUT) reach c->v through: c->v + 128 behind an empty asm, so clang
-# keeps it in a register and V0-V15 take an 8-bit displacement (c->v starts at 512, out of reach from c).
-VBASE = 'char *vb_ = (char *)c->v + 128; __asm__("" : "+r"(vb_));'
+# The base the syncs (runtime/simd.h VSYNC_IN/VSYNC_OUT) reach c->v through: c->v + 128, so that
+# V0-V15 take an 8-bit displacement (c->v starts at 512, out of reach from c).
+VBASE = 'char *const vb_ = RT_VBASE(c);'
 PLAIN = ('\n    const unsigned VMASK = 0; u128 *const vr = c->v; unsigned vd_ = 0, *const vdp = &vd_; (void)vr; (void)vdp; '
          + VBASE + ' (void)vb_;')
 
 # The function heads of recomp/gen.py fn_head.
-FN = re.compile(r'^(?:static )?void (?:f|fb)_[0-9a-f]+\(Cpu \*c_\) \{ Cpu \*const c = rt_cpu_rebase\(c_\);$', re.M)
-CALL = re.compile(r'\b(?:f|fb)_[0-9a-f]+\(c\);|\brt_dispatch\(c\);|\brt_(?:svc|udf|brk|spin_gate)\(c,[^;]*;')
+FN = re.compile(r'^(?:static )?void RT_LIFTED (?:f|fb)_[0-9a-f]+\(CpuB \*cb\) \{ Cpu \*const c = rt_cpu\(cb\);$', re.M)
+CALL = re.compile(r'\b(?:f|fb)_[0-9a-f]+\((?:CPUB\(c\)|c)\);|\brt_dispatch\(CPUB\(c\)\);|\brt_(?:svc|udf|brk|spin_gate)\(c,[^;]*;')
 RET = re.compile(r'(?:__attribute__\(\(musttail\)\)\s*)?\breturn\b[^;]*;')
 RET_BLOCK = re.compile(r'(\{ [^{}]*?(?:__attribute__\(\(musttail\)\) )?return\b[^;]*; \})')
 LANE = re.compile(r'\(\((\w+) \*\)&c->v\[')

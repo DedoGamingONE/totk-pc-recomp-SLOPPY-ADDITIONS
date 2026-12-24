@@ -15,8 +15,8 @@
 #pragma once
 #include "cpu.h"
 
-void rt_hostfn_entry(Cpu *c);   // hostfn.c: the entry of every host-function window slot
-void rt_plt_miss(Cpu *c);       // dispatch.c: a bound stub whose GOT word is another address
+void RT_LIFTED rt_hostfn_entry(CpuB *cb);   // hostfn.c: the entry of every host-function window slot
+void RT_LIFTED rt_plt_miss(CpuB *cb);       // dispatch.c: a bound stub whose GOT word is another address
 
 // runtime/host.h RT_HOSTFN_BASE and RT_RET_HOST: the slots of the host-function window (hostfn.c checks they agree)
 #define RT_PLT_HOSTFN_BASE 0x7020000000ull
@@ -25,7 +25,8 @@ void rt_plt_miss(Cpu *c);       // dispatch.c: a bound stub whose GOT word is an
 #define RT_PLT_DIRECT(c, f, t)                                                                                   \
     do {                                                                                                         \
         uint64_t pt_ = (c)->pc;                                                                                  \
-        if (__builtin_expect(pt_ == (t), 1)) __attribute__((musttail)) return f(c);                             \
-        if (pt_ - RT_PLT_HOSTFN_BASE < RT_PLT_HOSTFN_SLOTS) __attribute__((musttail)) return rt_hostfn_entry(c); \
-        __attribute__((musttail)) return rt_plt_miss(c);                                                         \
+        if (__builtin_expect(pt_ == (t), 1)) __attribute__((musttail)) return f(CPUB(c));                       \
+        if (pt_ - RT_PLT_HOSTFN_BASE < RT_PLT_HOSTFN_SLOTS)                                                      \
+            __attribute__((musttail)) return rt_hostfn_entry(CPUB(c));                                           \
+        __attribute__((musttail)) return rt_plt_miss(CPUB(c));                                                   \
     } while (0)
