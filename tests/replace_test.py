@@ -32,6 +32,7 @@ from common import compiler  # noqa: E402
 BASE, RO, DATA = 0x7000000000, 0x4000, 0x5000
 BUILD_ID = bytes(range(1, 21)) + bytes(12)
 CC = None
+build_game.set_lifted_abi(build_game.LIFTED_ABI)
 
 SIGNATURES = {   # the game's function: (ours, signature)
     't_ints': ('n_ints', 'i64(i32,u64,u8,i16,b8)'), 't_floats': ('n_floats', 'f32(f32,f64,f32)'),
@@ -291,7 +292,7 @@ class Replace(unittest.TestCase):
         changed = [n for n in plain if plain[n] != one[n]]
         self.assertEqual(len(changed), 2)
         chunk = next(n for n in changed if n != 'patches.h')
-        self.assertIn(f'void f_{a:x}(Cpu *c) {{\n    if (__builtin_expect(rt_replace_on[0], 0)) '.encode(), one[chunk])
+        self.assertIn(f'void RT_LIFTED f_{a:x}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb);\n    if (__builtin_expect(rt_replace_on[0], 0)) '.encode(), one[chunk])
         self.assertIn('native/src/ours.c', one)
         self.assertNotIn('native/notes.txt', one)
         self.gen('none')
@@ -300,13 +301,13 @@ class Replace(unittest.TestCase):
 
 class Signatures(unittest.TestCase):
     def test_checked_copy(self):
-        text = '\n'.join(['void f_1000(Cpu *c_) {', '    { SPILL; f_2000(c); }', '    { SPILL; f_3000(c); }',
-                          '    { SPILL; __attribute__((musttail)) return f_3000(c); }', '    c->pc = x3; rt_dispatch(c);',
+        text = '\n'.join(['void RT_LIFTED f_1000(CpuB *cb) {', '    { SPILL; f_2000(CPUB(c)); }', '    { SPILL; f_3000(CPUB(c)); }',
+                          '    { SPILL; __attribute__((musttail)) return f_3000(CPUB(c)); }', '    c->pc = x3; rt_dispatch(CPUB(c));',
                           '    RT_PLT_DIRECT(c, f_2000, 0x2000ull);', '    RT_PLT_DIRECT(c, f_3000, 0x3000ull);', '}'])
         self.assertEqual(replace.checked_copy(text, 0x1000, {0x1000, 0x2000}).split('\n'), [
-            'void fk_1000(Cpu *c_) {', '    { SPILL; fk_2000(c); }', '    { SPILL; c->pc = 0x3000ull; rt_replace_dispatch(c); }',
-            '    { SPILL; c->pc = 0x3000ull; __attribute__((musttail)) return rt_replace_dispatch(c); }',
-            '    c->pc = x3; rt_replace_dispatch(c);', '    RT_REPLACE_PLT(c, fk_2000, 0x2000ull);',
+            'void RT_LIFTED fk_1000(CpuB *cb) {', '    { SPILL; fk_2000(CPUB(c)); }', '    { SPILL; c->pc = 0x3000ull; rt_replace_dispatch(CPUB(c)); }',
+            '    { SPILL; c->pc = 0x3000ull; __attribute__((musttail)) return rt_replace_dispatch(CPUB(c)); }',
+            '    c->pc = x3; rt_replace_dispatch(CPUB(c));', '    RT_REPLACE_PLT(c, fk_2000, 0x2000ull);',
             '    RT_REPLACE_PLT(c, rt_replace_dispatch, 0x3000ull);', '}'])
 
     def test_what_cannot_run_twice(self):

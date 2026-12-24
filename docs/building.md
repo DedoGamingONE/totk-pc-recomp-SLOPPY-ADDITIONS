@@ -107,6 +107,8 @@ omfs`): no build step reads it, and
    IEEE add, sub, mul, nmul, div, abd, sqrt and madd (relying on host IEEE NaN bit patterns and round-to-nearest
    `FPCR.RMode`, while keeping `FMINMAX`, `MULX`, `RECPS` and `RSQRTS` exact). `gen.py --no-plt-direct`,
    `build_game.py --no-fpform` and `build_game.py --no-fpnative` turn them off for A/B builds.
+   `build_game.py --lifted-abi 0` compiles the same generated C with the calls between lifted functions as they were
+   before `RT_LIFTED_ABI` (`runtime/cpu.h`), `1` with the new pointer but the platform's calling convention.
 
    `--cpu v2` targets x86-64-v2 (SSE4.2, no AVX2/FMA) for older CPUs; the default `v3` needs AVX2. The v2 build links
    `runtime/fma.c`, a correctly rounded software fma the FP lowering needs, and runs slower. Inline assembly,

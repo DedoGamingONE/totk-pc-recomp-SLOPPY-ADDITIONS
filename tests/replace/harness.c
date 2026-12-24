@@ -16,7 +16,7 @@
 #include "replace.h"
 
 extern const uint64_t main_fn_addrs[], main_fn_count;
-extern const GuestFn main_fn_ptrs[];
+extern const LiftedFn main_fn_ptrs[];
 extern const unsigned char game_image[];
 extern const unsigned game_image_size;
 
@@ -68,14 +68,15 @@ const char *ldr_describe(uint64_t a, char *buf, int n) { snprintf(buf, (size_t)n
 // The port's memcpy, as hostfn.c registers it: once per call of the game, also under the check
 static int host_copies;
 const char *hostfn_name(uint64_t a) { return a == RT_HOSTFN_BASE ? "memcpy" : NULL; }
-void rt_dispatch(Cpu *c) {
+void RT_LIFTED rt_dispatch(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     if (c->pc == RT_HOSTFN_BASE) {
         host_copies++;
         memmove((void *)(uintptr_t)c->x[0], (const void *)(uintptr_t)c->x[1], c->x[2]);
         return;
     }
     for (uint64_t i = 0; i < main_fn_count; i++)
-        if (main_fn_addrs[i] == c->pc) { main_fn_ptrs[i](c); return; }
+        if (main_fn_addrs[i] == c->pc) { main_fn_ptrs[i](cb); return; }
     rt_fatal("rt_dispatch to %#llx", (unsigned long long)c->pc);
 }
 void rt_spin_gate(Cpu *c, uint64_t head) { (void)c; (void)head; }
@@ -108,7 +109,7 @@ static void fresh(void) {
 static void call(uint64_t fn) {
     before = cpu;
     cpu.pc = fn;
-    rt_dispatch(&cpu);
+    rt_dispatch(CPUB(&cpu));
     for (int i = 19; i < 30; i++) CHECK(cpu.x[i] == before.x[i]);
     CHECK(cpu.sp == before.sp);
     for (int i = 8; i < 16; i++) CHECK((uint64_t)cpu.v[i] == (uint64_t)before.v[i]);

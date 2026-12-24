@@ -1869,3 +1869,6 @@ site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
 # "head". Appended last so every set above keeps its number.
 set photolook TOTK_PHOTO_LOOK_SITES 0
 site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

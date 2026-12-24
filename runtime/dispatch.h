@@ -14,7 +14,7 @@ typedef struct RtModule {
     const char *name;
     uint64_t base, size;      // guest image (layout.h MOD_<NAME>_BASE / _SIZE)
     const uint64_t *addrs;    // <mod>_fn_addrs: guest function starts, strictly ascending
-    const GuestFn *fns;       // <mod>_fn_ptrs: the lifted function for each start
+    const LiftedFn *fns;      // <mod>_fn_ptrs: the lifted function for each start
     uint64_t count;           // <mod>_fn_count
     // recomp/gen.py --plt-direct: (GOT slot, bound function) pairs of the module's bound PLT stubs, for the boot check
     // of runtime/pltdirect.h (rt_plt_check); NULL and 0 for other lifts
@@ -31,6 +31,12 @@ extern const RtLayoutEntry rt_layout[];
 extern const int rt_layout_count;
 int rt_linked_modules(RtModule *out, int max);
 
+// The form of lifted functions this object was compiled for (cpu.h RT_LIFTED_ABI), in a symbol's name: modules.c, which is
+// compiled in the install, names it and dispatch.c, in the release's library, defines it, so two forms do not link.
+#define RT_ABI_NAME_(n) rt_lifted_abi_##n
+#define RT_ABI_NAME(n) RT_ABI_NAME_(n)
+extern const char RT_ABI_NAME(RT_LIFTED_ABI);
+
 // Register a host function at a guest address outside every module (HLE entry points). Allowed only before
 // rt_dispatch_init; the registry is fixed afterwards.
 void rt_register_host(uint64_t addr, GuestFn fn);
@@ -40,9 +46,10 @@ void rt_register_host(uint64_t addr, GuestFn fn);
 // unsorted or duplicate starts, a start outside its module, overlapping modules, host code spread over 4 GiB.
 void rt_dispatch_init(const RtModule *mods, int count);
 
-// The host function for a guest address, or NULL when nothing is there. Does not run guest code.
-GuestFn rt_dispatch_lookup(uint64_t pc);
-int rt_dispatch_reroute(uint64_t a, GuestFn fn);   // plugin trace only (dispatch.c); 0 when it cannot
+// The host code for a guest address, NULL when nothing is there: a LiftedFn inside a module, a GuestFn elsewhere. Does not
+// run guest code.
+const void *rt_dispatch_lookup(uint64_t pc);
+int rt_dispatch_reroute(uint64_t a, LiftedFn fn);   // plugin trace only (dispatch.c); 0 when it cannot
 
 // Log, per module lifted with recomp/gen.py --plt-direct, how many bound PLT stubs find their function in their GOT
 // slot, a host-function window slot, or another word (pltdirect.h). After ldr_load and rt_dispatch_init.
