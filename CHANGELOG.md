@@ -99,6 +99,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Cheaper calls inside the game code:** the calls between the game's own functions do less work, about 5 % fewer processor
   instructions in the busiest code on 1.2.1 and 1.4.3. Frame rates have not been compared yet. Setup rebuilds the game's
   code once for it.
+- **No more line across Zelda's forehead with Cel shading off:** the skin's shine stepped in a hard line above the
+  brows, down the middle of the forehead and around the nose, brighter on one side and moving with the sun. Skin
+  shine now has 48 levels instead of 7, and the recomp no-cel-shading changes for ZGW's Zelda blend it over her face
+  and body, across the seams of ZGW's texture layout. Setup makes the new skin maps the next time it runs; until then
+  the old ones keep working. Thanks to death0425 for the report.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.

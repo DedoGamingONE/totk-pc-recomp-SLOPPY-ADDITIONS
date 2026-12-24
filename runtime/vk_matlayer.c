@@ -307,20 +307,25 @@ uint8_t vk_matlayer_map(uint64_t id) {
     return 0;
 }
 
-// An exe-only update can leave the old Setup's skin maps in place. They contain only skin and thin skin
-// encoded on a 0..7 scale. Require both the generated filename and that palette before changing any texels.
+// The skin maps of the setup, and only they, may say in blue that their gloss is fine (vk_matlayer.h): any other map's
+// blue is cleared, since nothing told its painter to leave it black. An exe-only update can also leave the skin maps of
+// 1.7.1 and 1.7.2 in place: the same two kinds with red on a 0..7 scale and the gloss 1..31 in green. Those become fine
+// maps when every texel is of that palette.
 static void upgrade_skin_map(const char *path, uint8_t *px, size_t count) {
     const char *sep = plat_last_sep(path), *name = sep ? sep + 1 : path;
-    if (strcasecmp(name, "zgw-face.tga") && strcasecmp(name, "zgw-body.tga")) return;
+    if (strcasecmp(name, "zgw-face.tga") && strcasecmp(name, "zgw-body.tga")) {
+        for (size_t i = 0; i < count; i++) px[4*i + 2] = 0;
+        return;
+    }
     for (size_t i = 0; i < count; i++)
         if (px[4*i] != 219 && px[4*i] != 255) return;
     for (size_t i = 0; i < count; i++, px += 4) {
         int kind = px[0] == 219 ? VK_MATL_KIND_SKIN : VK_MATL_KIND_THIN_SKIN;
         int gloss = (px[1] * 31 + 127) / 255;
-        // Match tools/zgw_matmaps.py pixels: preserve zero and map 1..31 onto 1..7.
-        int g7 = gloss ? 1 + (gloss - 1 + 2) / 5 : 0;
+        float rough = 0.95f - 0.83f * (float)(gloss - 1) / 30.0f, g = (0.73f - rough) / 0.39f;   // as zgw_matmaps.py pixels
         px[0] = (uint8_t)((kind * 255 + 15) / 31);
-        px[1] = (uint8_t)((g7 * 255 + 3) / 7);
+        px[1] = (uint8_t)((g < 0 ? 0 : g > 1 ? 1 : g) * 255.0f + 0.5f);
+        px[2] = 255;
     }
 }
 
@@ -566,8 +571,9 @@ enum {
 
 // The marking copy with a material map: like mark_spirv, but wherever the shader samples the texture at binding base,
 // it samples a new texture at binding nb (set 0) the same way and keeps the result; at each return blue becomes the
-// map's mark there ((round(r * 31) * 8 + round(g * 7)) / 255), or mark where the map's alpha is below a half or the
-// sample never ran. SPIR-V 1.3 or older (the entry point lists only inputs and outputs). malloc'd; NULL when it cannot.
+// map's mark there ((round(r * 31) * 8 + round(g * 7)) / 255, or the fine skin mark of vk_matlayer.h where the map's
+// blue is a half or more), or mark where the map's alpha is below a half or the sample never ran. SPIR-V 1.3 or older
+// (the entry point lists only inputs and outputs). malloc'd; NULL when it cannot.
 static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t base, uint32_t nb, uint64_t *out_n) {
     if (n < 5 || w[0] != 0x07230203u || w[1] > 0x00010300u || w[3] > (1u << 20)) return NULL;
     uint32_t bound = w[3], entry = 0, out_var = 0, ptr_t = 0, fn = 0, returns = 0, samples = 0, sample_words = 0;
@@ -612,22 +618,24 @@ static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t
     if (!entry || !out_var || !first_fn || !first_dec || !returns || !samples || !glsl || !base_var || !si_t || !flt_t ||
         flt_t >= bound || vcount[vec_t] != 4 || !f32[flt_t])
         goto out;
-    o = malloc((n + 64 + 80ull * returns + 7ull * samples + sample_words) * 4);
+    o = malloc((n + 80 + 125ull * returns + 7ull * samples + sample_words) * 4);
     if (!o) goto out;
     uint32_t next = bound;
     uint32_t new_var = next++, priv_ptr = next++, null4 = next++, priv = next++, c_mark = next++, c7 = next++, c31 = next++,
-             c32 = next++, c_inv = next++, c_half = next++, b_t = bool_t ? bool_t : next++;
+             c32 = next++, c_inv = next++, c_half = next++, c_lv = next++, c_step = next++, c_from = next++,
+             b_t = bool_t ? bool_t : next++;
     uint64_t k = first_dec;
     memcpy(o, w, first_dec * 4);
     o[k++] = 4u << 16 | OP_DECORATE, o[k++] = new_var, o[k++] = DEC_DESCRIPTOR_SET, o[k++] = 0;
     o[k++] = 4u << 16 | OP_DECORATE, o[k++] = new_var, o[k++] = DEC_BINDING, o[k++] = nb;
     memcpy(o + k, w + first_dec, (first_fn - first_dec) * 4), k += first_fn - first_dec;
-    float cv[6] = {mark / 255.0f, 31.0f, 7.0f, 8.0f, 1.0f / 255.0f, 0.5f};
-    uint32_t cid[6] = {c_mark, c7, c31, c32, c_inv, c_half};
+    float cv[9] = {mark / 255.0f, 31.0f, 7.0f, 8.0f, 1.0f / 255.0f, 0.5f, VK_MATL_FINE_LEVELS - 1, VK_MATL_FINE_LEVELS,
+                   VK_MATL_FINE_SKIN - VK_MATL_KIND_SKIN * VK_MATL_FINE_LEVELS};
+    uint32_t cid[9] = {c_mark, c7, c31, c32, c_inv, c_half, c_lv, c_step, c_from};
     if (!bool_t) o[k++] = 2u << 16 | OP_TYPE_BOOL, o[k++] = b_t;
     o[k++] = 4u << 16 | OP_TYPE_POINTER, o[k++] = priv_ptr, o[k++] = SC_PRIVATE, o[k++] = vec_t;
     o[k++] = 3u << 16 | OP_CONSTANT_NULL, o[k++] = vec_t, o[k++] = null4;
-    for (int c = 0; c < 6; c++) o[k++] = 4u << 16 | OP_CONSTANT, o[k++] = flt_t, o[k++] = cid[c], memcpy(&o[k++], &cv[c], 4);
+    for (int c = 0; c < 9; c++) o[k++] = 4u << 16 | OP_CONSTANT, o[k++] = flt_t, o[k++] = cid[c], memcpy(&o[k++], &cv[c], 4);
     o[k++] = 5u << 16 | OP_VARIABLE, o[k++] = priv_ptr, o[k++] = priv, o[k++] = SC_PRIVATE, o[k++] = null4;
     o[k++] = 4u << 16 | OP_VARIABLE, o[k++] = uc_ptr, o[k++] = new_var, o[k++] = SC_UNIFORM_CONSTANT;
     fn = 0;
@@ -639,7 +647,9 @@ static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t
         else if (op == OP_RETURN && fn == entry) {
             uint32_t p = next++, r = next++, g = next++, al = next++, rk = next++, kk = next++, gg = next++, gr = next++,
                      km = next++, sum = next++, val = next++, lt = next++, sel = next++, v = next++, m = next++;
+            uint32_t bl = next++, fg = next++, fr = next++, fk = next++, fb = next++, fine = next++, co = next++, code = next++;
             o[k++] = 4u << 16 | OP_LOAD, o[k++] = vec_t, o[k++] = p, o[k++] = priv;
+            o[k++] = 5u << 16 | OP_COMPOSITE_EXTRACT, o[k++] = flt_t, o[k++] = bl, o[k++] = p, o[k++] = 2;
             o[k++] = 5u << 16 | OP_COMPOSITE_EXTRACT, o[k++] = flt_t, o[k++] = r, o[k++] = p, o[k++] = 0;
             o[k++] = 5u << 16 | OP_COMPOSITE_EXTRACT, o[k++] = flt_t, o[k++] = g, o[k++] = p, o[k++] = 1;
             o[k++] = 5u << 16 | OP_COMPOSITE_EXTRACT, o[k++] = flt_t, o[k++] = al, o[k++] = p, o[k++] = 3;
@@ -649,7 +659,14 @@ static uint32_t *map_spirv(const uint32_t *w, uint64_t n, uint8_t mark, uint32_t
             o[k++] = 6u << 16 | OP_EXT_INST, o[k++] = flt_t, o[k++] = gr, o[k++] = glsl, o[k++] = GLSL_ROUND, o[k++] = gg;
             o[k++] = 5u << 16 | OP_FMUL, o[k++] = flt_t, o[k++] = km, o[k++] = kk, o[k++] = c32;
             o[k++] = 5u << 16 | OP_FADD, o[k++] = flt_t, o[k++] = sum, o[k++] = km, o[k++] = gr;
-            o[k++] = 5u << 16 | OP_FMUL, o[k++] = flt_t, o[k++] = val, o[k++] = sum, o[k++] = c_inv;
+            o[k++] = 5u << 16 | OP_FMUL, o[k++] = flt_t, o[k++] = fg, o[k++] = g, o[k++] = c_lv;
+            o[k++] = 6u << 16 | OP_EXT_INST, o[k++] = flt_t, o[k++] = fr, o[k++] = glsl, o[k++] = GLSL_ROUND, o[k++] = fg;
+            o[k++] = 5u << 16 | OP_FMUL, o[k++] = flt_t, o[k++] = fk, o[k++] = kk, o[k++] = c_step;
+            o[k++] = 5u << 16 | OP_FADD, o[k++] = flt_t, o[k++] = fb, o[k++] = fk, o[k++] = c_from;
+            o[k++] = 5u << 16 | OP_FADD, o[k++] = flt_t, o[k++] = fine, o[k++] = fb, o[k++] = fr;
+            o[k++] = 5u << 16 | OP_FORD_LESS_THAN, o[k++] = b_t, o[k++] = co, o[k++] = bl, o[k++] = c_half;
+            o[k++] = 6u << 16 | OP_SELECT, o[k++] = flt_t, o[k++] = code, o[k++] = co, o[k++] = sum, o[k++] = fine;
+            o[k++] = 5u << 16 | OP_FMUL, o[k++] = flt_t, o[k++] = val, o[k++] = code, o[k++] = c_inv;
             o[k++] = 5u << 16 | OP_FORD_LESS_THAN, o[k++] = b_t, o[k++] = lt, o[k++] = al, o[k++] = c_half;
             o[k++] = 6u << 16 | OP_SELECT, o[k++] = flt_t, o[k++] = sel, o[k++] = lt, o[k++] = c_mark, o[k++] = val;
             o[k++] = 4u << 16 | OP_LOAD, o[k++] = vec_t, o[k++] = v, o[k++] = out_var;
