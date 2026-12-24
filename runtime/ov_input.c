@@ -13,6 +13,7 @@
 
 #include "actor_tools.h"
 #include "actors.h"
+#include "animals_calm.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -112,6 +113,7 @@ static void npad_states(Cpu *c, uint32_t want) {
         spawner_guest(c);         // and the actor spawner's spawns and removals (spawner.c)
         actor_path_guest(c);      // and the actors that travel along a path (actor_path.c)
         actors_guest(c);          // and the reading of the loaded actors, while something shows them (actors.c)
+        animals_calm_guest();     // animals that do not notice Link (animals_calm.c)
         actor_tools_guest(c);     // and what the actor watcher does to one (actor_tools.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }

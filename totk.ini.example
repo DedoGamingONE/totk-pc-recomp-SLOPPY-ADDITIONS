@@ -1425,6 +1425,10 @@
 # Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
 # (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
 # cheat_mask = 0
+# Animals ignore Link: birds, deer, boar, fish, blupees and other wildlife do not notice Link or a sage with him, and
+# do not run away. Farm animals and dogs ignore them too. Hits, fire and blasts still scare them; bears, wolves, horses
+# and cuccos act as usual. Game 1.2.1 and 1.4.3.
+# cheat_animals = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).

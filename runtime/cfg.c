@@ -119,6 +119,7 @@ static const char *const known[] = {
     "CHEAT_ALWAYS_RUN",
     "CHEAT_AMIIBO",
     "CHEAT_AMIIBO_DROPS",
+    "CHEAT_ANIMALS",
     "CHEAT_ARROWS",
     "CHEAT_ATTACK_SPEED",
     "CHEAT_BATTERY",
@@ -1355,7 +1356,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_BATTERY", "cheats"}, {"CHEAT_BLOOD_MOON", "cheats"}, {"CHEAT_BOW_CHARGE", "cheats"}, {"CHEAT_BUFF_TIMER", "cheats"}, {"CHEAT_CLIMB_SPEED", "cheats"},
     {"CHEAT_DAMAGE", "cheats"}, {"CHEAT_DAY_LENGTH", "cheats"}, {"CHEAT_DIVE_BOOST", "cheats"}, {"CHEAT_DURABILITY", "cheats"}, {"CHEAT_FALL_DAMAGE", "cheats"},
     {"CHEAT_FOOD", "cheats"}, {"CHEAT_FREE_SHOPPING", "cheats"}, {"CHEAT_FREE_UPGRADES", "cheats"}, {"CHEAT_GLIDER", "cheats"}, {"CHEAT_GLOOM", "cheats"},
-    {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_MASK", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
+    {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_ANIMALS", "cheats"}, {"CHEAT_MASK", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"DURABILITY_HUD", "cheats"}, {"STAMINA_BAR", "cheats"}, {"DAMAGE_METER", "cheats"}, {"ENEMY_HEALTH", "cheats"}, {"ENEMY_HEALTH_RANGE", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"},
@@ -2096,6 +2097,7 @@ static const CfgMeta metas[] = {
     {"CHEAT_BLOOD_MOON", "0", "0|1", LIVE},
     {"CHEAT_SHIELD_SURF", "0", "0|1", LIVE},
     {"CHEAT_MASK", "0", "0|1", LIVE},
+    {"CHEAT_ANIMALS", "0", "0|1", LIVE},   // animals_calm.c
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
     {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
     // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
