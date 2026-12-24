@@ -1519,6 +1519,7 @@ static void go_to(int tab, const char *key);
 // A page's confirmation opens at the level of the menu's window, where it is drawn (BeginPopupModal looks it up there).
 // The rows are drawn inside the list, a level below, so the window opens what they asked for afterwards (layout_dock).
 static const char *g_ask_popup;
+static char g_asked_from[64];   // the row that had the cursor when it opened: Cancel goes back there
 static void ask_popup(const char *id) {
     g_ask_popup = id;
 }
@@ -1783,6 +1784,8 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_HWRT_STRENGTH", UI_MENU_HWRT_STR, 0, 150, UI_MENU_HWRT_STR_DESC, 5, "%.0f %%");
             if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
                 opt_slider("TOTK_HWRT_SOFTNESS", UI_MENU_HWRT_SOFT, 0, 100, UI_MENU_HWRT_SOFT_DESC, 5, "%.0f %%");
+            if (strcmp(cfg_value("TOTK_HWRT"), "rtao"))
+                opt_slider("TOTK_HWRT_SHADOW_DIST", UI_MENU_HWRT_DIST, 20, 150, UI_MENU_HWRT_DIST_DESC, 5, "%.0f m");
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
@@ -3494,7 +3497,7 @@ static void restart_confirm(void) {
     if (close) {
         ImGui::CloseCurrentPopup();
         restart_rebuild = false;
-        opt_focus_key(restart_update ? "##update_install" : "##restart");   // back on the row it came from
+        opt_focus_key(restart_update ? "##update_install" : g_asked_from);   // back on the row it came from
         restart_update = false;
     }
     ImGui::EndPopup();
@@ -3614,6 +3617,8 @@ static void tab_controls(float scale) {
         opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f,
                    cfg_double("TOTK_MOUSE_SENS") <= 0 ? off_fmt : "%.1f");
     }
+    if (rt_game_version == 143 && !strcmp(cfg_value("TOTK_MOUSE_MODE"), "direct"))   // mouse_direct.c, where it applies
+        opt_slider("TOTK_MOUSE_AIM_SCALE", UI_MENU_MOUSE_AIM, 0.1f, 3, UI_MENU_MOUSE_AIM_DESC, 0.1f, "%.1fx");
     opt_toggle("TOTK_MENU_CURSOR", UI_MENU_MENU_CURSOR, UI_MENU_MENU_CURSOR_DESC);
     opt_toggle("TOTK_MAP_CLICK", UI_MENU_MAP_CLICK, UI_MENU_MAP_CLICK_DESC);
     opt_toggle("TOTK_DIALOGUE_CLICK", UI_MENU_DIALOGUE_CLICK, UI_MENU_DIALOGUE_CLICK_DESC);

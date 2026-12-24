@@ -261,6 +261,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
+    {"TOTK_HWRT_SHADOW_DIST", kGfxCostHwrtParam},
     {"TOTK_HWRT_SKY", kGfxCostRtSky},
     {"TOTK_RTGI", kGfxCostRtGi},
     {"TOTK_HWRT_CHARS", kGfxCostRtChars},

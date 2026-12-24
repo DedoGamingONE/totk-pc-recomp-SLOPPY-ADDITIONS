@@ -392,7 +392,7 @@ def render_overview(labels, tab_pages, tab_dir_name):
     a('| Color            | What the row under    |                                           |')
     a('|                  | the cursor does.      |                                           |')
     a('+------------------------------------------+-------------------------------------------+')
-    a('| PgUp PgDn page   X default   Y more   hold H see the game        [ Back to the game ]|')
+    a('| PgUp PgDn page   X default   Y more   [ Back to the game ] [ Restart ] [ Quit game ] |')
     a('+--------------------------------------------------------------------------------------+')
     a('```')
     a('')
