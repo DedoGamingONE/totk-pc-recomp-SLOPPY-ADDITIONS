@@ -5439,7 +5439,11 @@ static void bind_resources(VkExec *ex, const VkPipeInfo *info, const uint64_t *b
     for (uint32_t k = 0; k < n_sets; k++) {
         uint32_t s = set1_first ? 1 - k : k, i0 = lo[s], i1 = hi[s];
         const VkDescSlot *ds = &d[d0[s]];
-        uint32_t dbytes = (uint32_t)(((s + 1 < n_sets ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
+        // The set's descriptors end where the next set's begin. A guard: the build loop never comes to the start of an
+        // empty set 1, so set 0 then runs to the last descriptor. Ended at that unset start it would have no bytes, and
+        // a changed set 0 would pass for the one bound before. No draw of the game was seen to need it.
+        int next = s + 1 < n_sets && hi[s + 1] > lo[s + 1];
+        uint32_t dbytes = (uint32_t)(((next ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
         if (s && i1 == i0) {               // no fragment stage: set 1 is empty and unused
             if (set1_first) {              // bound only to drop the layer's push set (comment above)
                 VkDescriptorSet set = alloc_set(ex, info->set_layout1);
