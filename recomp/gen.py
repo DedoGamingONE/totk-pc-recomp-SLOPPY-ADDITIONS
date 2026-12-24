@@ -1060,7 +1060,7 @@ def _emitter(name):
     if e is None:
         path, base = _W['mods'][name]
         mod = open_module(name, path, base, _W['patches'])
-        # Module.read is how the jump tables (recomp/jumptables.py _eval) read .text and .rodata at lift time: the
+        # Module.read is how the jump tables (recomp/jumptables.py _compiled) read .text and .rodata at lift time: the
         # bytes it returns become part of the generated code, so <mod>/folded.txt lists them
         mod.record_reads(_W['reads'].setdefault(name, []))
         e = _W['emitters'][name] = Emitter(mod, set(_W['starts'][name].tolist()),

@@ -11,31 +11,13 @@ from functools import lru_cache
 
 import numpy as np
 
+from ehframe import DATA_RELATIVE, SDATA4, Reader
 from lifter import Insn, Lifter, Unsupported, hx
 from nso import DT_INIT, DT_INIT_ARRAY, DT_INIT_ARRAYSZ, Nso, R_AARCH64_RELATIVE
 
 RET = 0xD65F03C0
 STT_FUNC = 2   # ELF symbol type of a function
 LIFT_CACHE = 1 << 16   # instructions a module keeps in C: the passes come back to near ones only
-
-# DWARF pointer encodings (LSB Core, "DWARF Exception Header Encoding"): the low four bits name the format, the next
-# three what the value is relative to
-POINTER_FORMAT = {0x03: '<I', 0x04: '<Q', 0x0B: '<i', 0x0C: '<q'}
-ABSOLUTE, PC_RELATIVE, DATA_RELATIVE = 0x00, 0x10, 0x30
-
-
-def _pointers(img, off, encodings, data):
-    """([value of each encoded pointer], offset behind them) for pointers that follow each other from offset off. data:
-    what DATA_RELATIVE values count from, for .eh_frame_hdr its own start."""
-    out = []
-    for enc in encodings:
-        fmt, relative = POINTER_FORMAT.get(enc & 0x0F), enc & 0x70
-        if fmt is None:
-            raise ValueError(f'unsupported pointer encoding {enc:#x} at image offset {off:#x}')
-        value, = struct.unpack_from(fmt, img, off)
-        out.append(value + (off if relative == PC_RELATIVE else data if relative == DATA_RELATIVE else 0))
-        off += struct.calcsize(fmt)
-    return out, off
 
 
 def _words(image, start, end):
@@ -142,12 +124,13 @@ class Module:
         if not 0 < hdr < min(len(img), self.nso.eh_end):   # exlaunch's MOD0 gives an empty range
             return []
         _, frame_enc, count_enc, table_enc = img[hdr:hdr + 4]
-        (_, count), table = _pointers(img, hdr + 4, (frame_enc, count_enc), hdr)
-        if table_enc == DATA_RELATIVE | 0x0B:   # what linkers write
-            starts = np.frombuffer(img, dtype='<i4', count=2 * count, offset=table)[::2].astype(np.int64)
+        r = Reader(img, hdr + 4, hdr)
+        r.pointer(frame_enc)
+        count = r.number(count_enc)
+        if table_enc == DATA_RELATIVE | SDATA4:   # what linkers write
+            starts = np.frombuffer(img, dtype='<i4', count=2 * count, offset=r.pos)[::2].astype(np.int64)
             return (starts + self.base + hdr).tolist()
-        values, _ = _pointers(img, table, [table_enc] * (2 * count), hdr)
-        return [self.base + v for v in values[::2]]
+        return [self.base + r.pointer(table_enc) for _ in range(2 * count)][::2]
 
     def init_functions(self):
         """DT_INIT and the functions of DT_INIT_ARRAY. rtld calls DT_INIT, and the code there calls the others through

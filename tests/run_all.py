@@ -111,6 +111,7 @@ TESTS = {
     'patches_v110_lightning_check': ('.venv', 'cc', [], 'compiles synthetic lightning contracts for comparison with Unicorn'),
     'diff/atomic':              ('.venv', 'cc', [], 'compiles generated atomic checks for comparison with Unicorn'),
     'diff/simd':                ('.venv', 'cc', [], 'compiles generated SIMD checks for comparison with Unicorn'),
+    'diff/symexec':             ('.venv', None, [], ''),
     # ---- read the game or a build ----
     'diff/lift':                ('.venv', 'exefs+cc', ['--exefs', '<exefs>'],
                                  'samples instructions from the game modules; needs an unpacked exefs'),
