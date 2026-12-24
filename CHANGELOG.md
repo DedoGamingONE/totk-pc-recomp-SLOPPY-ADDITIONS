@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
+  a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
+  work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
 - **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
   shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
   after a teleport are normal.

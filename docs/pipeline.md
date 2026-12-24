@@ -179,6 +179,7 @@ chunked replay's scan and the job runner.
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
 | Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only) |
 | Over the picture | when the tonemap's pass ends, after the grade; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
+| Purah Pad photo | the shutter's copy of the picture into a 1280x720 RGB10A2 target | the finished picture without the HUD | the filter of `vk_pad_photo.c` in place of the game's one-sample copy |
 | HUD | each HUD draw | | HUD hide |
 
 The game makes its bloom from the scene colour at the late stage's point, so light added at the scene stage blooms and
