@@ -29,6 +29,7 @@
 #include "vk_color_grade.h"
 #include "vk_dlaa.h"
 #include "vk_exec.h"
+#include "coop_core.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_pass.h"
@@ -49,6 +50,7 @@ typedef struct {
 
 static VkExec X;
 static int x_ready;
+static int pipe_icon_wait;   // read once before replay workers start
 static _Thread_local VkExec *x_cur;   // the context this thread records with (vk_exec_inline_begin), NULL outside
 
 // ---- TOTK_TRACE=gfx frame counters
@@ -618,9 +620,8 @@ static int tfr_first(const VkExecTarget *t, uint64_t stamp) {
     return r;
 }
 
-// With any, a recent depth target alone does not make the pass per-frame when a colour target is rendered for the
-// first time: the game's item icon capture (an inventory or Fuse icon) draws into a new colour target with the
-// per-frame depth buffer, once. Its draws skipped there stay missing from the icon until the item is captured again.
+// With any, a recent colour target suffices. A shared depth buffer can stand in for one only when all the colour
+// targets have been rendered before.
 int vk_exec_targets_recent(VkExec *ex, int any) {
     resolve_rt(ex);
     uint64_t stamp = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
@@ -633,7 +634,15 @@ int vk_exec_targets_recent(VkExec *ex, int any) {
         else if (!any) return 0;
         else if (i < 8 && tfr_first(t, stamp)) color_first = 1;
     }
-    return any ? color || (depth && !color_first) : n > 0;
+    if (!any) return n > 0;
+    if (color) return 1;
+    if (!depth || color_first) return 0;
+    // Item captures reuse an earlier item's colours with the preview's depth. A skipped draw stays missing
+    // from the saved PNG. Require at least two colours (n includes depth) so rotating cubemap faces, which
+    // share a recent depth buffer with a single colour attachment, can still skip.
+    if (n >= 3 && ex->pass_w == ex->pass_h && ex->pass_depth == VK_FORMAT_D32_SFLOAT)
+        return !pipe_icon_wait;
+    return 1;
 }
 
 // One line naming each target of the current pass: format, extent, layer and the two frames it was last rendered in
@@ -830,6 +839,7 @@ static VkProfScope prof_pass_scope(const VkExec *ex) {
 
 void vk_exec_pass_begin(VkExec *ex) {
     if (ex->in_pass) return;
+    coop_view_pass(ex);   // co-op name tags: the G-buffer depth is complete once a pass on another depth target begins
     resolve_rt(ex);
     vk_msaa_pre_pass(ex);   // resolves dirty MSAA companions this pass cannot attach (vk_msaa.c)
     vk_fx_pass_begin(ex);   // contact shadows, the scene effects (AO, SSRT, DoF), DLAA: the hooks of vk_pass.c
@@ -1239,7 +1249,7 @@ static int state_op(VkExec *ex, uint32_t op, const void *a) {
     }
     case OP_PRIM_RESTART: ex->prim_restart = *(const p_prim_restart *)a; break;
     case OP_COPY_STRIDE: ex->copy_stride = ((const p_copy_stride *)a)->stride; break;
-    case OP_SET_TEX_POOL: ex->tex_pool = ((const p_set_pool *)a)->pool, ex->tex_serial++; break;
+    case OP_SET_TEX_POOL: ex->tex_pool = ((const p_set_pool *)a)->pool, ex->tex_serial++, ex->fs_tex_serial++; break;
     case OP_SET_SAMP_POOL: ex->samp_pool = ((const p_set_pool *)a)->pool; break;
     default: return 0;
     }
@@ -1637,7 +1647,7 @@ static void chunk_record(Rec *r, int k) {
     vk_mem_count_local(r->traffic);
     int ts = vk_sync_ts_open(ex->cb);
     copy_state(ex, &c->st);
-    ex->rt_resolved = 0, ex->dirty = VK_EXEC_DIRTY_ALL, ex->tex_serial++, ex->fb_fs = NULL;
+    ex->rt_resolved = 0, ex->dirty = VK_EXEC_DIRTY_ALL, ex->tex_serial++, ex->fs_tex_serial++, ex->fb_fs = NULL;
     vk_exec_draw_new_cb(ex);
     ex->chunked = 1, ex->upd = SC.upd, ex->cond = SC.cond, ex->jobs = SC.jobs, ex->njobs = c->job_end;
     ex->upd_n = c->upd_n, ex->cond_i = c->cond_i, ex->job_i = c->job_i, ex->drop_n = c->drop_n, ex->pos = c->pos;
@@ -2011,7 +2021,12 @@ int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t 
     nvn_inject_replay();
     SC.rec_t0 = kern_now_ns();
     vk_exec_drawcut_begin();
-    if (!x_ready) state_reset(ex), vk_dump_init(), x_ready = 1;
+    if (!x_ready) {
+        pipe_icon_wait = cfg_bool("TOTK_PIPE_ICON_WAIT");
+        state_reset(ex);
+        vk_dump_init();
+        x_ready = 1;
+    }
     const tex_t *keep[9];   // the render targets carry over to this submission (set_rt compares them by pointer)
     memcpy(keep, ex->rt.color, sizeof ex->rt.color);
     keep[8] = ex->rt.depth;

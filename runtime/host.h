@@ -147,6 +147,7 @@ typedef struct { uint64_t base, size; uint32_t state, attr, perm, ipc, device, p
 void mem_init(void);                                       // reserve every region; on a collision re-run the process
                                                            // (up to 20 times, TOTK_REEXEC), then fatal
 const RtGuestLayout *mem_layout(void);
+void mem_reserve_fixed(uint64_t base, uint64_t size, const char *what);   // startup only: may re-run the process
 uint32_t mem_set_heap_size(uint64_t size, uint64_t *addr);                      // 0x01
 uint32_t mem_set_permission(uint64_t a, uint64_t n, uint32_t perm);             // 0x02
 extern int mem_plugin_writes;   // plugin_init.c plugins_start: a mod plugin is on; read-only module data stays writable
@@ -231,7 +232,7 @@ const char *ldr_describe(uint64_t a, char *buf, int n);    // "main+0x1234 (symb
 const char *ldr_label(uint64_t a, int *plugin);            // the name of the module holding a ("main", "plugin0 (<mod>)"),
                                                            // NULL outside every module; plugin: it is a mod's plugin
 int ldr_plugin_count(void);                                // mod plugins loaded
-uint64_t ldr_nso_size(const char *dir, const char *file);   // image size of an ExeFS NSO (SHA-256 checked)
+uint64_t ldr_nso_size(const char *dir, const char *file, int early);   // verified size; early returns 0 on read/hash failure
 void ldr_map_image(const char *dir, const char *file, uint64_t base, uint64_t *text_end, uint64_t *data_off);
                                                            // its segments at base (reserved by the caller), not
                                                            // linked: the plugin service run's rtld (plugin_init.c)
@@ -309,6 +310,7 @@ void account_uid(uint64_t out[2]);                         // the local user's n
                                                            // <profile>/account.uid; fs_host.c names save data after it
 
 // ---- movies (ov_movie.c)
+void coop_tick(Cpu *c);                                    // coop.c: online co-op (TOTK_COOP), at every present
 void movie_tick(Cpu *c);                                   // at every present, on the presenting guest thread: hands
                                                            // decoded movie frames over when due, signals their events
 // ---- camera speed (camera_speed.c): TOTK_STICK_SENS
@@ -318,6 +320,8 @@ int cam_pack_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, 
                                                            // Pack/Actor/PlayerCamera.pack.zs with the camera speeds
                                                            // multiplied, malloc'd; 0 = factor 1 or cannot (logged)
 void cam_pack_served(void);                                // romfs.c serves the multiplied pack
+int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);
+                                                           // a SARC archive's member: its start and size; 0 absent
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
 // The sound-link table with the sound mutes of the settings applied (sound_mutes.c); romfs.c serves it at start.
 int sound_mutes_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
@@ -329,13 +333,17 @@ int item_sparkle_build(const void *in, size_t n, const void *zsdic, size_t zsdic
 // (scenery.c); malloc'd in *out, 0 when it cannot be read or patch returns 0.
 int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
                     size_t *out_n, int (*patch)(uint8_t *raw, size_t size, void *ctx), void *ctx);
+// The same with whole members replaced; every other member stays where it is.
+typedef struct { const char *name; const void *data; size_t n; } PackMember;
+int pack_zs_replace(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                    size_t *out_n, const PackMember *members, int count);
 // The same for a file that grows: patch may free *raw and put a longer malloc'd buffer there.
 int zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
                size_t *out_n, int (*patch)(uint8_t **raw, size_t *size, void *ctx), void *ctx);
 // ---- game resolution (resolution.c): TOTK_OUTPUT_RES, TOTK_RENDER_SCALE
 uint64_t res_grass_heap_extra_kib(void);                   // TOTK_GRASS_RANGE: added to the HeapDef grass heap; 0 = none
 uint64_t res_grass_heap_extra_bytes(void);                 // the same, added to the application pool, 2 MiB steps
-uint32_t res_grass_cut_px(void);                          // TOTK_GRASS_RANGE: grown grass cut map side; 0 = 128
+uint32_t res_grass_cut_px(void);                          // TOTK_GRASS_RANGE: side of the grass cut map (128 at 100)
 // ---- draw distance (draw_distance.c): TOTK_DRAW_DISTANCE
 uint64_t draw_distance_actor_heap_extra_kib(void);         // added to ActorInstanceHeap and Actor; 0 = off
 uint64_t draw_distance_actor_heap_extra_bytes(void);       // the same, added to the application pool, 2 MiB steps
@@ -363,6 +371,9 @@ void heap_meter_log(uint64_t frame);                       // the census's line
 void heap_meter_tree(uint64_t heap);                       // TOTK_HEAP_TREE=1: logs the tree this game heap is in
 uint64_t res_heap_extra_bytes(void);                       // added to the application pool (mem_init), 2 MiB steps
 uint64_t res_heap_extra_kib(void);                         // added to the HeapDef texture heap and its parent; 0 = none
+uint64_t res_coop_pool_extra_bytes(void);                  // co-op: room in the application pool per other player
+uint64_t res_actor_heap_extra_kib(void);                   // HeapDef "Actor" and "ActorInstanceHeap" growth: draw distance + co-op
+uint64_t res_actor_heap_extra_bytes(void);                 // the same, added to the application pool and the heap cap
 uint64_t res_tex_heap_extra_bytes(void);                   // TOTK_TEX_HEAP_EXTRA_MB: the growth of the texture heap
 uint64_t res_tex_heap_pool_bytes(void);                    // what that growth adds to the application pool and the heap
                                                            // cap (mem_init), ZGW's share included, 2 MiB steps; 0 = none
@@ -436,6 +447,10 @@ int frame_step_realtime(void);                             // the real-time step
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
 uint64_t frame_bg_period_ns(void);                         // TOTK_BG_FPS while unfocused: the shortest present period, 0 none
+uint32_t fs_save_commit_count(void);                       // fs_host.c: save commits with changes so far (the game saved)
+uint32_t fs_save_load_count(void);                         // fs_host.c: the game's reads of a slot's progress.sav so far
+int gfx_world_to_screen(const float world[3], float out[2], float *dist);   // coop_view.c: a world position on the window
+                                                           // (fractions), dist from the camera; 0 behind it or no camera
 int64_t frame_step_world_us(void);                         // game time since the loaded save's first frame, -1 before
                                                            // (TOTK_FPS_LIMIT, live)
 double frame_step_now_s(void);                             // the step the game reads now (s): the one the frame being presented ran with
@@ -472,6 +487,7 @@ const RtConfig *rt_config(void);
 void rt_boot_event(const char *what, Cpu *c, const char *detail);   // checkpoint log; "nvn" ends --boot
 void rt_boot(void);                                        // boot.c
 void rt_boot_plugin_init(void);                            // boot.c: --plugin-init, the plugin service run
+void plugins_reserve_rtld(void);                           // plugin_init.c: after path selection, before the loading window
 void plugin_init_setup(void);                              // plugin_init.c: before ldr_load
 void plugin_init_run(Cpu *c, const RtLoaded *sdk);         // plugin_init.c: from the module-init callback; exits
 void plugins_setup(void);                                  // plugin_init.c: rt_boot, before ldr_load; nothing
@@ -481,6 +497,8 @@ uint64_t plugins_import_caller(void);                      // plugin_init.c: the
 int plugins_start(Cpu *c, const RtLoaded *sdk);            // plugin_init.c: from the module-init callback, before
                                                            // the game's constructors; 1 when it ran sdk's DT_INIT
                                                            // (a plugin's init ran after it)
+unsigned plugins_pose_options(void);                         // ZGW visibility bits and equipment placement
+uint64_t plugins_zgw_placement_table(void);                  // ZGW's 116-entry sheathed weapon placement table, 0 if no ZGW
 int plugins_has_zgw_heap(void);                           // a known ZGW heap policy is compiled in, before mod selection
 int plugins_heap_known(void);                              // plugin_init.c: every plugin in the build is a ZGW
                                                            // build whose heap layout mode the port holds at 0 (or

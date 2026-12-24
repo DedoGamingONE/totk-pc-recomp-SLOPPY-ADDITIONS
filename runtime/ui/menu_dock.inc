@@ -23,7 +23,7 @@ struct DockPage {
     int own = -1;                 // a page that lays out its own panes (Amiibo, Autobuild)
 };
 
-static const std::vector<DockPage> kDock = {
+static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
         {UI_MENU_GRP_WINDOW, "FULLSCREEN WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
@@ -48,7 +48,7 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_GRP_WLIGHT, "WORLD_LIGHTS WORLD_LIGHT_COLOR WORLD_LIGHT_BRIGHTNESS WORLD_LIGHT_RADIUS WORLD_LIGHT_SHADOWS ##wlight_place ##wlight_clear", false},
         {UI_MENU_DOCK_GRP_RADIANT_ARMOR, "SCENERY_GLOW SCENERY_GLOW_REACH", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_RAY_TRACING, {
-        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SKY RTGI HWRT_CHARS HWRT_LIGHTS RT_STATIC_CACHE", false}}},
+        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SHADOW_DIST HWRT_SKY RTGI HWRT_CHARS HWRT_LIGHTS RT_STATIC_CACHE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_SKY_AND_WEATHER, {
         {UI_MENU_COLOR_BRIGHTNESS, "SCENERY_DAY_LIGHT SCENERY_NIGHT_LIGHT SCENERY_CAVE_LIGHT", false},
         {UI_MENU_DOCK_GRP_SUN, "SUN_SHAFTS LIGHT_BEAMS", false},
@@ -97,6 +97,29 @@ static const std::vector<DockPage> kDock = {
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_ROOM, {
+        {kNoText, "##coop_status COOP_MODE COOP_HOST COOP_PORT COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
+        {UI_MENU_COOP_GRP_IN_ROOM, "##coop_who* ##coop_mods", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, {
+        {kNoText, "##ping ##waypoint ##clear_pin", false},
+        {kNoText, "##chat_to ##room_chat", false},
+        {kNoText, "", false, TAB_PLAYERS},
+        {UI_MENU_GRP_COOP_EMOTES, "##emote*", true}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_YOU, {
+        {kNoText, "COOP_NAME COOP_CHARACTER", false},
+        {kNoText, "COOP_NAME_COLOR ##name_field ##name_light ##name_vivid ##name_hue ##coop_auto", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_VOICE, {
+        {kNoText, "COOP_VOICE", false},
+        {UI_MENU_COOP_GRP_SPEAKING, "COOP_MIC COOP_ACTIVATION COOP_THRESHOLD COOP_GATE COOP_MIC_GAIN COOP_AGC COOP_COMPRESSOR ##testmic ##mic_peak", false},
+        {UI_MENU_COOP_GRP_LISTENING, "COOP_OUTPUT COOP_PROXIMITY", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TOGETHER, {
+        {UI_MENU_COOP_GRP_SHARED, "COOP_PROGRESS COOP_RESCUE", false},
+        {UI_MENU_COOP_GRP_BETWEEN, "COOP_TEAM COOP_DUEL COOP_BUMP", false},
+        {UI_MENU_DOCK_GRP_ON_SCREEN, "COOP_PARTY_HUD COOP_ARROWS", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TRADING, {{kNoText, "COOP_TRADING", false}, {kNoText, "", false, TAB_TRADE}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_CONNECTION, {
+        {kNoText, "COOP_PING_HUD ##coop_report", false},
+        {kNoText, "", false, TAB_CONNECTION}}, 760},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
         {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
@@ -105,7 +128,7 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_MOTION, "MOTION GYRO_ROLL_FREE GYRO_CALIBRATION ##gyro_calib GYRO_AUTO_BIAS", false},
         {UI_MENU_DOCK_GRP_RUMBLE, "RUMBLE_STRENGTH RUMBLE_CURVE RUMBLE_TRIGGERS RUMBLE_HD", false}}},
     {UI_MENU_TAB_CONTROLS, UI_MENU_DOCK_PAGE_MOUSE, {
-        {UI_MENU_TAB_CAMERA, "MOUSE_CAMERA MOUSE_SENS MOUSE_MODE", false},
+        {UI_MENU_TAB_CAMERA, "MOUSE_CAMERA MOUSE_SENS MOUSE_MODE MOUSE_AIM_SCALE", false},
         {UI_MENU_DOCK_GRP_POINTER, "MENU_CURSOR MAP_CLICK DIALOGUE_CLICK POINTER_IMAGE", false}}},
     {UI_MENU_TAB_CONTROLS, UI_MENU_DOCK_PAGE_WHEELS_AND_MAP, {
         {kNoText, "GAMEPLAY_TWEAKS_ENABLED", false},
@@ -167,6 +190,13 @@ static const std::vector<DockPage> kDock = {
         {kNoText, "##reset", false}}},
 };
 
+// The Online tab is there only where online co-op is offered (cfg.c cfg_online). Before the first use of kDock.
+static void dock_fit(void) {
+    if (cfg_online()) return;
+    for (size_t p = kDock.size(); p--;)
+        if (kDock[p].cat == UI_MENU_TAB_ONLINE) kDock.erase(kDock.begin() + p);
+}
+
 // Shorter names for the pages, where the heading above says the rest; search finds a row's own label too (search_hits). A "Hide ..." switch is named after what it hides and
 // reads Shown / Hidden.
 static const struct { const char *key; UiTextId name; bool hides; } kDockNames[] = {
@@ -188,6 +218,7 @@ static const struct { const char *key; UiTextId name; bool hides; } kDockNames[]
     {"DURABILITY_MULT", UI_MENU_DURABILITY_MULT}, {"HUD_WIDTH", UI_MENU_HUD_WIDTH}, {"DUALSENSE_LED", UI_MENU_DOCK_ROW_LIGHTBAR_COLOR},
     {"FREECAM_PATCH", UI_MENU_TAB_FREECAM}, {"FREECAM_FOV", UI_MENU_FOV}, {"FREECAM_ROLL", UI_MENU_DOCK_ROW_ROLL},
     {"MODS_OVERLAY", UI_MENU_MODS_OVERLAY},
+    {"COOP_PORT", UI_MENU_COOP_PORT}, {"COOP_MIC", UI_MENU_COOP_MIC}, {"COOP_OUTPUT", UI_MENU_COOP_OUTPUT},
     {"HUD_HIDE_HEARTS", UI_MENU_LE_P_HEARTS, true}, {"HUD_HIDE_MINIMAP", UI_MENU_DOCK_ROW_MINIMAP, true}, {"HUD_HIDE_CLOCK", UI_MENU_OV_CLOCK, true},
     {"HUD_HIDE_WEATHER", UI_MENU_WORLD_WEATHER, true}, {"HUD_HIDE_TEMPERATURE", UI_MENU_DOCK_ROW_TEMPERATURE_GAUGE, true},
     {"HUD_HIDE_NOISE", UI_MENU_DOCK_ROW_NOISE_METER, true}, {"HUD_HIDE_SENSOR", UI_MENU_DOCK_ROW_SENSOR, true}, {"HUD_HIDE_GEAR", UI_MENU_DOCK_ROW_GEAR_ICONS, true},
@@ -428,12 +459,22 @@ static std::unordered_map<std::string, bool> g_dock_open;   // the folded groups
 
 static std::string dock_fold_id(int page, int group) { return "##fold_" + std::to_string(page) + "_" + std::to_string(group); }
 
+// "Set this page back to default", the last row of a page with changed settings.
+static std::vector<std::string> dock_page_changed(int page) {
+    std::vector<std::string> keys;
+    for (int g = 0; g < (int)kDock[page].groups.size(); g++)
+        for (const DockRow &r : dock_group_rows(page, g))
+            if (dock_changed(r.key) && !cfg_from_env(r.key.c_str()) && r.key != "TOTK_DREAM_HOME")   // left alone as in reset_all
+                keys.push_back(r.key);
+    return keys;
+}
+
 static void dock_draw_page(int page, float scale) {
     const DockPage &p = kDock[page];
     for (int g = 0; g < (int)p.groups.size(); g++) {
         const DockGroup &grp = p.groups[g];
         const std::vector<DockRow> rows = dock_group_rows(page, g);
-        if (rows.empty()) continue;
+        if (rows.empty() && (grp.tab < 0 || grp.from || grp.to)) continue;   // a whole function may have only a text to show
         if (grp.fold) {
             int changed = 0;
             for (const DockRow &r : rows) changed += dock_changed(r.key);
@@ -459,6 +500,54 @@ static void dock_draw_page(int page, float scale) {
             opt_host_rule(nullptr, nullptr);
         }
     }
+    if (const int n = (int)dock_page_changed(page).size()) {
+        char count[12];
+        snprintf(count, sizeof count, "%d", n);
+        ImGui::Dummy(ImVec2(0, 12 * scale));
+        if (opt_text_row("##page_reset", menu_text(UI_MENU_DOCK_PAGE_RESET), count, nullptr, menu_text(UI_MENU_DOCK_PAGE_RESET_DESC),
+                         false) == 2)
+            g_ask_popup = "##page_reset_confirm";
+    }
+}
+
+// Restart and Quit, on the start page and in the search (both also stand in the footer of every page).
+static const struct { const char *id; UiTextId name, desc; const char *ask; } kDockLeave[] = {
+    {"##restart_game", UI_MENU_DOCK_RESTART_THE_GAME, UI_MENU_DOCK_RESTART_DESC, "##restart_confirm"},
+    {"##quit", UI_MENU_DOCK_QUIT_THE_GAME, UI_MENU_DOCK_QUIT_DESC, "##quit_confirm"},
+};
+static int dock_draw_leave(const char *query) {
+    int n = 0;
+    for (const auto &l : kDockLeave) {
+        if (query && !search_score(query, menu_text(l.name), "", "", "", "", "")) continue;
+        if (opt_text_row(l.id, menu_text(l.name), "", nullptr, menu_text(l.desc), false) == 2) g_ask_popup = l.ask;
+        n++;
+    }
+    return n;
+}
+
+static void dock_page_reset_confirm(void) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal("##page_reset_confirm", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const std::vector<std::string> keys = dock_page_changed(g_dock_page);
+    ImGui::Text(menu_text(UI_MENU_DOCK_PAGE_RESET_CONFIRM), (int)keys.size());
+    ImGui::Spacing();
+    const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
+    const float bw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + ImGui::GetStyle().FramePadding.x * 4;
+    bool close = ImGui::Button(no, ImVec2(bw, 0));
+    if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+    ImGui::SameLine();
+    if (ImGui::Button(yes, ImVec2(bw, 0))) {
+        std::vector<const char *> list;
+        for (const std::string &k : keys) list.push_back(k.c_str());
+        if (!list.empty()) rt_log("menu: set %d settings of a page back", cfg_reset(list.data(), (int)list.size()));
+        opt_save_soon();
+        opt_focus_first();   // the row is gone with the changes
+        close = true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) close = true;
+    if (close) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 static void dock_draw_start(float scale) {
@@ -466,6 +555,8 @@ static void dock_draw_start(float scale) {
     opt_host_heading(menu_text(UI_MENU_DOCK_COMMON_SETTINGS));
     const std::vector<DockRow> common = dock_parse(kDockStart);
     dock_draw(common, scale);
+    opt_host_heading(menu_text(UI_MENU_TAB_GAME));
+    dock_draw_leave(nullptr);
     std::vector<DockRow> mine;
     for (const SearchEntry &e : g_index) {
         if (!dock_changed(e.key) || g_index[dock_entry(e.key)].key.data() != e.key.data()) continue;
@@ -482,9 +573,6 @@ static void dock_draw_start(float scale) {
         opt_host_heading(menu_text(UI_MENU_DOCK_CHANGED_BY_YOU));
         dock_draw(mine, scale);
     }
-    ImGui::Dummy(ImVec2(0, 12 * scale));
-    if (opt_text_row("##quit", menu_text(UI_MENU_DOCK_QUIT_THE_GAME), "", nullptr, menu_text(UI_MENU_DOCK_QUIT_DESC), false) == 2)
-        g_ask_popup = "##quit_confirm";
 }
 
 // The search: the settings themselves, under the page each is on, best page first, so a value can be changed right there.
@@ -508,6 +596,7 @@ static void dock_draw_results(float scale) {
         }
         total++;
     }
+    total += dock_draw_leave(g_query);
     for (const SearchHit &h : search_hits()) {
         const SearchEntry &e = g_index[h.index];
         if (e.key.empty() || dock_entry(e.key) != h.index || total >= 40) continue;
@@ -748,40 +837,60 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
     }
     g_searching = searching;
 
-    // the footer: what the buttons do, restarts due, and the way back
+    // the footer: the way back, Restart and Quit at the right, restarts due, and what the buttons do in the room left
     const float mid = panel_b + foot_h * 0.5f, hint = ImGui::GetFontSize() * 0.82f;
-    x = 16 * u;
-    auto say = [&](const char *t) {
-        dl->AddText(ImGui::GetFont(), hint, ImVec2(x + 6 * u, mid - hint * 0.5f), quiet, t);
-        x += ImGui::GetFont()->CalcTextSizeA(hint, FLT_MAX, 0, t).x + 22 * u;
-    };
-    if (!cfg_last_save_ok()) {
-        dl->AddText(ImGui::GetFont(), hint, ImVec2(x, mid - hint * 0.5f), IM_COL32(242, 115, 89, 255), menu_text(UI_MENU_SAVE_FAILED));
-    } else {
-        x = dock_cap(dl, x, mid, pad ? dock_pad(PAD_ZL) : "PgUp", u, quiet) + 4 * u;
-        x = dock_cap(dl, x, mid, pad ? dock_pad(PAD_ZR) : "PgDn", u, quiet), say(menu_text(UI_MENU_DOCK_HINT_PAGE));
-        x = dock_cap(dl, x, mid, pad ? dock_pad(PAD_WEST) : "X", u, quiet), say(menu_text(UI_MENU_DEFAULT_MARK));
-        x = dock_cap(dl, x, mid, pad ? dock_pad(PAD_NORTH) : "Y", u, quiet), say(menu_text(UI_MENU_DOCK_HINT_MORE));
-        char hold[128];
-        snprintf(hold, sizeof hold, menu_text(UI_MENU_DOCK_HOLD_S), pad ? dock_pad(PAD_RSTICK) : "H");
-        x = dock_cap(dl, x, mid, hold, u, quiet), say(menu_text(UI_MENU_DOCK_SEE_THE_GAME));
-    }
     const float bh = 32 * u, by = floorf(mid - bh * 0.5f);
     float right = w - 16 * u, bw;
+    if (dock_button("##quit_now", menu_text(UI_MENU_QUIT), ImVec2(right, by), bh, u, &bw)) g_ask_popup = "##quit_confirm";
+    right -= bw + 12 * u;
+    const int due = opt_restarts_due();
+    if (dock_button("##restart_now", menu_text(due ? UI_MENU_RESTART : UI_MENU_RESTART_YES), ImVec2(right, by), bh, u, &bw))
+        g_ask_popup = "##restart_confirm";
+    right -= bw + 12 * u;
     if (dock_button("##back", menu_text(UI_MENU_DOCK_BACK_TO_THE_GAME), ImVec2(right, by), bh, u, &bw)) set_open(0);
     right -= bw + 12 * u;
-    if (int due = opt_restarts_due()) {
-        if (dock_button("##restart_now", menu_text(UI_MENU_RESTART), ImVec2(right, by), bh, u, &bw)) g_ask_popup = "##restart_confirm";
-        right -= bw + 12 * u;
+    x = 16 * u;
+    if (due) {
         char t[192];
         snprintf(t, sizeof t, menu_text(due == 1 ? UI_MENU_DOCK_1_CHANGE_NEEDS_A_RESTART : UI_MENU_DOCK_D_CHANGES_NEED_A_RESTART), due);
         const float tw = ImGui::GetFont()->CalcTextSizeA(hint, FLT_MAX, 0, t).x;
-        dl->AddText(ImGui::GetFont(), hint, ImVec2(right - tw, mid - hint * 0.5f), gold, t);
+        if (right - tw > x) {
+            dl->AddText(ImGui::GetFont(), hint, ImVec2(right - tw, mid - hint * 0.5f), gold, t);
+            right -= tw + 16 * u;
+        }
+    }
+    if (!cfg_last_save_ok()) {
+        dl->AddText(ImGui::GetFont(), hint, ImVec2(x, mid - hint * 0.5f), IM_COL32(242, 115, 89, 255), menu_text(UI_MENU_SAVE_FAILED));
+    } else {
+        // key names in boxes, then what they do; one that does not fit is left out with those after it
+        bool fits = true;
+        auto say = [&](const char *key, const char *key2, const char *what) {
+            ImFont *font = ImGui::GetFont();
+            auto box = [&](const char *k) { return k ? font->CalcTextSizeA(ImGui::GetFontSize() * 0.74f, FLT_MAX, 0, k).x + 16 * u : 0; };
+            const float tw = font->CalcTextSizeA(hint, FLT_MAX, 0, what).x;
+            fits = fits && x + box(key) + box(key2) + 6 * u + tw <= right;
+            if (!fits) return;
+            x = dock_cap(dl, x, mid, key, u, quiet);
+            if (key2) x = dock_cap(dl, x + 4 * u, mid, key2, u, quiet);
+            dl->AddText(font, hint, ImVec2(x + 6 * u, mid - hint * 0.5f), quiet, what);
+            x += tw + 22 * u;
+        };
+        say(pad ? dock_pad(PAD_ZL) : "PgUp", pad ? dock_pad(PAD_ZR) : "PgDn", menu_text(UI_MENU_DOCK_HINT_PAGE));
+        say(pad ? dock_pad(PAD_WEST) : "X", nullptr, menu_text(UI_MENU_DEFAULT_MARK));
+        say(pad ? dock_pad(PAD_NORTH) : "Y", nullptr, menu_text(UI_MENU_DOCK_HINT_MORE));
+        char hold[128];
+        snprintf(hold, sizeof hold, menu_text(UI_MENU_DOCK_HOLD_S), pad ? dock_pad(PAD_RSTICK) : "H");
+        say(hold, nullptr, menu_text(UI_MENU_DOCK_SEE_THE_GAME));
+        if (!pad && opt_host_typable()) say("0-9", nullptr, menu_text(UI_MENU_DOCK_HINT_TYPE));
     }
 
-    if (g_ask_popup) ImGui::OpenPopup(g_ask_popup), g_ask_popup = nullptr;
+    if (g_ask_popup) {
+        snprintf(g_asked_from, sizeof g_asked_from, "%s", opt_focused_key());
+        ImGui::OpenPopup(g_ask_popup), g_ask_popup = nullptr;
+    }
     restart_confirm();
     reset_confirm();
+    dock_page_reset_confirm();
     quit_confirm(scale);
 
     // hold R3 or H: the menu steps aside, the row under the cursor still changes with left and right

@@ -90,6 +90,68 @@ class CheckedStarts(unittest.TestCase):
         self.assertEqual(str(error.exception), 'p: the seeds 0x1004, 0x1008, 0x100c are no function starts')
 
 
+class WorkerFailures(unittest.TestCase):
+    """gen.py emit_chunks: a worker process that dies does not hang the lift (multiprocessing.Pool waits for its chunk
+    forever), and the output is that of an undisturbed lift."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
+        (self.d / 'exefs').mkdir()
+        (self.d / 'exefs' / 'main').write_bytes(nso(TEXT, JT_RO, JT_DATA))
+        (self.d / 'patches.txt').write_text(patch_file(MOV_W8_200))
+
+    def lift(self, out, env, jobs=2):
+        """gen.py's result; a lift that hangs fails the test after a minute."""
+        return subprocess.run([sys.executable, str(ROOT / 'recomp' / 'gen.py'), '--exefs', str(self.d / 'exefs'),
+                               '--out', str(self.d / out), '--modules', 'main', '--jobs', str(jobs), '--chunk-fns', '1',
+                               '--patches', str(self.d / 'patches.txt'), '--no-cache'],
+                              capture_output=True, text=True, env={**os.environ, **env}, timeout=60)
+
+    def files(self, out):
+        return {p.name: p.read_bytes() for p in (self.d / out / 'main').glob('*') if p.suffix in ('.c', '.txt')}
+
+    def assert_recovers(self, env, *said, jobs=2):
+        good = self.lift('good', {}, jobs)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertNotIn('emit:', good.stderr)
+        r = self.lift('gen', env, jobs)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for text in said:
+            self.assertIn(text, r.stderr)
+        self.assertEqual(self.files('gen'), self.files('good'))
+        self.assertEqual(len(self.files('gen')), 5)   # three chunks, the table, folded.txt
+        return r
+
+    def test_killed_worker(self):
+        code = '0xC0000005' if os.name == 'nt' else '139'
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '1:die:1'}, f'exit code {code} while it wrote main_0001.c',
+                             'emit: retrying with 1', 'emit: recovered from 1 failure that')
+
+    def test_killed_only_worker(self):
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '0:die:3'}, 'emit: recovered from 3 failures that', jobs=1)
+
+    def test_worker_that_keeps_crashing_ends_the_lift(self):
+        r = self.lift('gen', {'TOTK_LIFT_TEST_CRASH': '1:die:99'})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('emit: gave up: worker processes keep crashing', r.stderr)
+        self.assertIn('main_0001.c', r.stderr)
+
+    def test_error_that_does_not_repeat(self):
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '2:raise:1'}, 'emit: main_0002.c failed; trying it again',
+                             'emit: recovered from 1 failure that')
+
+    def test_real_error_ends_the_lift(self):
+        r = self.lift('gen', {'TOTK_LIFT_TEST_CRASH': '2:raise:99'})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('main_0002.c: failed twice: TypeError: test error', r.stderr)
+        self.assertNotIn('emit: recovered', r.stderr)
+
+    def test_out_of_memory_halves_the_workers(self):
+        r = self.assert_recovers({'TOTK_LIFT_TEST_OOM_ABOVE': '1'}, 'emit: out of memory with 2 workers, retrying with 1')
+        self.assertNotIn('emit: recovered', r.stderr)   # a full memory is no sign of a faulty PC
+
+
 class LiftCache(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())

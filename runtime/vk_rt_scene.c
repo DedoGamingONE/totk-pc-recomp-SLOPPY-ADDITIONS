@@ -22,7 +22,7 @@
 #include "vk_rt_mat.h"
 #include "vk_scene.h"
 
-#define RT_RING_SLOTS 4u
+#define RT_RING_SLOTS 8u
 // A cell's BLAS is rebuilt every few frames while the camera moves, so the build has to be the quick one.
 #define RT_CELL_BLAS_FLAGS VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
 
@@ -89,7 +89,7 @@ static struct {
     VkPipelineLayout l_bake;
     VkPipeline p_bake;
 
-    // 4-slot ring host-mapped DrawSlice SSBO + TLAS instance buffer (hazard-free with sync-ahead!)
+    // 8-slot ring host-mapped DrawSlice SSBO + TLAS instance buffer (hazard-free with sync-ahead!)
     VkBuffer slice_buf, inst_buf;
     VmaAllocation slice_alloc, inst_alloc;
     uint8_t *slice_ptr, *inst_ptr;
@@ -153,7 +153,7 @@ int vk_rt_scene_init(VkCtx *c) {
     RS.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
     if (!RS.push) return 0;
 
-    // 1. 4-slot ring host-mapped DrawSlice SSBO + TLAS instance buffer (16-byte / 256-byte aligned strides)
+    // 1. 8-slot ring host-mapped DrawSlice SSBO + TLAS instance buffer (16-byte / 256-byte aligned strides)
     RS.slice_stride = ((VkDeviceSize)RT_MAX_DRAW_SLICES * sizeof(RtDrawSlice) + 255ull) & ~255ull;
     RS.inst_stride  = ((VkDeviceSize)RT_TLAS_MAX_INST * sizeof(VkAccelerationStructureInstanceKHR) + 255ull) & ~255ull;
     void *sp = NULL, *ip = NULL;
@@ -669,7 +669,7 @@ void vk_rt_scene_update_and_build(VkCommandBuffer cb, const VkSceneCam *cam, con
         }
     }
 
-    // 2. Populate 4-slot ring TLAS instance array (Instance 0 = live frame, Instances 1..M = nearby static cells)
+    // 2. Populate 8-slot ring TLAS instance array (Instance 0 = live frame, Instances 1..M = nearby static cells)
     uint32_t ring = (uint32_t)(RS.frame % RT_RING_SLOTS);
     VkDeviceSize inst_off = (VkDeviceSize)ring * RS.inst_stride;
     VkAccelerationStructureInstanceKHR *insts = (VkAccelerationStructureInstanceKHR *)(RS.inst_ptr + inst_off);

@@ -233,7 +233,7 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 
 `1` fills the menu's Game, Actors page with a live list of every actor the game has loaded: name, distance from Link, type and health, sorted by a click on a column's head, with a search over the shown and the internal name and a filter by type. The health of a weapon, bow or shield is its uses. The chosen actor gets a ring with its name and distance on the screen and these tools:
 
-- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. A small idle movement such as breathing can go on.
+- **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. Its animation stops with it, down to the ears and loose clothing. Hits do nothing to a frozen enemy, also not later: it takes damage again once it is let go, and its animation goes on from the same pose.
 - **Hide** stops drawing it and what it holds. It is still there and still acts.
 - **Move** puts it at typed coordinates or two metres from Link, with its own rotation.
 - **Delete** takes it out of the world, as the spawner takes its actors away. What the map places comes back when the game loads that place again.
@@ -310,6 +310,49 @@ The built-in Descend, on game versions 1.2.1 and 1.4.3 (QOL tab). While aiming A
 
 **Effect of changing it.** `0` is vanilla Ascend: no left-stick switch and no Descend prompt.
 
+## Online co-op
+
+Not finished, so the game does not show it: `online_tab = 1` adds the Online tab and the chat keys to the menu on 1.4.3. Without it none of the settings below do anything. How it works and how to test it: [online.md](online.md).
+
+| Setting | What it does | Effect of changing it | Safety |
+|---|---|---|---|
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts up to 3 guests on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_port` (default `5578`) | TCP port for hosting or joining a co-op session (1 to 65535). Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_name` (default `Player`) | Display name shown above your character to other players. | Online co-op only. | Caution |
+| `coop_name_color` (default `auto`) | Name and marker color as RRGGBB, or auto for a marker based on your name. | Online co-op only. | Caution |
+| `coop_voice` (default `0`) | Room voice. Enable to listen and hold Right Ctrl during gameplay to talk. | Online co-op only. | Caution |
+| `coop_mic_gain` (default `100`) | Microphone input gain in percent (0 to 400), applied before auto gain, compression and the limiter. | Online co-op only. | Caution |
+| `coop_agc` (default `1`) | Automatically adjust microphone gain toward speech level. Keeps quiet and loud mics even. | Online co-op only. | Caution |
+| `coop_compressor` (default `1`) | Compress loud peaks before the always-on limiter to keep speech even. | Online co-op only. | Caution |
+| `coop_gate` (default `0`) | Reduce quiet background audio between words. Uses the voice threshold. | Online co-op only. | Caution |
+| `coop_threshold` (default `3`) | Minimum average mic level as a percentage of full scale. Lower values pick up quieter sounds. | Online co-op only. | Caution |
+| `coop_activation` (default `0`) | Open your mic during focused gameplay and transmit above the threshold. Off uses Right Ctrl only. | Online co-op only. | Caution |
+| `coop_proximity` (default `0`) | Fade received voices between 10 and 60 metres. | Online co-op only. | Caution |
+| `coop_chat_key` (default `enter`) | Keys of online chat, used while another player is in the room: type a message, local on/off (text and voice reach only players within 60 metres), private on/off (only one player; each press picks the next), team on/off (only your team). Key names of the bind_ lines, or none. | Online co-op only. | Caution |
+| `coop_local_key` (default `k`) | Goes with `coop_chat_key`. | Online co-op only. | Caution |
+| `coop_private_key` (default `p`) | Goes with `coop_local_key`. | Online co-op only. | Caution |
+| `coop_team_key` (default `o`) | Goes with `coop_private_key`. | Online co-op only. | Caution |
+| `coop_quick_pad` (default `none`) | The same by gamepad combo, plus one that opens a list of ready-made messages (up and down choose, A sends, B leaves). Gamepad buttons joined by +, such as l+r+dpad_up or zl+zr+dpad_up, or none. | Online co-op only. | Caution |
+| `coop_local_pad` (default `none`) | Goes with `coop_quick_pad`. | Online co-op only. | Caution |
+| `coop_private_pad` (default `none`) | Goes with `coop_local_pad`. | Online co-op only. | Caution |
+| `coop_team_pad` (default `none`) | Goes with `coop_private_pad`. | Online co-op only. | Caution |
+| `coop_party_hud` (default `1`) | Show teammate health, distance and activity during co-op. | Online co-op only. | Caution |
+| `coop_arrows` (default `1`) | Point to teammates who are out of view, with their name and distance. | Online co-op only. | Caution |
+| `coop_ping_hud` (default `always`) | Show every player's ping to the room during play, with a warning for connection problems: off, problems (only while something is wrong) or always. | Online co-op only. | Caution |
+| `coop_progress` (default `0`) | Shared progress (experimental): quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good, so back it up first. Everyone must enable it. | Online co-op only. | Caution |
+| `coop_rescue` (default `0`) | Allow teammates to revive you in a player-hosted room when everyone opts in. | Online co-op only. | Caution |
+| `coop_trading` (default `0`) | Stackable material trading (experimental): reviewed offers with both players confirming. Everyone must enable it. | Online co-op only. | Caution |
+| `coop_duel` (default `0`) | Player duels (experimental): other players' melee strikes and arrows hurt this Link, with shield blocks and no deaths. Only this game's setting counts: a player without it cannot be hit. Both players must enable it to hit each other. | Online co-op only. | Caution |
+| `coop_team` (default `none`) | Team: players of the same one cannot hurt each other in duels, wear its color on their names and map markers, and have a chat of their own. none, red, blue, green or yellow. | Online co-op only. | Caution |
+| `coop_bump` (default `0`) | Player bumping (experimental): other players' copies block this Link, so you can bump into each other. Both players must enable it for mutual bumping. | Online co-op only. | Caution |
+| `coop_mic` | Voice device names. Empty uses the system default. Game sound has its own output. | Online co-op only. | Caution |
+| `coop_output` | Goes with `coop_mic`. | Online co-op only. | Caution |
+| `coop_character` (default `link`) | Character other players see you as (and you play as when character models are installed): link, zelda, zelda_dress, riju, tulin, purah, teba, yona or mineru. | Online co-op only. | Caution |
+| `coop_password` | Optional room password checked on join (hashed before sending, never logged). Leave empty for no password. | Online co-op only. | Caution |
+| `coop_local_only` (default `0`) | When hosting, bind only to 127.0.0.1 so only local games on this PC can connect (1 = loopback only, 0 = all interfaces). | Online co-op only. | Caution |
+
 ## Input
 
 | Setting | What it does | Effect of changing it | Safety |
@@ -348,6 +391,8 @@ Remaps one Switch button or stick direction to `pad:<name>` or `key:<name>` entr
 | `mods_dir` (default `mods`) | Folder that holds one subfolder per player mod, beside `totk.exe`. | Mods found there replace game files; see `docs/mods.md`. | Caution |
 | `mods_disabled` | Names of mods that are switched off, separated by `\|`. | Listed mods are not applied; the Mods tab writes this line. | Safe |
 | `mods_merge` (default `auto`) | `off` stops the setup from merging enabled `.tkcl` mod archives and stops the game from using `build-cache/mods-merged`. | The Mods tab shows each `.tkcl` as not merged and its files do not load; set it back to `auto` and restart through the setup to merge again. | Safe |
+| `mod_patches_off` | Names of mod patches (folders in `mod-patches`) that are switched off, separated by `\|`; the Mods tab writes it. | A listed patch is not used and its mod runs with its own files. | Safe |
+| `mod_patches_on` | Names of mod patches that are off by default and switched on, separated by `\|`; the Mods tab writes it. | A listed patch replaces some of its mod's files. | Safe |
 | `mods_no_code` | Names of mods used without their code part, separated by `\|`; the Mods tab's switch "Use ... without its code" writes it. | A listed mod's code modules and the ExeFS patch files the port cannot apply are left out and the rest of the mod loads, where otherwise the whole mod stays off. Its files may expect the missing code. | Caution |
 | `mods_order` | Mod names, top first, separated by `\|`; the top mod wins a file, a byte of game data or an instruction of game code that two mods change. | Changes which mod's file, data or code the game gets, at the next start; unlisted mods go below the listed ones, by name. | Safe |
 | `mods_without_code` (default `0`) | `1` uses every mod without its code part, as if `mods_no_code` named them all. | See `mods_no_code`. | Caution |
@@ -424,6 +469,7 @@ When a player mod replaces the UI layout archive (`UI/LayoutArchive/Common.Produ
 | `shadow_snap` (default `1`) | Shadow storage (Linux, Wine): `1` syncs the pools from per-submission write-watch snapshots, each 2 MiB region queried at most once per submission and shared with the texture checks; `0` queries each pool at every part of a submission, as before. [More](#shadow_snap) | `1` cut the replay thread's write tracking from about 4.4 to 1.3 ms a frame on a Steam Deck; `0` is for comparison runs. | Caution |
 | `freeze_idle` (default `60`) | Number of submissions a 2 MiB region stays unwritten before it is made read-only. When unset, the runtime defers remaining candidates after 1 ms and stops freezing new regions for the session if a pass takes 4 ms or longer. An explicit positive value keeps the fixed batch policy. `0` turns freezing off. | A larger value keeps more regions writable and costs more write tracking; a write to a frozen region costs about 60 microseconds. | Caution |
 | `gpl_draw_build` (default `1`) | `0` leaves the missing shader libraries of a waiting draw to its background job instead of building them in parallel at once. | Draws whose pipeline is not ready are skipped meanwhile, until the job finishes. | Caution |
+| `pipe_icon_wait` (default `1`) | With `pipe_skip = any` or `fullscreen`, wait for pending shaders and pipelines in square D32 passes with at least two colour targets when only the depth buffer was rendered last frame. | Prevents missing parts in cached inventory icons. The first capture of an item can wait for compilation. Existing PNGs stay unchanged. | Caution |
 | `lib_prebuild_keep` (default `0`) | Number of recorded graphics shader library variants that stay in memory after the boot prebuild. | Each kept library costs 140-460 KB of memory; the driver cache already makes a rebuild cheap. | Caution |
 | `mem_reserve_mib` (default `1536`) | Where device memory takes system memory (a UMA GPU, or a discrete GPU whose driver charges device-local memory to the process commit, measured at start), the system commit or memory kept free for Windows and other programs: below it the headroom block is not kept and released textures are dropped as under VRAM pressure. [More](#mem_reserve_mib) | A larger value gives memory back sooner; a smaller one leaves less for the rest of the system. | Caution |
 | `mem_mirror_floor_mib` (default `512`, at most `mem_reserve_mib`) | The same, for the pools' device-local mirrors of a discrete GPU: a mirror is still made while the system can give this much more than its size and the mirrors made since the last query. [More](#mem_mirror_floor_mib) | A larger value refuses mirrors sooner: with 391 MiB of pools refused, an RTX 4060 Laptop on a 16 GB machine drew a frame in 126 ms of GPU time (#1525); a smaller one brings the system nearer its commit limit. | Caution |
