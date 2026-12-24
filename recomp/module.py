@@ -11,8 +11,10 @@ from functools import lru_cache
 
 import numpy as np
 
+from arm64 import Unsupported
+from ctext import number
 from ehframe import DATA_RELATIVE, SDATA4, Reader
-from lifter import Insn, Lifter, Unsupported, hx
+from lifter import Insn, lift
 from nso import DT_INIT, DT_INIT_ARRAY, DT_INIT_ARRAYSZ, Nso, R_AARCH64_RELATIVE
 
 RET = 0xD65F03C0
@@ -25,23 +27,23 @@ def _words(image, start, end):
     return np.frombuffer(image, dtype='<u4', count=(end - start) // 4, offset=start)
 
 
-def _cached_lift(lifter, words, lo):
+def _cached_lift(words, lo):
     """The function Module.lift is. It holds no reference to the module, so a module is freed when its last user goes."""
     @lru_cache(LIFT_CACHE)
-    def lift(a):
+    def lifted(a):
         try:
-            return lifter.lift(int(words[(a - lo) >> 2]), a)
+            return lift(int(words[(a - lo) >> 2]), a)
         except Unsupported as e:
-            return Insn('trap', f'rt_udf(c, {hx(a)}); /* {e} */')
-    return lift
+            return Insn('trap', f'rt_udf(c, {number(a)}); /* {e} */')
+    return lifted
 
 
 class Module:
     """name; nso: the file (recomp/nso.py); base; image: its bytes; plugin: it is a mod's code module; lo, hi: the lifted
-    range; words: that range as a numpy array; lifter; lift(a): the instruction at a as an Insn, one the lifter does not
+    range; words: that range as a numpy array; lift(a): the instruction at a as an Insn, one the lifter does not
     know as an rt_udf trap."""
 
-    def __init__(self, name, path, base, simd='c', plugin=False, image=None, rets=(), seeds=(), code_end=None):
+    def __init__(self, name, path, base, plugin=False, image=None, rets=(), seeds=(), code_end=None):
         """A plugin whose init has run (recomp/patches.py `plugin`) comes with its image from after that: .text is taken
         from there, since the file has zeros where the init writes hook stubs and trampolines. rets: offsets of words to
         lift as `ret`, the b of an inline hook's stub to its trampoline; seeds: offsets of further function starts.
@@ -66,13 +68,12 @@ class Module:
             end = code_end
         self.lo, self.hi = base + start, base + end
         self.extra_seeds = [base + off for off in seeds]
-        self.lifter = Lifter(base, simd)
         self._reads = None
         self._load_text()
 
     def _load_text(self):
         self.words = _words(self.image, self.lo - self.base, self.hi - self.base)
-        self.lift = _cached_lift(self.lifter, self.words, self.lo)
+        self.lift = _cached_lift(self.words, self.lo)
 
     # ---- memory
 

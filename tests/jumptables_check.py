@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / 'recomp'))
 
 import jumptables  # noqa: E402
 import layout  # noqa: E402
-from lifter import bits, sext  # noqa: E402
+from arm64 import bits, sext  # noqa: E402
 from module import Module  # noqa: E402
 
 SCRATCH_MEM = 0x7F00000000

@@ -27,15 +27,11 @@ the one a table is read with compare equal.
 """
 from functools import lru_cache
 
-from lifter import Unsupported, bits, decode_bit_masks, sext
+from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, sext
 
 ZR, SP = 31, 32   # the two meanings of register number 31 as indexes of State.regs
 LOW32 = 0xFFFFFFFF
 LEAVES = frozenset(('const', 'reg', 'oneof', 'any', 'written', 'written32'))
-
-
-def ones(n):
-    return (1 << n) - 1
 
 
 # ---------------------------------------------------------------- what the ops compute
@@ -314,9 +310,7 @@ def _logical(st, w, op, b, rd):
 def _logical_imm(st, w, pc):
     size, opc = _size(w), bits(w, 29, 2)
     try:
-        if size == 32 and w >> 22 & 1:
-            raise Unsupported('reserved bitmask')
-        imm, _ = decode_bit_masks(w >> 22 & 1, bits(w, 10, 6), bits(w, 16, 6), size, True)
+        imm = bitmask_immediate(w >> 22 & 1, bits(w, 10, 6), bits(w, 16, 6), size)
     except Unsupported:
         return _unknown(st, w, pc)
     _logical(st, w, ('and', 'orr', 'eor', 'and')[opc], const(imm), w & 31 if opc == 3 else _sp(w & 31))
@@ -484,7 +478,7 @@ def _move_element(st, w, pc):
         st.forget(w & 31, 64 if w >> 30 & 1 else 32)
 
 
-# (mask, value, effect): the first row whose bits match. FP and SIMD instructions without a row leave the general
+# (mask, value, effect). FP and SIMD instructions without a row leave the general
 # registers, the flags and memory alone; about any other word without one nothing is known.
 INSTRUCTIONS = (
     # data processing, immediate
@@ -531,10 +525,12 @@ INSTRUCTIONS = (
     (0x9FE08400, 0x0E000400, _move_element),
     (0x0E000000, 0x0E000000, _nothing),
 )
+_TABLE = Encodings(INSTRUCTIONS)
 
 
 @lru_cache(1 << 16)
 def effect(w):
     """The function (state, w, address) that does what the instruction word w does. Not for a branch other than a
     call."""
-    return next((f for mask, value, f in INSTRUCTIONS if w & mask == value), _unknown)
+    row = _TABLE.find(w)
+    return row[2] if row else _unknown

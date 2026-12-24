@@ -78,7 +78,8 @@ import replace  # noqa: E402
 import vlocals  # noqa: E402
 from check_content import GENERATED_MARKER  # noqa: E402
 from layout import layout, plugin_files, write as write_layout  # noqa: E402
-from lifter import Insn, hx  # noqa: E402
+from ctext import number as hx  # noqa: E402
+from lifter import Insn, lift  # noqa: E402
 from module import Module  # noqa: E402
 from nso import Nso  # noqa: E402
 
@@ -155,11 +156,11 @@ def open_module(name, path, base, table, plugin=False):
     `entry` lines are function starts of its lift."""
     p = table.plugins.get(name)
     if not p:
-        mod = Module(name, path, base, 'c', plugin=plugin, code_end=code_end(name, path, table))
+        mod = Module(name, path, base, plugin=plugin, code_end=code_end(name, path, table))
         mod.entries = sorted(base + o for o in table.entries.get(name, ()))
         return mod
     image = Path(p['image']).read_bytes()
-    mod = Module(name, path, base, 'c', plugin=True, image=image, rets=[o + 12 for o in p['stubs']],
+    mod = Module(name, path, base, plugin=True, image=image, rets=[o + 12 for o in p['stubs']],
                  seeds=sorted(p['stubs'] | p['seeds']))
     t0, t1 = mod.nso.text[0], mod.nso.text[0] + mod.nso.text[1]
     if hashlib.sha256(image[t0:t1]).hexdigest() != p['sha256']:
@@ -255,8 +256,8 @@ def discover(mod):
     is_bl = (w[b_all] >> 31).astype(bool)
     bl_tgt = b_all[is_bl] + imm[is_bl]
     br_src, br_tgt = [b_all[~is_bl]], [b_all[~is_bl] + imm[~is_bl]]
-    # B.cond (the lifter accepts o1 = 1 too), CBZ/CBNZ: imm19 at bit 5. TBZ/TBNZ: imm14 at bit 5.
-    for mask, val, nb in ((0xFE000010, 0x54000000, 19), (0x7E000000, 0x34000000, 19), (0x7E000000, 0x36000000, 14)):
+    # B.cond, CBZ/CBNZ: imm19 at bit 5. TBZ/TBNZ: imm14 at bit 5.
+    for mask, val, nb in ((0xFF000010, 0x54000000, 19), (0x7E000000, 0x34000000, 19), (0x7E000000, 0x36000000, 14)):
         s = idx((w & mask) == val)
         br_src.append(s)
         br_tgt.append(s + _sext((w[s] >> 5) & ((1 << nb) - 1), nb))
@@ -498,8 +499,6 @@ class Emitter:
                     self.stats['unsupported'] += 1
                     msg = c[c.index('/*') + 2:c.rindex('*/')].strip()
                     self.unsupported[re.sub(r'\b[0-9a-f]{8}\b', '', msg).strip()] += 1
-            elif k == 'asm':
-                raise ValueError(f'{entry + 4 * i:#x}: asm instruction from the portable lifter')
         for a in self.patched:   # a replacement's branch into the function needs its label
             if entry <= a < end:
                 for words in self.replacements(a):
@@ -515,7 +514,7 @@ class Emitter:
         out = []
         for _, words in self.patched[a]:
             # ('call' or 'host', target): an inline hook (recomp/patches.py @call), before the site's own instruction
-            lifted = [Insn('hook', target=w[1]) if isinstance(w, tuple) else self.mod.lifter.lift(w, a) for w in words]
+            lifted = [Insn('hook', target=w[1]) if isinstance(w, tuple) else lift(w, a) for w in words]
             for j, r in enumerate(lifted):
                 last = j == len(lifted) - 1
                 if r.kind == 'hook' and not last:

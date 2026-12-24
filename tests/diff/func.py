@@ -369,7 +369,7 @@ def main():
     for name, base, _ in mods:
         if name not in want:
             continue
-        mod = Module(name, args.exefs / name, base, 'c')
+        mod = Module(name, args.exefs / name, base)
         img = work / f'{name}.img'
         img.write_bytes(mod.image)
         images.append((base, img, mod.image))

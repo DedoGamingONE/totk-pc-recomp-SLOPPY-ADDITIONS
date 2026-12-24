@@ -27,8 +27,8 @@ from operator import is_not
 import numpy as np
 
 import ehframe
-from lifter import bits, sext
-from symexec import LEAVES, VALUE, State, effect, number, ones
+from arm64 import bits, ones, sext
+from symexec import LEAVES, VALUE, State, effect, number
 
 MAX_BLOCK = 64         # instructions before a br that is_computed looks at
 MAX_DEPTH = 4          # blocks a path has before the one with the br

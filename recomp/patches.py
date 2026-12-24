@@ -523,7 +523,7 @@ def _sx(v, bits):
     return v - (1 << bits) if v >> (bits - 1) & 1 else v
 
 
-# The acquire load ZGW's callback trampoline reads its slot with (ldar x30, [x16]; recomp/lifter.py ldst_excl lifts
+# The acquire load ZGW's callback trampoline reads its slot with (ldar x30, [x16]; recomp/lifter.py ordered lifts
 # it as lda64). tools/exefs_plugins.py trampoline_sites matches the trampoline's four words on it.
 TRAMP_LDAR = 0xC8DFFE1E
 

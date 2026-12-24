@@ -1,8 +1,8 @@
 # Adapted from LAS Recomp tools/simd_c.py @ da35b83 (MIT, Copyright (c) 2026 Peiikai).
-"""FP, Advanced SIMD, crypto and CRC32 instructions as C (recomp/lifter.py with simd='c').
+"""FP, Advanced SIMD, crypto and CRC32 instructions as C (part of recomp/lifter.py).
 
 The tables follow the encoding tables of the Arm Architecture Reference Manual (A64, "Scalar Floating-Point and Advanced
-SIMD"): ENCODINGS finds the group of a word, and each group has a table from its opcode fields to what the instruction
+SIMD"): ENCODINGS has the groups, and each group has a table from its opcode fields to what the instruction
 computes and the element sizes it exists for. They cover ARMv8.0-A with the crypto and CRC32 extensions, which is what
 the Switch's Cortex-A57 has. A word that is not in them, unallocated or from a later version of the architecture, raises
 Unsupported.
@@ -12,16 +12,17 @@ operations are constants in it, so the compiler reduces a helper to the few host
 """
 from collections import namedtuple
 
-from lifter import COND_NAMES, W, X, XS, Unsupported, bits, extend_expr, hx, set_reg, sext
+from arm64 import Unsupported, bits, ones, sext
+from ctext import condition, extended, general, number, plus, set_general, set_x_or_sp, w as wreg, x, x_or_sp
 
 
 class Fields:
     """The fields most groups share. d, n, m: registers; q: 128-bit vectors; u; size: the element size as a power of two
     in bytes; double: bit 22, the precision; scalar: the form that works on one element."""
-    __slots__ = 'w', 'd', 'n', 'm', 'q', 'u', 'size', 'double', 'scalar'
+    __slots__ = 'w', 'pc', 'd', 'n', 'm', 'q', 'u', 'size', 'double', 'scalar'
 
-    def __init__(self, w):
-        self.w = w
+    def __init__(self, w, pc):
+        self.w, self.pc = w, pc
         self.d, self.n, self.m = w & 31, w >> 5 & 31, w >> 16 & 31
         self.q, self.u, self.size, self.double = w >> 30 & 1, w >> 29 & 1, w >> 22 & 3, w >> 22 & 1
         self.scalar = bool(w >> 28 & 1)
@@ -46,7 +47,6 @@ SIGNED = 'vs8', 'vs16', 'vs32', 'vs64'
 ELEMENT = 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t'
 SIGNED_ELEMENT = 'int8_t', 'int16_t', 'int32_t'
 LANE = 'uint8_t', 'sa16', 'sa32', 'sa64'      # element types that may alias a register
-ONES64 = (1 << 64) - 1
 
 # What differs between single and double precision: the name in the helpers, the vector types of values and of their bits,
 # how to read element 0 as a value and as bits, how to write it, and the sign bit
@@ -86,10 +86,6 @@ def _shuffle(vector, size, a, b, elements, fill=0):
     return f'SHUF({a}, {b}, {", ".join(map(str, picked))})'
 
 
-def _condition(cond):
-    return f'COND_{COND_NAMES[cond].upper()}(c)' if cond < 14 else '1'
-
-
 NONE = -1, 0, 0   # no operand
 
 
@@ -97,7 +93,7 @@ def _lane_op(op, size, count, d, a, b=NONE, keep=0, index=-1, imm=0):
     """count lanes of the operation op of runtime/simd.h. d, a and b are (register, element size, first lane); keep: the
     other half of Vd stays; index: b is this element for all lanes; imm: a shift."""
     operands = ', '.join(map(str, (*d, keep, *a, *b, index)))
-    return f'sl_gen(c, {op}, {size}, {count}, {operands}, {hx(imm)});'
+    return f'sl_gen(c, {op}, {size}, {count}, {operands}, {number(imm)});'
 
 
 def _count(i, size):
@@ -163,17 +159,17 @@ def copy(i):
     if imm4 in (0, 1):   # DUP (element), DUP (general)
         _need(size < 3 or i.q)
         if imm4:
-            return _write(vector, i.q, i.d, f'({vector}){{}} + ({ELEMENT[size]}){X(i.n)}')
+            return _write(vector, i.q, i.d, f'({vector}){{}} + ({ELEMENT[size]}){x(i.n)}')
         a = _vreg(vector, i.n)
         return _write(vector, i.q, i.d, _shuffle(vector, size, a, a, [index] * (16 >> size)))
     if imm4 == 3:   # INS (general)
         _need(i.q)
-        return f'{_element(size, i.d, index)} = ({ELEMENT[size]}){X(i.n)};'
+        return f'{_element(size, i.d, index)} = ({ELEMENT[size]}){x(i.n)};'
     if imm4 == 5:   # SMOV, to a longer register than the element
         _need(size < 2 + i.q)
-        return set_reg(i.q, i.d, f'(uint64_t)(int64_t)({SIGNED_ELEMENT[size]}){_element(size, i.n, index)}')
+        return set_general(i.q, i.d, f'(uint64_t)(int64_t)({SIGNED_ELEMENT[size]}){_element(size, i.n, index)}')
     _need(imm4 == 7 and (size == 3) == bool(i.q))   # UMOV
-    return set_reg(i.q, i.d, _element(size, i.n, index))
+    return set_general(i.q, i.d, _element(size, i.n, index))
 
 
 def copy_scalar(i):
@@ -688,11 +684,11 @@ def modified_immediate(i):
     _need(not bits(i.w, 11, 1) and not (cmode == 15 and i.u and not i.q))
     value = _immediate(i.u, cmode, imm8)
     if i.u and cmode < 14:
-        value ^= ONES64
+        value ^= ones(64)
     if cmode < 12 and cmode & 1:   # ORR, BIC
-        return _write('vu64', i.q, i.d, f'{_vreg("vu64", i.d)} {"&" if i.u else "|"} {hx(value)}')
+        return _write('vu64', i.q, i.d, f'{_vreg("vu64", i.d)} {"&" if i.u else "|"} {number(value)}')
     upper = i.q and value
-    return _write_scalar(i.d, f'((u128){hx(value)} << 64 | {hx(value)})' if upper else hx(value))
+    return _write_scalar(i.d, f'((u128){number(value)} << 64 | {number(value)})' if upper else number(value))
 
 
 # ---------------------------------------------------------------- crypto and CRC32
@@ -766,23 +762,19 @@ def fp_compare(i):
 
 def fp_conditional_compare(i):
     p = _precision(i)
-    return (f'c->nzcv = {_condition(bits(i.w, 12, 4))} ? cmp_{p.name}(c, {p.read}({i.n}), {p.read}({i.m})) : '
-            f'{hx((i.w & 15) << 28)};')
+    return (f'c->nzcv = {condition(bits(i.w, 12, 4))} ? cmp_{p.name}(c, {p.read}({i.n}), {p.read}({i.m})) : '
+            f'{number((i.w & 15) << 28)};')
 
 
 def fp_conditional_select(i):
     p = _precision(i)
-    return _write_scalar(i.d, f'{_condition(bits(i.w, 12, 4))} ? {p.read_bits}({i.n}) : {p.read_bits}({i.m})')
+    return _write_scalar(i.d, f'{condition(bits(i.w, 12, 4))} ? {p.read_bits}({i.n}) : {p.read_bits}({i.m})')
 
 
 def fp_move_immediate(i):
     _precision(i)
     _need(not i.n)
-    return _write_scalar(i.d, hx(_fp_immediate(bits(i.w, 13, 8), 32 << i.size)))
-
-
-def _general(sf, r):
-    return X(r) if sf else W(r)
+    return _write_scalar(i.d, number(_fp_immediate(bits(i.w, 13, 8), 32 << i.size)))
 
 
 def fp_fixed_point(i):
@@ -791,9 +783,9 @@ def fp_fixed_point(i):
     width = 64 if sf else 32
     _need(fraction <= width)
     if opcode in (0b00010, 0b00011):   # SCVTF, UCVTF
-        return f'{p.write}({i.d}, fromint_{p.name}(c, {_general(sf, i.n)}, {width}, {opcode & 1}, {fraction}));'
+        return f'{p.write}({i.d}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, {fraction}));'
     _need(opcode in (0b11000, 0b11001))   # FCVTZS, FCVTZU
-    return set_reg(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), 3, {fraction}, {width}, {opcode & 1})')
+    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), 3, {fraction}, {width}, {opcode & 1})')
 
 
 def fp_general(i):
@@ -803,31 +795,27 @@ def fp_general(i):
         if (sf, i.size, rounding) == (1, 2, 1):
             # The upper half of a vector. The write stays in the lane form: recomp/vlocals.py turns it into VLSET, while
             # VHI64 under RT_VLOCALS reads a lane of a vector value and cannot be assigned.
-            return set_reg(1, i.d, f'VHI64({i.n})') if opcode == 6 else f'((sa64 *)&c->v[{i.d}])[1] = {X(i.n)};'
+            return set_general(1, i.d, f'VHI64({i.n})') if opcode == 6 else f'((sa64 *)&c->v[{i.d}])[1] = {x(i.n)};'
         _need(not rounding and i.size == sf)
-        return (set_reg(sf, i.d, f'{PRECISION[sf].read_bits}({i.n})') if opcode == 6
-                else _write_scalar(i.d, _general(sf, i.n)))
+        return (set_general(sf, i.d, f'{PRECISION[sf].read_bits}({i.n})') if opcode == 6
+                else _write_scalar(i.d, general(sf, i.n)))
     p, width = _precision(i), 64 if sf else 32
     if opcode in (2, 3):   # SCVTF, UCVTF
         _need(not rounding)
-        return f'{p.write}({i.d}, fromint_{p.name}(c, {_general(sf, i.n)}, {width}, {opcode & 1}, 0));'
+        return f'{p.write}({i.d}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, 0));'
     if opcode >= 4:   # FCVTAS, FCVTAU
         _need(not rounding)
         rounding = 4
-    return set_reg(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), {rounding}, 0, {width}, {opcode & 1})')
+    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), {rounding}, 0, {width}, {opcode & 1})')
 
 
 # ---------------------------------------------------------------- loads and stores
-
-def _plus(base, offset):
-    return f'{base} + {offset}' if offset >= 0 else f'{base} - {-offset}'
-
 
 def _access(address, body, i=None, new_base=None):
     """A block with the address in ea; new_base: what the base register becomes after it."""
     lines = [f'uint64_t ea = {address};', *body]
     if new_base is not None:
-        lines.append(f'{XS(i.n)} = {new_base};')
+        lines.append(set_x_or_sp(i.n, new_base))
     return '{ ' + ' '.join(lines) + ' }'
 
 
@@ -840,16 +828,16 @@ def _stored(scale, address, r):
     return f'ST{8 << scale}({address}, {f"VS{8 << scale}({r})" if scale < 4 else f"c->v[{r}]"});'
 
 
-def load_literal(i, pc):
+def load_literal(i):
     scale = 2 + (i.w >> 30)
     _need(scale < 5)
-    return _write_scalar(i.d, f'{_loaded(scale)}({hx(pc + 4 * sext(bits(i.w, 5, 19), 19) & ONES64)})')
+    return _write_scalar(i.d, f'{_loaded(scale)}({number(i.pc + 4 * sext(bits(i.w, 5, 19), 19) & ones(64))})')
 
 
-def load_store_pair(i, pc):
+def load_store_pair(i):
     scale, mode, second = 2 + (i.w >> 30), bits(i.w, 23, 2), bits(i.w, 10, 5)
     _need(scale < 5)
-    size, base = 1 << scale, XS(i.n)
+    size, base = 1 << scale, x_or_sp(i.n)
     offset = sext(bits(i.w, 15, 7), 7) * size
     if bits(i.w, 22, 1):
         load = _loaded(scale)   # both before the first write, as the base may not change in between
@@ -857,23 +845,23 @@ def load_store_pair(i, pc):
     else:
         body = [_stored(scale, 'ea', i.d), _stored(scale, f'ea + {size}', second)]
     if mode == 1:   # post-index
-        return _access(base, body, i, _plus('ea', offset))
-    return _access(_plus(base, offset), body, i, 'ea' if mode == 3 else None)   # 3: pre-index
+        return _access(base, body, i, plus('ea', offset))
+    return _access(plus(base, offset), body, i, 'ea' if mode == 3 else None)   # 3: pre-index
 
 
-def load_store(i, pc):
+def load_store(i):
     """One register, all addressing modes. opc<1> with size 0 is the 128-bit form."""
-    opc, size, base = bits(i.w, 22, 2), i.w >> 30, XS(i.n)
+    opc, size, base = bits(i.w, 22, 2), i.w >> 30, x_or_sp(i.n)
     _need(opc < 2 or not size)
     scale = 4 if opc & 2 else size
     body = [_write_scalar(i.d, f'{_loaded(scale)}(ea)') if opc & 1 else _stored(scale, 'ea', i.d)]
     if bits(i.w, 24, 1):   # unsigned offset
-        return _access(f'{base} + {hx(bits(i.w, 10, 12) << scale)}', body)
+        return _access(f'{base} + {number(bits(i.w, 10, 12) << scale)}', body)
     if bits(i.w, 21, 1):   # register offset
         option = bits(i.w, 13, 3)
         _need(option & 2)
-        return _access(f'{base} + {extend_expr(i.m, option, scale if bits(i.w, 12, 1) else 0)}', body)
-    moved, mode = _plus(base, sext(bits(i.w, 12, 9), 9)), bits(i.w, 10, 2)
+        return _access(f'{base} + {extended(i.m, option, scale if bits(i.w, 12, 1) else 0)}', body)
+    moved, mode = plus(base, sext(bits(i.w, 12, 9), 9)), bits(i.w, 10, 2)
     if mode == 1:   # post-index
         return _access(base, body, i, moved)
     return _access(moved, body, i, 'ea' if mode == 3 else None)   # 3: pre-index
@@ -887,10 +875,10 @@ def _after_structures(i, size):
     """The base register after the access with writeback: Rm 31 stands for its size."""
     if not bits(i.w, 23, 1):
         return None
-    return f'ea + {size}' if i.m == 31 else f'ea + {X(i.m)}'
+    return f'ea + {size}' if i.m == 31 else f'ea + {x(i.m)}'
 
 
-def load_store_structures(i, pc):
+def load_store_structures(i):
     load, size = bits(i.w, 22, 1), bits(i.w, 10, 2)
     registers, groups = _row(STRUCTURES, bits(i.w, 12, 4))
     width = 8 << i.q
@@ -903,10 +891,10 @@ def load_store_structures(i, pc):
     else:
         _need(size < 3 or i.q)
         body = [f'sl_{"ldm" if load else "stm"}(c, {i.q}, {size}, {registers}, {groups}, {i.d}, ea);']
-    return _access(XS(i.n), body, i, _after_structures(i, width * registers * groups))
+    return _access(x_or_sp(i.n), body, i, _after_structures(i, width * registers * groups))
 
 
-def load_store_element(i, pc):
+def load_store_element(i):
     """One structure: into or from one lane, or (opcode 11x) loaded into all lanes. The bits below the lane number that the
     element size leaves over in Q:S:size have to be zero."""
     load, opcode, size = bits(i.w, 22, 1), bits(i.w, 13, 3), bits(i.w, 10, 2)
@@ -921,13 +909,12 @@ def load_store_element(i, pc):
             scale, lane = 3, lane ^ 1
         _need(not lane & (1 << scale) - 1)
         body = f'sl_{"lds" if load else "sts"}(c, {scale}, {registers}, {lane >> scale}, {i.d}, ea);'
-    return _access(XS(i.n), [body], i, _after_structures(i, registers << scale))
+    return _access(x_or_sp(i.n), [body], i, _after_structures(i, registers << scale))
 
 
 # ---------------------------------------------------------------- groups
 
-# (mask, value, name, function), the first match counts
-DATA_PROCESSING = (
+GROUPS = (   # (mask, value, name, function)
     (0x7F20FC00, 0x1E200000, 'FP and general register', fp_general),
     (0xFF200C00, 0x1E200800, 'FP two sources', fp_two_sources),
     (0xFF000000, 0x1F000000, 'FP multiply-add', fp_multiply_add),
@@ -958,8 +945,7 @@ DATA_PROCESSING = (
     (0xFFE08C00, 0x5E000000, 'SHA three registers', sha_three_registers),
     (0xDF800400, 0x5F000400, 'scalar shift by immediate', shift_immediate),
     (0xDF000400, 0x5F000000, 'scalar by element', by_element),
-)
-LOADS_AND_STORES = (
+    # loads and stores
     (0x3F000000, 0x3D000000, 'FP/SIMD load or store', load_store),
     (0x3E000000, 0x2C000000, 'FP/SIMD load or store pair', load_store_pair),
     (0x3F200C00, 0x3C200800, 'FP/SIMD load or store', load_store),   # register offset
@@ -973,29 +959,16 @@ LOADS_AND_STORES = (
 )
 
 
-def _translated(groups, w, *args):
-    for mask, value, name, translate in groups:
-        if w & mask == value:
-            try:
-                return translate(Fields(w), *args)
-            except Unsupported:
-                raise Unsupported(f'{name} {w:08x}') from None
-    raise Unsupported(f'FP/SIMD {w:08x}')
+def _translation(function):
+    return lambda w, pc: function(Fields(w, pc))
 
 
-def dp(w, pc):
-    """The C of the FP, SIMD or crypto data processing instruction w."""
-    return _translated(DATA_PROCESSING, w)
-
-
-def ldst(w, pc):
-    """The C of the FP/SIMD load or store w at pc."""
-    return _translated(LOADS_AND_STORES, w, pc)
+# The rows for the table of recomp/lifter.py; a modified immediate also matches the row of the shifts
+ENCODINGS = [(mask, value, name, _translation(function)) for mask, value, name, function in GROUPS]
 
 
 def crc(w):
     """The C of CRC32* or CRC32C* (data processing with two sources, opcode 010xxx)."""
     sf, size, n, m = w >> 31, bits(w, 10, 2), bits(w, 5, 5), bits(w, 16, 5)
-    if (size == 3) != bool(sf):
-        raise Unsupported(f'CRC32 {w:08x}')
-    return set_reg(0, w & 31, f'CRC32{"C" if w >> 12 & 1 else ""}({W(n)}, {_general(sf, m)}, {1 << size})')
+    _need((size == 3) == bool(sf))
+    return set_general(0, w & 31, f'CRC32{"C" if w >> 12 & 1 else ""}({wreg(n)}, {general(sf, m)}, {1 << size})')

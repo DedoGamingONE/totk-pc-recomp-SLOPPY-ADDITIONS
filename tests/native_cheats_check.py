@@ -5,6 +5,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'recomp'))
 import gen
+from lifter import lift
 
 
 def check(version, exefs):
@@ -27,7 +28,7 @@ def check(version, exefs):
     sites[horse].append((len(table.sets), [0x71000108]))
     emitter = gen.Emitter(mod, set(), patched=sites)
     for address in sites:
-        original = mod.lifter.lift(mod.word(address), address)
+        original = lift(mod.word(address), address)
         emitter.patched_effect(original, address)
     print(f'{version}: {len(sites)} native sites checked, including the overlapping horse cheat')
 
