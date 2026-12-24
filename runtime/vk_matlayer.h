@@ -20,6 +20,7 @@
 // and green runs over the roughness 0.73 to 0.34. Their marks are VK_MATL_FINE_SKIN + 48 * (kind - 6) + 0..47, in the
 // range of kinds that have no meaning of their own (19..30), and material.glsl reads them back as skin and thin skin.
 // The marking copy makes this code after sampling, so the map's filter never blends two codes into another kind.
+// Such a map holds the kinds 6 and 7 and nothing else: any other red would come out as a wrong kind.
 //
 // A texture is named by its content id (VkTexImage.content_id, vk_texture.c content_id_of), which is the same in
 // every run.
