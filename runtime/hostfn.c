@@ -206,7 +206,7 @@ static void hostfn_entry(Cpu *c) {
 
 // A PLT stub bound at lift time whose GOT word is a window slot (pltdirect.h RT_PLT_DIRECT): the same entry that
 // dispatch_slow reaches for these addresses.
-void rt_hostfn_entry(Cpu *c) { __attribute__((musttail)) return hostfn_entry(c); }
+void RT_LIFTED rt_hostfn_entry(CpuB *cb) { hostfn_entry(rt_cpu(cb)); }
 
 // A guest jump to the rt_call return sentinel: guest code used x30 as data, which a lifted RET never does.
 static void return_sentinel(Cpu *c) {
@@ -257,7 +257,7 @@ uint64_t rt_call(Cpu *c, uint64_t fn, int n, ...) {
     c->x[30] = RT_RET_HOST;
     c->pc = fn;
     rt_fpcr_sync(c);   // guest code may start here on a host thread or fiber that has not run it
-    rt_dispatch(c);
+    rt_dispatch(CPUB(c));
     c->x[30] = lr;
     c->pc = pc;
     return c->x[0];
@@ -270,7 +270,7 @@ uint64_t rt_original(Cpu *c) {
     uint64_t lr = c->x[30], pc = c->pc;
     c->x[30] = RT_RET_HOST;
     c->pc = slots[i].original;
-    rt_dispatch(c);
+    rt_dispatch(CPUB(c));
     c->x[30] = lr;
     c->pc = pc;
     return c->x[0];

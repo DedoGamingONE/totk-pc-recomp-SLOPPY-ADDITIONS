@@ -37,7 +37,7 @@ import numpy as np
 import unicorn as uc
 from unicorn import arm64_const as A
 
-from common import BUF, BUF_SIZE, MSYS_BIN, ROOT, Emu, compiler, diff_state, rand_fpcr, rand_v, rand_x, run_harness
+from common import BUF, BUF_SIZE, MSYS_BIN, ROOT, Emu, abi_flags, compiler, diff_state, rand_fpcr, rand_v, rand_x, run_harness
 import flags
 import gen
 import patches
@@ -144,7 +144,7 @@ def call_sites(mod, entry, end):
 
 
 def callees(emitter, entry, end):
-    """Function starts the emitted C of [entry, end) calls directly (`f_<addr>(c)`, not through rt_dispatch)."""
+    """Function starts the emitted C of [entry, end) calls directly (`f_<addr>(CPUB(c))`, not through rt_dispatch)."""
     mod = emitter.mod
     return {mod.lift(a).target for a in call_sites(mod, entry, end)
             if mod.lift(a).kind == 'bl' and mod.lift(a).target in emitter.starts}
@@ -188,7 +188,7 @@ def build(work, emitted, jobs, cflags):
     if os.name == 'nt' and MSYS_BIN.exists():
         env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
     flags = ['-O1', '-fno-strict-aliasing', '-Wno-return-type', '-Wno-unused-label', '-I', str(ROOT / 'runtime')]
-    flags += cflags.split()
+    flags += abi_flags(cflags) + cflags.split()
     groups = {}
     for name, entry, end, emitter in emitted:
         groups.setdefault(name, []).append((entry, end))
@@ -204,10 +204,10 @@ def build(work, emitted, jobs, cflags):
     called = set()
     for _, entry, end, emitter in emitted:
         called |= callees(emitter, entry, end)
-    table.write_text('#include "cpu.h"\n' + ''.join(f'void {gen.fname(e)}(Cpu *c);\n' for _, e, _, _ in emitted) +
-                     'GuestFn tests[] = {' + ','.join(gen.fname(e) for _, e, _, _ in emitted) + '};\n' +
+    table.write_text('#include "cpu.h"\n' + ''.join(f'{gen.fn_proto(gen.fname(e))}\n' for _, e, _, _ in emitted) +
+                     'LiftedFn tests[] = {' + ','.join(gen.fname(e) for _, e, _, _ in emitted) + '};\n' +
                      f'int ntests = {len(emitted)};\n' + 'void rt_stub_call(Cpu *c, uint64_t target);\n' +
-                     ''.join(f'void {gen.fname(t)}(Cpu *c) {{ rt_stub_call(c, {hex(t)}ull); }}\n'
+                     ''.join(f'{gen.fn_head(gen.fname(t))} rt_stub_call(c, {hex(t)}ull); }}\n'
                              for t in sorted(called)))
     # fma.c: a --cflags=-march=x86-64-v2 run must exercise the software fma the v2 build links, not the C runtime's.
     srcs += [table, ROOT / 'tests' / 'diff' / 'harness.c', ROOT / 'runtime' / 'fma.c']

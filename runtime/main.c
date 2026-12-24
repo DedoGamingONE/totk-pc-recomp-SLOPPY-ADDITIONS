@@ -649,7 +649,7 @@ static void check_modules(const RtModule *mods, int n) {
         uint64_t bad = 0, bad_neg = 0;
         for (uint64_t k = 0; k < m->count; k++) {
             uint64_t a = m->addrs[k];
-            if (rt_dispatch_lookup(a) != m->fns[k] && bad++ < 5)
+            if (rt_dispatch_lookup(a) != (const void *)m->fns[k] && bad++ < 5)
                 printf("  FAIL: %s_fn_addrs[%llu] %#llx does not dispatch to its function\n", m->name,
                        (unsigned long long)k, (unsigned long long)a);
             int next_is_start = k + 1 < m->count && m->addrs[k + 1] == a + 4;

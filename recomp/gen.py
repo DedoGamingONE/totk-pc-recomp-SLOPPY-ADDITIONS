@@ -17,7 +17,7 @@ function when the GOT word the stub loads is that address (runtime/pltdirect.h) 
 
 Output, under --out:
   layout.h, layout.json        module bases (recomp/layout.py)
-  <mod>/<mod>_NNNN.c           one `void f_<addr>(Cpu *c)` per guest function, about --chunk-bytes of C per file
+  <mod>/<mod>_NNNN.c           one `void f_<addr>(CpuB *cb)` per guest function, about --chunk-bytes of C per file
   <mod>/<mod>_table.c          sorted <mod>_fn_addrs[] / <mod>_fn_ptrs[] / <mod>_fn_count for rt_dispatch
   <mod>/manifest.json          chunk list, function count, statistics and timings
   <mod>/lift_cache.json        per chunk: the key of its inputs, its file's SHA-256, size and mtime, and its results
@@ -93,7 +93,7 @@ PLT_ADRP_MASK, PLT_ADRP = 0x9F00001F, 0x90000010   # adrp x16
 PLT_LDR_MASK, PLT_LDR = 0xFFC003FF, 0xF9400211     # ldr x17, [x16, #imm12 * 8]
 PLT_BR = 0xD61F0220                                 # br x17
 PLT_MARK = '/*plt*/'
-PLT_TAIL = f'{MUSTTAIL} rt_dispatch(c {PLT_MARK});'
+PLT_TAIL = f'{MUSTTAIL} rt_dispatch(CPUB(c) {PLT_MARK});'
 R_JUMP_SLOT = 1026
 
 # Estimated bytes of C per instruction, by class, for chunking (estimate_sizes()).
@@ -124,10 +124,18 @@ def code_name(k, a, orig=False):
 
 
 def fn_head(name, static=False):
-    """Opening line of an emitted function. The caller passes the Cpu pointer as c_; the body works with
-    c = rt_cpu_rebase(c_) (runtime/cpu.h), the same address that clang keeps as c_ + 128 in a register, so x0-x30 and
-    sp take an 8-bit displacement. recomp/vlocals.py FN matches this line."""
-    return f'{"static " if static else ""}void {name}(Cpu *c_) {{ Cpu *const c = rt_cpu_rebase(c_);'
+    """Opening line of an emitted function. The caller passes CPUB(c) (runtime/cpu.h: the pointer and the calling
+    convention of lifted functions), the body works with c. recomp/vlocals.py FN matches this line."""
+    return f'{"static " if static else ""}void RT_LIFTED {name}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb);'
+
+
+def fn_proto(name, static=False):
+    return f'{"static " if static else ""}void RT_LIFTED {name}(CpuB *cb);'
+
+
+def host_proto(name):
+    """A host function of the runtime that lifted code calls by name (recomp/patches.py `@call` on the patch page)."""
+    return f'void {name}(Cpu *c);'
 
 
 def code_end(name, path, table):
@@ -424,6 +432,9 @@ class Emitter:
         self.uses_plt = False
         self.starts = starts
         self.patched = patched or {}   # {address: [(set index, [replacement words])]} (recomp/patches.py)
+        # the host functions among the hook targets, whose calls and prototypes differ (host_proto)
+        self.hosts = {w[1] for alts in self.patched.values() for _, words in alts for w in words
+                      if isinstance(w, tuple) and w[0] == 'host'}
         self.picks = picks or {}       # {contested site: (pick index, {ordered set: value})} (recomp/patches.py)
         self.spins = spins or {}       # {spin wait back-edge: its head} (recomp/patches.py `spin`)
         self.origs = origs or set()    # functions also emitted unpatched, as orig_name() (recomp/patches.py `orig`)
@@ -503,7 +514,7 @@ class Emitter:
         hook."""
         out = []
         for _, words in self.patched[a]:
-            # ('call', target): a plugin's inline hook (recomp/patches.py @call), before the site's own instruction
+            # ('call' or 'host', target): an inline hook (recomp/patches.py @call), before the site's own instruction
             lifted = [Insn('hook', target=w[1]) if isinstance(w, tuple) else self.mod.lifter.lift(w, a) for w in words]
             for j, r in enumerate(lifted):
                 last = j == len(lifted) - 1
@@ -684,10 +695,10 @@ class Emitter:
         if enter not in text:
             raise patches.PatchError(f'{entry:#x}: no entry watch to move for its replacement')
         text = text.replace(enter, '', 1).replace(head, fn_head(f'fr_{entry:x}'), 1)
-        return (f'void fr_{entry:x}(Cpu *c);\nvoid rb_{entry:x}(Cpu *c);\nvoid {fname(entry)}(Cpu *c) {{\n'
+        return (f'{fn_proto(f"fr_{entry:x}")}\n{fn_proto(f"rb_{entry:x}")}\n{fn_head(fname(entry))}\n'
                 f'{enter}'
-                f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(c);\n'
-                f'    {MUSTTAIL} fr_{entry:x}(c);\n}}\n{text}'), refs
+                f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(CPUB(c));\n'
+                f'    {MUSTTAIL} fr_{entry:x}(CPUB(c));\n}}\n{text}'), refs
 
     def function(self, entry, end):
         """(lines of C, referenced function starts) for the guest function [entry, end)."""
@@ -747,14 +758,14 @@ class Emitter:
                 return f'goto L_{t:x};'
             if direct(t):
                 refs.add(t)
-                return f'{publish(i)}{spill}{MUSTTAIL} {fname(t)}(c);'
+                return f'{publish(i)}{spill}{MUSTTAIL} {fname(t)}(CPUB(c));'
             self.stats['external_branches'] += 1
-            return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(c);'
+            return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(CPUB(c));'
 
         enter = self.enter(entry) if self.copying is None else []
         if self.copying is None and entry in self.copies:
             # the copies with a plugin's new code (recomp/patches.py `code`): the first set that is on runs its own
-            enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(c); }}'
+            enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(CPUB(c)); }}'
                       for k in self.copies[entry]]
             self.uses_patches = True
         if all_labels:
@@ -763,14 +774,14 @@ class Emitter:
             # a loop header, and clang's loop passes then take tens of seconds on one function.
             fb = f'fb_{entry:x}'
             cases = ' '.join(f'case {hx(t)}: goto L_{t:x};' for t in range(entry, end, 4))
-            redispatch = f'{MUSTTAIL} {fb}(c);'
-            out = [f'static void {fb}(Cpu *c);',
+            redispatch = f'{MUSTTAIL} {fb}(CPUB(c));'
+            out = [fn_proto(fb, static=True),
                    fn_head(fname(entry)), *enter, f'    c->pc = {hx(entry)};',
                    f'    {redispatch}', '}',
                    fn_head(fb, static=True), f'    switch (c->pc) {{ {cases} default: break; }}',
-                   f'    {MUSTTAIL} rt_dispatch(c);']
+                   f'    {MUSTTAIL} rt_dispatch(CPUB(c));']
         else:
-            redispatch = f'{MUSTTAIL} rt_dispatch(c);'
+            redispatch = f'{MUSTTAIL} rt_dispatch(CPUB(c));'
             out = [fn_head(fname(entry)), *enter]
             if fp.used:
                 out.append('    ' + fp.decl())
@@ -778,9 +789,9 @@ class Emitter:
         def call(t, a, i):
             if direct(t):
                 refs.add(t)
-                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{fname(t)}(c);{reload_call}{take(i)}'
+                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{fname(t)}(CPUB(c));{reload_call}{take(i)}'
             self.stats['external_calls'] += 1
-            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; rt_dispatch(c);{reload_call}{take(i)}'
+            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; rt_dispatch(CPUB(c));{reload_call}{take(i)}'
 
         def op(i, code):
             code = fx(i, code)
@@ -799,7 +810,7 @@ class Emitter:
             if r.kind == 'ret':
                 return f'{spill}return;'
             if r.kind == 'blr':   # an original call through a register (a plugin hooks Zonai Fieldworks' blr x8 sites)
-                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(c);{reload_call}'
+                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
                         f'{take(i)}')
             if r.kind == 'hook':
                 # a call that writes no x30, the whole Cpu current before it and read back after it: the stub saves and
@@ -807,7 +818,8 @@ class Emitter:
                 # exlaunch's hook impl saves no NZCV: the callback sees the flags and the site goes on with its own
                 refs.add(r.target)
                 self.stats['plugin_hook_calls'] += 1
-                return f'{give(i)}{spill}{fname(r.target)}(c);{reload}{take(i)}'
+                arg = 'c' if r.target in self.hosts else 'CPUB(c)'
+                return f'{give(i)}{spill}{fname(r.target)}({arg});{reload}{take(i)}'
             raise patches.PatchError(f'{a:#x}: patched instruction is a {r.kind}')
 
         def fcmp_cond(i, a):
@@ -867,7 +879,7 @@ class Emitter:
             elif k == 'bl':
                 emit(i, '    ' + call(ins.target, a, i))
             elif k == 'blr':
-                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(c);{reload_call}'
+                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
                         f'{take(i)}')
             elif k == 'br':
                 jt = tables.get(a)
@@ -882,7 +894,7 @@ class Emitter:
                     plt = self.plt[entry]
                     emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {PLT_TAIL}')
                 else:
-                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {MUSTTAIL} rt_dispatch(c);')
+                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {MUSTTAIL} rt_dispatch(CPUB(c));')
             elif k == 'ret':
                 emit(i, f'    {publish(i)}{spill}return;')
             else:
@@ -940,17 +952,17 @@ class Emitter:
         refs = set()
         if target in self.starts:
             refs.add(target)
-            call = f'    {fname(target)}(c);'
+            call = f'    {fname(target)}(CPUB(c));'
         else:
             self.stats['external_calls'] += 1
-            call = f'    c->pc = {hx(target)}; rt_dispatch(c);'
-        return ([f'void {fname(entry)}(Cpu *c) {{', *self.enter(entry),
+            call = f'    c->pc = {hx(target)}; rt_dispatch(CPUB(c));'
+        return ([fn_head(fname(entry)), *self.enter(entry),
                  f'    c->x[16] = {hx(slot)};',                 # adrp x16, slot page; add x16, x16, #lo
                  f'    uint64_t cont = lda64(c->x[16]);',       # ldar x30, [x16]: the continuation the init left
                  f'    c->x[30] = cont;',
                  call,
                  f'    c->pc = cont;',
-                 f'    {MUSTTAIL} rt_dispatch(c);',
+                 f'    {MUSTTAIL} rt_dispatch(CPUB(c));',
                  '}'], refs)
 
 
@@ -977,8 +989,8 @@ def chunk_text(name, number, emitter, fns):
             body.append(emitter.code_copy(entry, end, k, refs))
             copies.append(code_name(k, entry))
     # Every referenced function gets a prototype, including ones defined later in this chunk.
-    protos = ''.join(f'void {fname(r)}(Cpu *c);\n' for r in sorted(refs))
-    protos += ''.join(f'static void {n}(Cpu *c);\n' for n in copies)
+    protos = ''.join(f'{(host_proto if r in emitter.hosts else fn_proto)(fname(r))}\n' for r in sorted(refs))
+    protos += ''.join(f'{fn_proto(n, static=True)}\n' for n in copies)
     if emitter.uses_patches:
         protos += 'extern uint8_t rt_patch_on[];\n'
     if emitter.uses_picks:
@@ -1116,10 +1128,10 @@ def table_text(name, addrs, extra=None, plt=None):
     names.update(extra)
     addrs = sorted(names)
     lines = [header(f'{name} function table'), '#include "cpu.h"\n\n']
-    lines += [f'void {names[a]}(Cpu *c);\n' for a in addrs]
+    lines += [f'{fn_proto(names[a])}\n' for a in addrs]
     lines.append(f'\nconst uint64_t {name}_fn_addrs[] = {{\n')
     lines.append(',\n'.join(hx(a) for a in addrs))
-    lines.append(f'\n}};\nconst GuestFn {name}_fn_ptrs[] = {{\n')
+    lines.append(f'\n}};\nconst LiftedFn {name}_fn_ptrs[] = {{\n')
     lines.append(',\n'.join(names[a] for a in addrs))
     lines.append(f'\n}};\nconst uint64_t {name}_fn_count = {len(addrs)};\n')
     if plt:
@@ -1346,7 +1358,7 @@ def write_replacements(out, table, native, check, plugins, paths, starts_abs, pl
                                                      **{**opts, 'fn_enter_all': False})
                 lines, _ = e.function(c.entry, c.end)
                 body.append(replace.checked_copy('\n'.join(lines), c.entry, copied))
-            protos = ''.join(f'void fk_{a:x}(Cpu *c);\n' for a in sorted(copied))
+            protos = ''.join(f'{fn_proto(f"fk_{a:x}")}\n' for a in sorted(copied))
             vdef = '#define RT_VLOCALS 1\n' if opts['v_locals'] else ''
             texts['replace_checked.c'] = (
                 header('copies of lifted functions for TOTK_REPLACE_CHECK') + vdef + '#include "cpu.h"\n#include "simd.h"\n'

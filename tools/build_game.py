@@ -122,6 +122,19 @@ def set_cpu(cpu):
     RT_FLAGS.append(f'-DRT_CPU_LEVEL={3 if cpu == "v3" else 2}')
 
 
+# How lifted functions call each other (runtime/cpu.h RT_LIFTED_ABI). Form 2 gives them the System V calling convention on
+# Windows, whose red zone (128 bytes below rsp a leaf function may use) Windows and runtime/kernel.c kern_ap_stub do not
+# spare, so it always comes with -mno-red-zone. The runtime's flags get the same: it calls lifted code and is called
+# by it. All forms compile the same generated C; 0 and 1 are for comparisons.
+LIFTED_ABI = 2
+
+
+def set_lifted_abi(abi):
+    flags = [f'-DRT_LIFTED_ABI={abi}'] + (['-mno-red-zone'] if abi == 2 and WIN else [])
+    GEN_FLAGS.extend(flags)
+    RT_FLAGS.extend(flags)
+
+
 # CodeGenPrepare folds a field address such as &c->x[20] (the base register plus a displacement) into each load and
 # store only after scanning every user of the address, and gives up past 100 users. In a large lifted function the
 # address of a hot field, of a V register's slot in c->v or of the Cpu pointer itself has hundreds of users, so it
@@ -479,10 +492,11 @@ def module_glue(layout, linked, hashes, paths, version, plugins=None, plt=()):
             for n, _, _ in layout]
     out += ['};', f'const int rt_layout_count = {len(layout)};', '']
     for name in linked:
-        out += [f'extern const uint64_t {name}_fn_addrs[];', f'extern const GuestFn {name}_fn_ptrs[];',
+        out += [f'extern const uint64_t {name}_fn_addrs[];', f'extern const LiftedFn {name}_fn_ptrs[];',
                 f'extern const uint64_t {name}_fn_count;']
         if name in plt:
             out += [f'extern const uint64_t {name}_plt_bound[];', f'extern const uint64_t {name}_plt_bound_count;']
+    out += ['', 'const char *const rt_lifted_abi_linked = &RT_ABI_NAME(RT_LIFTED_ABI);   // dispatch.h']
     out += ['', 'int rt_linked_modules(RtModule *out, int max) {', '    int n = 0;']
     for name in linked:
         u = name.upper()
@@ -1278,6 +1292,10 @@ def main():
                          '.profdata (tools/pgo.py merge)')
     ap.add_argument('--gen-o2', action='store_true',
                     help='compile the generated code at -O2 without a profile (the --pgo level), for A/B builds')
+    ap.add_argument('--lifted-abi', type=int, choices=(0, 1, 2), default=LIFTED_ABI,
+                    help='how lifted functions call each other (runtime/cpu.h RT_LIFTED_ABI): 0 the plain Cpu pointer, '
+                         '1 the pointer 128 bytes in, 2 (default) that with the System V convention on Windows; for A/B '
+                         'builds of one lift')
     ap.add_argument('--fpform', action=argparse.BooleanOptionalAction, default=True,
                     help='compile the generated code with RT_FPFORM: cheaper exact forms of the FP result check and '
                          'FPCR tests (runtime/simd_fp.h, runtime/simd.h), bit-identical results; on by default, '
@@ -1289,6 +1307,7 @@ def main():
                          'moves with its build kit and build folder)')
     args = ap.parse_args()
     set_cpu(args.cpu)
+    set_lifted_abi(args.lifted_abi)
     if args.portable:
         global PORTABLE
         PORTABLE = True

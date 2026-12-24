@@ -618,17 +618,18 @@ static const RtLoaded *loaded(const char *name) {
 // TOTK_PLUGIN_TRACE = 1: the first call of each hook entry (patches.h RT_PLUGIN_ROOTS: callbacks, replace and call
 // targets) is logged with its count so far; the entries run through count_entry, their dispatch slots rerouted once
 // at start (dispatch.c rt_dispatch_reroute). The calls inside the plugin are direct and not counted.
-static struct { uint64_t addr; GuestFn fn; uint64_t calls; } traced[64];
+static struct { uint64_t addr; LiftedFn fn; uint64_t calls; } traced[64];
 static int ntraced;
 
-static void count_entry(Cpu *c) {
+static void RT_LIFTED count_entry(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     for (int i = 0; i < ntraced; i++) {
         if (traced[i].addr != c->pc) continue;
         if (__atomic_add_fetch(&traced[i].calls, 1, __ATOMIC_RELAXED) == 1) {
             char at[128];
             rt_log("plugins: hook entry %s reached (first call)", ldr_describe(c->pc, at, sizeof at));
         }
-        __attribute__((musttail)) return traced[i].fn(c);
+        __attribute__((musttail)) return traced[i].fn(cb);
     }
     rt_fatal("plugins: traced entry %#llx without its function", (unsigned long long)c->pc);
 }
@@ -639,7 +640,7 @@ static void trace_entries(void) {
         const RtLoaded *m = loaded(root_tab[i].module);
         if (!m) continue;
         uint64_t a = m->base + root_tab[i].off;
-        GuestFn f = rt_dispatch_lookup(a);
+        LiftedFn f = (LiftedFn)rt_dispatch_lookup(a);   // a lies in a module
         if (!f) continue;
         traced[ntraced] = (typeof(traced[0])){a, f, 0};
         if (rt_dispatch_reroute(a, count_entry)) ntraced++;

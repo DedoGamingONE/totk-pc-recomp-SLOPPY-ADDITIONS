@@ -6,7 +6,7 @@
 #include <string.h>
 
 typedef struct __attribute__((aligned(16))) Cpu {
-    // x0-x30, then sp at 248 in x[31]'s slot: generated code addresses the Cpu from c + 128 (rt_cpu_rebase), so every
+    // x0-x30, then sp at 248 in x[31]'s slot: generated code addresses the Cpu from c + 128 (rt_cpu), so every
     // general register and sp sit within an 8-bit displacement. x[31] is sp; a copy of c->x copies sp too.
     union {
         uint64_t x[32];
@@ -40,20 +40,44 @@ _Static_assert(offsetof(Cpu, fp_th_s) == 352 && offsetof(Cpu, fp_th_d) == 368, "
 _Static_assert(offsetof(Cpu, fp_arg) == 384, "fp_arg");
 _Static_assert(offsetof(Cpu, v) == 512, "v");
 
-typedef void (*GuestFn)(Cpu *);
+typedef void (*GuestFn)(Cpu *);           // a host function the game calls, or any other function on a Cpu
 
-// The Cpu pointer a generated function works with (recomp/gen.py fn_head: `Cpu *const c = rt_cpu_rebase(c_);`). It is
-// the same address, but clang sees it only as an opaque c_ + 128 minus 128, so it keeps c_ + 128 in a register and
-// reaches fields 0..255 (x0-x30, sp) with an 8-bit displacement instead of a 32-bit one: 3 bytes less per access.
-// Callers still pass and receive the plain pointer.
-static inline __attribute__((always_inline)) Cpu *rt_cpu_rebase(Cpu *p) {
-    char *b = (char *)p + 128;
+// Calls between lifted functions, and into them (recomp/gen.py fn_head). A lifted function gets the address 128 bytes into
+// the Cpu, so x0-x30 and sp are within an 8-bit displacement of the register the pointer arrives in, and a call passes that
+// register on as it is. Its pointer has a type of its own: a lifted function called with a plain Cpu pointer, or stored
+// as a GuestFn, does not compile. CPUB(c) is the pointer to pass, rt_cpu(cb) the Cpu again.
+//
+// RT_LIFTED_ABI (tools/build_game.py --lifted-abi) picks the form, so one lift can be compared in all of them:
+//   0  the plain pointer, rebased in every function behind an empty asm that makes clang keep c + 128 in a register
+//   1  the pointer 128 bytes in
+//   2  as 1, with the System V calling convention on Windows: no callee-saved xmm6-xmm15, rsi and rdi, no shadow space.
+//      Only together with -mno-red-zone: that convention lets a function keep data below rsp, where Windows' exception
+//      dispatch and kernel.c kern_ap_stub write (clang 23 does not on Windows, but nothing promises that). build_game.py
+//      passes both; a plain compile gets form 1.
+#ifndef RT_LIFTED_ABI
+#define RT_LIFTED_ABI 1
+#endif
+#if RT_LIFTED_ABI == 2 && defined(_WIN32) && defined(__x86_64__)
+#define RT_LIFTED __attribute__((sysv_abi))
+#else
+#define RT_LIFTED
+#endif
+typedef struct CpuB CpuB;                 // never defined
+typedef void RT_LIFTED (*LiftedFn)(CpuB *);
+#if RT_LIFTED_ABI == 0
+static inline __attribute__((always_inline)) Cpu *rt_cpu(CpuB *cb) {
+    char *b = (char *)cb + 128;
     __asm__("" : "+r"(b));
     return (Cpu *)(b - 128);
 }
+static inline __attribute__((always_inline)) CpuB *CPUB(Cpu *c) { return (CpuB *)c; }
+#else
+static inline __attribute__((always_inline)) Cpu *rt_cpu(CpuB *cb) { return (Cpu *)((char *)cb - 128); }
+static inline __attribute__((always_inline)) CpuB *CPUB(Cpu *c) { return (CpuB *)((char *)c + 128); }
+#endif
 
 // ---- runtime services (runtime/*.c)
-void rt_dispatch(Cpu *c);                 // call function at c->pc
+void RT_LIFTED rt_dispatch(CpuB *cb);     // call function at c->pc
 void rt_spin_gate(Cpu *c, uint64_t head);  // a pass of a spin wait loop (kernel.c, recomp/patches.py `spin`)
 void rt_svc(Cpu *c, uint32_t imm, uint64_t pc);
 void rt_brk(Cpu *c, uint32_t imm, uint64_t pc) __attribute__((noreturn));

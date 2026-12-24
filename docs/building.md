@@ -104,6 +104,8 @@ omfs`): no build step reads it, and
    function (`runtime/pltdirect.h`; at boot `rt_plt_check` logs a `plt-direct:` line per module), and `build_game.py`
    compiles the generated code with `RT_FPFORM`, cheaper exact forms of the FP result check and FPCR tests
    (`runtime/simd_fp.h`). `gen.py --no-plt-direct` and `build_game.py --no-fpform` turn them off for A/B builds.
+   `build_game.py --lifted-abi 0` compiles the same generated C with the calls between lifted functions as they were
+   before `RT_LIFTED_ABI` (`runtime/cpu.h`), `1` with the new pointer but the platform's calling convention.
 
    `--cpu v2` targets x86-64-v2 (SSE4.2, no AVX2/FMA) for older CPUs; the default `v3` needs AVX2. The v2 build links
    `runtime/fma.c`, a correctly rounded software fma the FP lowering needs, and runs slower. Inline assembly,

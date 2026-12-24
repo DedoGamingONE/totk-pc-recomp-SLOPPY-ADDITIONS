@@ -121,7 +121,9 @@ A replacement word `@call:<module>+<offset>` is a call of the function there tha
 the Cpu at the call and all read back after it (the callback may change any of them, as exlaunch's hook context
 allows); the flags are published before it and taken back after it, since exlaunch's hook impl saves no NZCV and the
 game code goes on with the flags the callback left (recomp/flags.py plan's hooks). It may stand before the site's last
-word, which is then the original instruction.
+word, which is then the original instruction. An offset on the patch page names a host function of the runtime,
+`void f_<address>(Cpu *c)`, which is called as one: with the plain Cpu pointer and the host's calling convention
+(runtime/cpu.h GuestFn), not as the lifted function a plugin's callback is.
 
 A `hook` line names guest functions (module offsets of function starts; gen.py stops on any other address) whose
 entry the runtime watches: their lifted C starts with FN_ENTER (runtime/cpu.h), a load of g_fnprof and a predicted
@@ -264,7 +266,7 @@ class Table:
 
     def for_module(self, name, base, bases=None):
         """{absolute address: [(set index, [words])]} with @page resolved; an @call word becomes ('call', absolute
-        address), which needs bases ({module: base})."""
+        address), or ('host', absolute address) on the patch page, and needs bases ({module: base})."""
         out = {}
 
         def word(a, w):
@@ -275,7 +277,8 @@ class Table:
             known = bases or self.bases
             if w[1] not in known:
                 raise PatchError(f'{name}+{a - base:#x}: @call into {w[1]}, which is not in the layout')
-            return ('call', known[w[1]] + w[2])
+            t = known[w[1]] + w[2]
+            return ('host' if self.page and self.page <= t < self.page + PAGE else 'call', t)
 
         for off, alts in self.sites.get(name, {}).items():
             a = base + off
