@@ -47,6 +47,7 @@
 #include "player_cheats.h"
 #include "spawner.h"
 #include "ui_text.h"
+#include "zgw_wheel.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -2384,6 +2385,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     input_chat_gate(chat_down, may_chat && coop_chat_ready(), &b);
     int quick = (b >> B_UP & 1 || sl[1] > 20000 ? QUICK_UP : 0) | (b >> B_DOWN & 1 || sl[1] < -20000 ? QUICK_DOWN : 0) |
                 (b >> B_A & 1 ? QUICK_SEND : 0) | (b >> B_B & 1 ? QUICK_LEAVE : 0);
+    zgw_wheel_input(&b, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     unsigned fch_press = g_fch_press;
