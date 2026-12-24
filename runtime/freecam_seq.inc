@@ -290,6 +290,15 @@ int freecam_path_line(float (*out)[3], int cap, unsigned *edits) {
     return n;
 }
 
+int freecam_path_sequence(FcKey keys[FCP_MAX_KEYS], FcPlan *plan) {
+    FcCfg cfg = read_fc_cfg();
+    plat_mutex_lock(&P.lock);
+    int n = P.count;
+    memcpy(keys, P.keys, sizeof P.keys);
+    *plan = *path_plan(&cfg);
+    plat_mutex_unlock(&P.lock);
+    return n;
+}
 
 // The input script's PATH line (docs/controls.md), for tests: one step on the path or the actors, keys from 1 as the
 // menu shows them. 0 for a step it does not know or cannot do.
@@ -325,6 +334,9 @@ static int path_command(const char *line) {
                tm.pitch_deg, tm.fov_deg);
         return 1;
     }
+    if (!strcmp(what, "give"))   // actor_path.c
+        return actor_path_give(!strcmp(who, "link") ? ACTOR_PATH_LINK : !strcmp(who, "middle") ? ACTOR_PATH_CENTRE : ACTOR_PATH_SPAWNED, 1), 1;
+    if (!strcmp(what, "act")) return actor_path_play(1), 1;
     return 0;
 }
 

@@ -1,5 +1,6 @@
 // The Camera paths page and what a path draws over the picture (freecam_seq.inc does the work). menu.cpp includes this once.
 
+#include "../actor_path.h"
 
 static void path_files_rows(void) {
     enum { MAX_PATHS = 64 };
@@ -81,6 +82,22 @@ static void path_whole_rows(const FreecamPathInfo &pi) {
     if (opt_button("##cam_path_root_cam", UI_MENU_PATH_ROOT_CAM, UI_MENU_PATH_ROOT_CAM_DESC)) freecam_path_set_root(2);
 }
 
+// Actors that travel along a path of their own (actor_path.c)
+static void path_actor_rows(void) {
+    if (!actor_path_supported()) return;
+    static int whom, ground = 1;
+    char names[160];
+    const int n = actor_path_count(names, sizeof names);
+    opt_group(UI_MENU_GRP_ACTOR_PATHS);
+    const char *who[] = {menu_text(UI_MENU_ACTOR_SPAWNED), menu_text(UI_MENU_PATH_LOCK_LINK), menu_text(UI_MENU_ACTOR_CENTRE)};
+    opt_pick_text("##act_who", menu_text(UI_MENU_ACTOR_WHO), who, 3, &whom, menu_text(UI_MENU_ACTOR_WHO_DESC));
+    if (opt_toggle_text("##act_ground", menu_text(UI_MENU_ACTOR_GROUND), menu_text(UI_MENU_ACTOR_GROUND_DESC), ground != 0)) ground = !ground;
+    if (freecam_path_count() < 2) opt_disable_next(UI_FREECAM_PATH_SHORT);
+    if (opt_button("##act_give", UI_MENU_ACTOR_GIVE, UI_MENU_ACTOR_GIVE_DESC)) actor_path_give(whom, ground);
+    if (!n) return;
+    if (opt_button("##act_play", UI_MENU_ACTOR_PLAY, UI_MENU_ACTOR_PLAY_DESC, names)) actor_path_play(!actor_path_playing());
+    if (opt_button("##act_forget", UI_MENU_ACTOR_FORGET, UI_MENU_ACTOR_FORGET_DESC)) actor_path_forget();
+}
 
 static void rows_camera_paths(void) {
     FreecamPathInfo pi;
@@ -121,6 +138,7 @@ static void rows_camera_paths(void) {
     }
     opt_group(UI_MENU_GRP_PATH_FILES);
     path_files_rows();
+    path_actor_rows();
 }
 
 // ---- over the picture: the path as a line in the world with its numbered keys and its root point

@@ -27,6 +27,7 @@
 #include <sys/stat.h>
 #endif
 
+#include "actor_path.h"
 #include "cfg.h"
 #include "first_person.h"
 #include "freecam_math.h"

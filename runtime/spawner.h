@@ -31,6 +31,7 @@ int spawner_command(const char *line);
 int spawner_again(void);                         // the last request again (the spawn-again key); 0 when there is none
 void spawner_remove_all(void);                   // take away every actor the spawner made that is still there
 int spawner_alive(void);                         // how many of them are still there
+unsigned long long spawner_last(void);           // the newest of them that is there, 0 for none
 // The last result for the menu: SPAWN_NONE .. SPAWN_NO_MANAGER; *n the actors made or taken away, *result the game's
 // code when it made none, actor (cap bytes) the actor asked for
 enum { SPAWN_NONE, SPAWN_MADE, SPAWN_REFUSED, SPAWN_NO_SAVE, SPAWN_REMOVED, SPAWN_NO_MANAGER };

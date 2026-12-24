@@ -18,6 +18,7 @@
 #include "ov.h"
 #include "platform/platform.h"
 #include "menu_cam.h"
+#include "actor_path.h"
 #include "spawner.h"
 #include "true_pause.h"
 #include "world_env.h"
@@ -106,6 +107,7 @@ static void npad_states(Cpu *c, uint32_t want) {
         menu_cam_guest(c);        // and how far the settings menu's camera is free of walls (menu_cam.c)
         world_env_guest(c);       // and the World group's time, weather and sky (world_env.c)
         spawner_guest(c);         // and the actor spawner's spawns and removals (spawner.c)
+        actor_path_guest(c);      // and the actors that travel along a path (actor_path.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }
     *out = s;

@@ -196,6 +196,16 @@ int spawner_alive(void) {
     return n;
 }
 
+unsigned long long spawner_last(void) {
+    uint64_t actor = 0, since = 0;
+    plat_mutex_lock(&req_lock);
+    for (int i = 0; i < MADE; i++)
+        if (made[i].name && !made[i].preactor && made[i].asked_ns >= since && is_actor(made[i].actor, made[i].name))
+            actor = made[i].actor, since = made[i].asked_ns;
+    plat_mutex_unlock(&req_lock);
+    return actor;
+}
+
 int spawner_status(int *n, unsigned *result, char *actor, unsigned cap) {
     plat_mutex_lock(&req_lock);
     int code = st.code;
