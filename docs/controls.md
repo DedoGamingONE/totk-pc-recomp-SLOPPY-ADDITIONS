@@ -553,6 +553,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
                                            # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
                                            # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
                                            # for the actors': give spawned|link|middle, act
+@<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
