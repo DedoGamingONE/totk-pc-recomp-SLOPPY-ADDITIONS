@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
+  shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
+  after a teleport are normal.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.
