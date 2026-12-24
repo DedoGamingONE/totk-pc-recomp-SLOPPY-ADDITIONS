@@ -19,6 +19,7 @@ Many rows below are developer tools that only act together with another setting 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
 | `garment_motion` (default `0`) | `1` enables flowing garments for supported panels on 1.4.3. | Changes folds, contacts and wet fabric while playing. Extra CPU work depends on the equipped outfit. | Caution |
+| `cloth_loose` (default `0`) | `0` to `100` percent: loose cloth. Capes, hoods, scarves, skirts and other loose panels resist folding less, and every start, stop and turn of the body throws them further. Small movements gain the most. Game 1.2.1 and 1.4.3, also with ZGW's outfits. | Applies while playing. `0` is the game's cloth; at high values cloth can pass through the body. Hair, ZGW's body, belts and jewelry stay as they are. No effect while `garment_motion` is on. | Safe |
 
 ## HUD placement
 
