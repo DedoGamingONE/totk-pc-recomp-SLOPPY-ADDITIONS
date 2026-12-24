@@ -7,6 +7,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "texpacks.h"
 #include "platform/platform.h"
 #include "plugin_writes.h"
 #include "restbl.h"
@@ -669,6 +670,21 @@ int probe_mods(void) {
     char ips[160];
     snprintf(ips, sizeof ips, "M/atmosphere/exefs_patches/x/%s.ips", *mods_main_build_id() ? mods_main_build_id() : "0");
     put(root, ".texpack-import-123/romfs/TexToGo/pending.txtg");
+    // Which RomFS is textures and nothing else (the online room's mod set leaves those out).
+    static const struct { const char *files[3]; int only; } packs[] = {
+        {{"TexToGo/a.txtg", "System/HeapSize/h.zs", "System/Resource/r.zs"}, 1}, {{"TexToGo/a.txtg"}, 1},
+        {{"TexToGo/a.txtg", "Pack/p.zs"}, 0}, {{"TexToGo/a.txtg", "System/Other/o.zs"}, 0}, {{"System/Resource/r.zs"}, 0},
+        {{"TexToGo/a.txtg", "System/loose.zs"}, 0},
+    };
+    for (size_t i = 0; i < sizeof packs / sizeof *packs; i++) {
+        char at[512], file[128];
+        for (int k = 0; k < 3 && packs[i].files[k]; k++) {
+            snprintf(file, sizeof file, ".texpack-import-only%zu/%s", i, packs[i].files[k]);
+            put(root, file);
+        }
+        snprintf(at, sizeof at, "%s/.texpack-import-only%zu", root, i);
+        CHECK(texpacks_only(at) == packs[i].only, "a pack of textures only is told from a mod with other files");
+    }
     put(root, "N.zip");   // a packed archive: listed with MOD_PACKED, nothing in it used
     put(root, ips);
 

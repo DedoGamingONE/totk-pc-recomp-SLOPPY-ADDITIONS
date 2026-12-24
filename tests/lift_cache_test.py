@@ -2,14 +2,16 @@
 every chunk, a changed patch site, spin wait or function hook lifts only the chunk that holds it, a site two ordered
 sets contest tests its pick byte (recomp/patches.py `ordered`) while one ordered set alone is emitted as an unordered
 one, a chunk file or cache entry changed behind the cache's back is not taken, a cache that cannot be written only warns, TOTK_LIFT_CACHE=0 and a change to
-the generator's sources or options lift everything, a bound PLT stub (--plt-direct) keys its chunk, and the output
-always equals a --no-cache lift's, folded.txt included. No game files.
+the generator's sources or options lift everything, a bound PLT stub (--plt-direct) keys its chunk, a hook on the
+patch page is called as the host function it is (compiled and run), and the output always equals a --no-cache lift's,
+folded.txt included. No game files.
 
 Run with .venv (lz4 and numpy, as recomp/): python tests/lift_cache_test.py
 """
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import struct
@@ -22,12 +24,14 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
+sys.path.insert(0, str(ROOT / 'tests' / 'diff'))
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'recomp'))
 import gen  # noqa: E402
 import layout  # noqa: E402
 import patches  # noqa: E402
 from check_content import GENERATED_MARKER  # noqa: E402
+from common import MSYS_BIN, compiler  # noqa: E402
 # The jump table module and the NSO writer of tests/exefs_patches_test.py; a change there changes this test's module,
 # and test_reuse_and_invalidation checks that it still has its jump table (folded.txt 1020 1024).
 from exefs_patches_test import JT_DATA, JT_RO, JT_TEXT, MOV_W8_100, MOV_W8_200, RET, nso  # noqa: E402
@@ -84,6 +88,68 @@ class CheckedStarts(unittest.TestCase):
         with self.assertRaises(SystemExit) as error:
             gen.checked_starts('p', 0x1000, starts, {}, table)
         self.assertEqual(str(error.exception), 'p: the seeds 0x1004, 0x1008, 0x100c are no function starts')
+
+
+class WorkerFailures(unittest.TestCase):
+    """gen.py emit_chunks: a worker process that dies does not hang the lift (multiprocessing.Pool waits for its chunk
+    forever), and the output is that of an undisturbed lift."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
+        (self.d / 'exefs').mkdir()
+        (self.d / 'exefs' / 'main').write_bytes(nso(TEXT, JT_RO, JT_DATA))
+        (self.d / 'patches.txt').write_text(patch_file(MOV_W8_200))
+
+    def lift(self, out, env, jobs=2):
+        """gen.py's result; a lift that hangs fails the test after a minute."""
+        return subprocess.run([sys.executable, str(ROOT / 'recomp' / 'gen.py'), '--exefs', str(self.d / 'exefs'),
+                               '--out', str(self.d / out), '--modules', 'main', '--jobs', str(jobs), '--chunk-fns', '1',
+                               '--patches', str(self.d / 'patches.txt'), '--no-cache'],
+                              capture_output=True, text=True, env={**os.environ, **env}, timeout=60)
+
+    def files(self, out):
+        return {p.name: p.read_bytes() for p in (self.d / out / 'main').glob('*') if p.suffix in ('.c', '.txt')}
+
+    def assert_recovers(self, env, *said, jobs=2):
+        good = self.lift('good', {}, jobs)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertNotIn('emit:', good.stderr)
+        r = self.lift('gen', env, jobs)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for text in said:
+            self.assertIn(text, r.stderr)
+        self.assertEqual(self.files('gen'), self.files('good'))
+        self.assertEqual(len(self.files('gen')), 5)   # three chunks, the table, folded.txt
+        return r
+
+    def test_killed_worker(self):
+        code = '0xC0000005' if os.name == 'nt' else '139'
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '1:die:1'}, f'exit code {code} while it wrote main_0001.c',
+                             'emit: retrying with 1', 'emit: recovered from 1 failure that')
+
+    def test_killed_only_worker(self):
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '0:die:3'}, 'emit: recovered from 3 failures that', jobs=1)
+
+    def test_worker_that_keeps_crashing_ends_the_lift(self):
+        r = self.lift('gen', {'TOTK_LIFT_TEST_CRASH': '1:die:99'})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('emit: gave up: worker processes keep crashing', r.stderr)
+        self.assertIn('main_0001.c', r.stderr)
+
+    def test_error_that_does_not_repeat(self):
+        self.assert_recovers({'TOTK_LIFT_TEST_CRASH': '2:raise:1'}, 'emit: main_0002.c failed; trying it again',
+                             'emit: recovered from 1 failure that')
+
+    def test_real_error_ends_the_lift(self):
+        r = self.lift('gen', {'TOTK_LIFT_TEST_CRASH': '2:raise:99'})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('main_0002.c: failed twice: TypeError: test error', r.stderr)
+        self.assertNotIn('emit: recovered', r.stderr)
+
+    def test_out_of_memory_halves_the_workers(self):
+        r = self.assert_recovers({'TOTK_LIFT_TEST_OOM_ABOVE': '1'}, 'emit: out of memory with 2 workers, retrying with 1')
+        self.assertNotIn('emit: recovered', r.stderr)   # a full memory is no sign of a faulty PC
 
 
 class LiftCache(unittest.TestCase):
@@ -223,9 +289,9 @@ class LiftCache(unittest.TestCase):
         self.gen(patch_file(MOV_W8_200))
         self.assertEqual(self.gen(patch_file(MOV_W8_200) + code(MOV_W8_300))['chunks_reused'], 2)
         text, h = self.chunk(2).read_text(), layout.FIRST_BASE + H
-        self.assertIn(f'if (rt_patch_on[1]) {{ __attribute__((musttail)) return fw1_{h:x}(c); }}', text)
-        self.assertIn(f'static void fw1_{h:x}(Cpu *c_) {{', text)
-        self.assertIn('x8 = (uint32_t)(0x300ull);', text[text.index(f'static void fw1_{h:x}(Cpu *c_) {{'):])
+        self.assertIn(f'if (rt_patch_on[1]) {{ __attribute__((musttail)) return fw1_{h:x}(CPUB(c)); }}', text)
+        self.assertIn(f'static void RT_LIFTED fw1_{h:x}(CpuB *cb) {{', text)
+        self.assertIn('x8 = (uint32_t)(0x300ull);', text[text.index(f'static void RT_LIFTED fw1_{h:x}(CpuB *cb) {{'):])
         self.assert_like_fresh(patch_file(MOV_W8_200) + code(MOV_W8_300))
         self.assertEqual(self.gen(patch_file(MOV_W8_200) + code(MOV_W8_200))['chunks_reused'], 2)
         self.assert_like_fresh(patch_file(MOV_W8_200) + code(MOV_W8_200))
@@ -263,13 +329,13 @@ class LiftCache(unittest.TestCase):
 
         self.gen(patch(0x2100))
         t = self.chunk(0).read_text()
-        self.assertIn(f'void f_{B + 8:x}(Cpu *c) {{', t)
+        self.assertIn(f'void RT_LIFTED f_{B + 8:x}(CpuB *cb) {{', t)
         self.assertIn(f'c->x[16] = {B + 0x2100:#x}ull;', t)
         self.assertIn('uint64_t cont = lda64(c->x[16]);', t)
-        self.assertIn(f'    f_{B + 0x20:x}(c);', t)
+        self.assertIn(f'    f_{B + 0x20:x}(CPUB(c));', t)
         self.assertNotIn(f'musttail)) return f_{B + 0x20:x}', t)
         self.assertIn('c->pc = cont;', t)
-        self.assertIn('musttail)) return rt_dispatch(c);', t)
+        self.assertIn('musttail)) return rt_dispatch(CPUB(c));', t)
         self.assertEqual(self.gen(patch(0x2100))['chunks_reused'], 2)
         self.assert_like_fresh(patch(0x2100))
 
@@ -277,7 +343,7 @@ class LiftCache(unittest.TestCase):
         # again, for the line.
         self.assertEqual(self.gen(patch(0x2100, tramp=False))['chunks_reused'], 1)
         t = self.chunk(0).read_text()
-        self.assertIn(f'musttail)) return f_{B + 0x20:x}(c);', t)
+        self.assertIn(f'musttail)) return f_{B + 0x20:x}(CPUB(c));', t)
         self.assertNotIn('uint64_t cont', t)
         self.assert_like_fresh(patch(0x2100, tramp=False))
 
@@ -290,10 +356,53 @@ class LiftCache(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('no trampoline', r.stderr)
 
+    def test_host_hook_on_the_patch_page(self):
+        """`@call` on the patch page (recomp/patches.py) reaches a host function of the runtime, which takes the plain
+        Cpu pointer in the host's calling convention, while one into a module reaches a lifted function. The linker
+        cannot tell the two apart, so the hook is compiled, linked with the lifted code and run, in every form of
+        RT_LIFTED_ABI: it must see the registers of the call and its changes must come back."""
+        self.gen(patch_file(MOV_W8_200))
+        header = (self.d / 'gen' / 'patches.h').read_text()
+        page = int(re.search(r'#define RT_PATCH_PAGE (0x[0-9a-f]+)ull', header).group(1), 16)
+        g, h, host = layout.FIRST_BASE + G, layout.FIRST_BASE + H, page + 0xb50
+        site = f'site a0 main {H:x} {MOV_W8_100:08x} @call:main+{host - layout.FIRST_BASE:x} {MOV_W8_100:08x}\n'
+        self.gen('set a0 TEST_A0 0\n' + site)
+        text = self.chunk(2).read_text()
+        self.assertIn(f'\nvoid f_{host:x}(Cpu *c);\n', text)
+        self.assertIn(f' f_{host:x}(c);', text)
+        self.assertIn(f' f_{g:x}(CPUB(c));', text)
+        self.assert_like_fresh('set a0 TEST_A0 0\n' + site)
+        self.gen('set a0 TEST_A0 0\n' + site.replace(f'{host - layout.FIRST_BASE:x}', f'{G:x}'))
+        self.assertIn(f' f_{g:x}(CPUB(c));', self.chunk(2).read_text())
+        self.assertNotIn('(Cpu *c);', self.chunk(2).read_text())
+
+        (self.d / 'hook.c').write_text(
+            '#include "cpu.h"\n#include <stdio.h>\n'
+            'uint8_t rt_patch_on[1] = {1};\nstatic Cpu cpu, *seen;\nvolatile int g_fnprof;\n'
+            'void fnprof_hit(uint64_t a, uint64_t lr, uint64_t x0) { (void)a; (void)lr; (void)x0; }\n'
+            f'void f_{host:x}(Cpu *c) {{ seen = c; c->x[20] = c->x[19] + 1; }}\n'
+            f'void RT_LIFTED f_{g:x}(CpuB *cb) {{ rt_cpu(cb)->x[21] = 5; }}\n'
+            f'void RT_LIFTED f_{h:x}(CpuB *cb);\n'
+            f'int main(void) {{ cpu.x[19] = 41; f_{h:x}(CPUB(&cpu));\n'
+            '    return !(seen == &cpu && cpu.x[20] == 42 && cpu.x[21] == 5 && cpu.x[8] == 0x100); }\n')
+        self.gen('set a0 TEST_A0 0\n' + site)
+        if not shutil.which(compiler()):
+            self.skipTest('no clang')
+        env = {**os.environ, 'PATH': str(MSYS_BIN) + os.pathsep + os.environ.get('PATH', '')}
+        for form in (0, 1, 2):
+            exe = self.d / f'hook{form}.exe'
+            r = subprocess.run([compiler(), '-O1', '-Wno-return-type', '-march=x86-64-v3', f'-DRT_LIFTED_ABI={form}',
+                                '-mno-red-zone', '-I', str(ROOT / 'runtime'), '-I', str(self.d / 'gen'),
+                                str(self.chunk(2)), str(self.d / 'hook.c'), '-fuse-ld=lld', '-o', str(exe)],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(subprocess.run([str(exe)]).returncode, 0, f'RT_LIFTED_ABI={form}')
+
     def test_hooks_are_in_the_key(self):
         """No hook line: FN_ENTER in every function. The first hook line takes it out of every other function, so
         every chunk is lifted; one more hooked function lifts only its chunk; --fn-enter-all puts it back everywhere;
-        a hook on an address that is no function start stops the lift."""
+        `hook none` leaves FN_ENTER_OFF in every function, and no hook line may stand beside it; a hook on an address that
+        is no function start stops the lift."""
         fn_enter = lambda: ['FN_ENTER(' in self.chunk(n).read_text() for n in range(3)]  # noqa: E731
         self.gen(patch_file(MOV_W8_200))
         self.assertEqual(fn_enter(), [True, True, True])
@@ -305,6 +414,15 @@ class LiftCache(unittest.TestCase):
         self.assert_like_fresh(patch_file(MOV_W8_200, hooks=[G, H]))
         self.assertEqual(self.gen(patch_file(MOV_W8_200, hooks=[G]), 'gen', '--fn-enter-all')['chunks_reused'], 0)
         self.assertEqual(fn_enter(), [True, True, True])
+        none = patch_file(MOV_W8_200) + 'hook none\n'
+        self.assertEqual(self.gen(none)['chunks_reused'], 0)
+        self.assertEqual(fn_enter(), [False, False, False])
+        self.assertTrue(all('    FN_ENTER_OFF;\n' in self.chunk(n).read_text() for n in range(3)))
+        self.assert_like_fresh(none)
+        self.assertEqual(self.gen(patch_file(MOV_W8_200, hooks=[G]))['chunks_reused'], 0)
+        self.assertTrue(all('FN_ENTER_OFF' not in self.chunk(n).read_text() for n in range(3)))
+        with self.assertRaisesRegex(patches.PatchError, 'hook none'):
+            patches.load(None, [('main', 0x10000, 0x6000)], ('test', 'hook none\nhook main 0\n'))
         p = self.d / 'patches.txt'
         p.write_text(patch_file(MOV_W8_200, hooks=[G + 4]))
         r = subprocess.run([sys.executable, str(ROOT / 'recomp' / 'gen.py'), '--exefs', str(self.d / 'exefs'),

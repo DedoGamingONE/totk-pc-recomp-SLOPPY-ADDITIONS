@@ -33,7 +33,8 @@ layout(set = 0, binding = 1) uniform sampler2D u_depth;     // full size: the ga
 layout(set = 0, binding = 3) uniform sampler2D u_history;   // half size: last frame's output of this pass
 layout(set = 0, binding = 4, rgba16f) writeonly uniform image2D u_out;
 // The record the ray tracing passes share (hwrt_compact.comp). 11: sum of the reprojection distance in 1/16 pixel,
-// 12: pixels whose history position is on screen, 13: of those, with a history entry, 14: of those, accepted.
+// 12: pixels whose history position is on screen, 13: of those, with a history entry, 14: of those, accepted,
+// 17: pixels this frame's rays found something over (vk_hwrt.c watch_counts), 18: pixels of the sky or past the reach.
 layout(set = 0, binding = 7, std430) buffer RtStats { uint s[20]; } u_tstats;
 
 layout(set = 0, binding = 5, scalar) uniform Cam {
@@ -118,6 +119,9 @@ void main() {
     m1 /= 9.0;
     m2 /= 9.0;
     vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0.0)));
+
+    if (min(src.r, src.g) < 0.95) atomicAdd(u_tstats.s[17], 1u);
+    if (z > 145.0) atomicAdd(u_tstats.s[18], 1u);
 
     vec3 outv = src;
     if (accepted) {

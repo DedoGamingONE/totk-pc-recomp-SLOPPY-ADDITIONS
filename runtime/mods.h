@@ -65,6 +65,7 @@ typedef struct {
     int kind, enabled;     // kind: MOD_SUBSDK for any code module
     uint64_t texture_grow_kib;   // pack metadata follows the mod when the menu reorders it
     int hdpack_4k;                // matches the HDPacks 4K v1.0 texture inventory
+    int textures_only;            // it changes textures and nothing else (texpacks_only)
     int id;                // its place in the scan: names it in the conflict table, whatever the menu moves
     int no_code;           // its switch "use without its code" (TOTK_MODS_NO_CODE)
     int without_code;      // the scan's: no_code or TOTK_MODS_WITHOUT_CODE (every mod); the code parts it cannot run

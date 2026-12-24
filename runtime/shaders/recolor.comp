@@ -1,0 +1,21 @@
+#version 450
+// Sky and environment colour (runtime/vk_skycolor.c): one level of a small picture of the game's (its sky lookup, or the
+// six faces of its environment cube) with a colour factor and a saturation applied. The result goes to an image of ours
+// and is copied back.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2DArray u_in;
+layout(binding = 1) uniform writeonly image2DArray u_out;   // either format of the two: written without naming one
+
+layout(push_constant) uniform RecolorPC {
+    vec4 k;       // rgb: the colour factor (tint and brightness), a: the saturation, 1 = as it is
+    ivec2 size;   // of the level worked on
+} pc;
+
+void main() {
+    ivec3 at = ivec3(gl_GlobalInvocationID);   // z: the layer
+    if (at.x >= pc.size.x || at.y >= pc.size.y) return;
+    vec4 c = texelFetch(u_in, at, 0);
+    float y = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+    imageStore(u_out, at, vec4(max(mix(vec3(y), c.rgb, pc.k.a), vec3(0.0)) * pc.k.rgb, c.a));
+}

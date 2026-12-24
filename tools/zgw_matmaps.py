@@ -1,15 +1,20 @@
 """Material maps for Zelda's ZGW skin: how glossy each part of her skin is, and which parts are thin.
 
 The renderer's material layer (runtime/vk_matlayer.c) takes a map per texture: red is the material kind (6 skin, 7 thin
-skin: light passes through it when the sun is behind it), green the gloss scaled from 1..31 to 1..7 (runtime/shaders/material.glsl
-material_roughness), laid out like the texture. This tool draws the two maps for ZGW's skin, face
+skin: light passes through it when the sun is behind it), green the skin's roughness from 0.73 (0) to 0.34 (255), and
+blue 255 to say that green is in these fine steps (runtime/vk_matlayer.h, fine skin), laid out like the texture. This tool draws the two maps for ZGW's skin, face
 (ZeldaV3_Head_Alb.*) and body (ZeldaV3_RaulSkin_Alb.*), and a list naming the content id of each skin tone's texture, so
 one map serves every tone but the first (runtime/matl_list.c, map lists; ids() says why not .0):
 
 - face: gloss by region, on one scale with the body (skin 12.5): the forehead, nose and lips oilier and the lips
-  moistest, the cheeks and ears a little matte; blended over about 4 texels. Thin: the ears and the wings of the nose.
+  moistest, the cheeks and ears a little matte. Thin: the ears and the wings of the nose.
 - body: gloss by region on the same scale, the skin's own smoothness (ZeldaV3_RaulSkin_Spm) added as fine detail only,
   the nails glossy (22). Thin: the hands, for the fingers.
+
+The areas blend into each other over her surface, not over the texture: the texture is cut into islands (her forehead and
+her brow are two), and a blend inside each island leaves a step where they meet, which the sun draws as a line across the
+forehead. So every texel gets its place on her body from the player's own ZGW models, the areas are blurred in space
+(surface(), Volume), and both sides of a cut read the same value. Without the models the blend stays in the texture.
 
 The regions are polygons on a 1024 grid over ZGW's UV layout, drawn for this port (the region masks of the Zelda look
 work, chosen in game with the user); no ZGW pixels are stored here. The body detail comes from the player's own
@@ -33,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import imgops  # noqa: E402
 import matl_index  # noqa: E402
 import txtg  # noqa: E402
+import zgw_face  # noqa: E402
 
 N = 1024
 SKIN, THIN = 6, 7
@@ -44,6 +50,15 @@ FACE_GLOSS = {20: 14.0, 40: 14.5, 60: 11.5, 80: 17.0, 100: 18.0, 120: 13.0, 140:
               200: 12.5}
 BODY_GLOSS = {20: 13.5, 40: 13.0, 60: 14.5, 80: 12.5, 100: 12.5, 120: 13.0, 140: 12.0, 160: 12.0, 180: 12.0,
               200: 11.5, 220: 13.0}
+# How soft the borders are: (areas, blur in metres on her skin, blur in texels without the models). The first entry, ()
+# for every area not named later, is the ground; each later one lies over it with its own softness. The lips and the
+# nipples have a real edge, the nose keeps its shape, everything else runs into its neighbour.
+FACE_SOFT = [((), 0.008, 12.0), ((40,), 0.005, 8.0), ((80, 100), 0.0015, 4.0)]
+BODY_SOFT = [((), 0.020, 12.0), ((60,), 0.0025, 2.0)]
+FACE_MODELS = ('Armor_999.Armor_999_Head.bfres.mc',)   # the bare head
+BODY_MODELS = ('Armor_DefaultNude.Armor_DefaultNude_RaulSkin_Upper.bfres.mc',
+               'Armor_DefaultNude.Armor_DefaultNude_Lower.bfres.mc')
+FACE_SHAPE, BODY_SHAPE = 'ZGW_Face', 'ZGW_Body_v'   # not ZGW_BodyNail*: hands and feet of a texture of their own
 BODY_THIN = (160,)
 NAILS = 22.0
 FACE, BODY, SPM = 'ZeldaV3_Head_Alb', 'ZeldaV3_RaulSkin_Alb', 'ZeldaV3_RaulSkin_Spm'
@@ -72,30 +87,192 @@ def fill(polys: list[list[float]], n: int = N) -> np.ndarray:
     return inside
 
 
-def gloss_of(regions: dict, gloss: dict) -> np.ndarray:
-    g = np.full((N, N), BASE, np.float32)
-    for level, value in gloss.items():
-        g[fill(regions[level])] = value
-    return imgops.gaussian(g, 4.0)
+class Surface:
+    """Where the texture lies on her body: on, the texels a triangle covers; at[on], their places in metres; area[on], how
+    much skin each one covers (a texel's share of its triangle)."""
+
+    def __init__(self, on: np.ndarray, at: np.ndarray, area: np.ndarray):
+        self.on, self.at, self.area = on, at, area
+
+
+def surface(models: list[Path], shapes: str, n: int = N) -> Surface | None:
+    """The Surface of the shapes named shapes* in models (every file must be there), or None."""
+    on, at, area = np.zeros((n, n), bool), np.zeros((n, n, 3), np.float32), np.zeros((n, n), np.float32)
+    try:
+        for path in models:
+            b = zgw_face.Bfres(zgw_face.mc_decompress(path.read_bytes()))
+            for name, o in b.shapes():
+                if name.startswith(shapes):
+                    mesh = zgw_face.Face(b, o)
+                    draw_places(mesh.v[:, mesh.col('_p0', 3)], mesh.v[:, mesh.col('_u0', 2)] * n, mesh.tris, on, at, area)
+    except (OSError, ValueError, KeyError):
+        return None
+    # Her two halves share the face's texels and mirror each other everywhere, but a texel holds one place: fold them
+    # onto one side, or an island drawn from her left would not meet its neighbour drawn from her right.
+    at[..., 0] = np.abs(at[..., 0])
+    return Surface(on, at, area) if on.any() else None
+
+
+def draw_places(p: np.ndarray, uv: np.ndarray, tris: np.ndarray, on: np.ndarray, at: np.ndarray,
+                area: np.ndarray) -> None:
+    """Fill on, at and area from the triangles, drawn in the texture at the texels whose centres they hold."""
+    n = on.shape[0]
+    for ia, ib, ic in tris:
+        a, b, c = uv[ia], uv[ib], uv[ic]
+        det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(det) < 1e-9:
+            continue
+        x0, y0 = (max(int(np.ceil(min(a[k], b[k], c[k]) - 0.5)), 0) for k in (0, 1))
+        x1, y1 = (min(int(np.floor(max(a[k], b[k], c[k]) - 0.5)), n - 1) for k in (0, 1))
+        if x1 < x0 or y1 < y0:
+            continue
+        x, y = np.arange(x0, x1 + 1) + 0.5 - a[0], (np.arange(y0, y1 + 1) + 0.5 - a[1])[:, None]
+        wb = (x * (c[1] - a[1]) - y * (c[0] - a[0])) / det
+        wc = (y * (b[0] - a[0]) - x * (b[1] - a[1])) / det
+        hit = (wb >= -1e-6) & (wc >= -1e-6) & (wb + wc <= 1 + 1e-6)
+        if not hit.any():
+            continue
+        box = np.s_[y0:y1 + 1, x0:x1 + 1]
+        on[box] |= hit
+        at[box][hit] = p[ia] + wb[hit][:, None] * (p[ib] - p[ia]) + wc[hit][:, None] * (p[ic] - p[ia])
+        area[box][hit] = np.linalg.norm(np.cross(p[ib] - p[ia], p[ic] - p[ia])) / abs(det)
+
+
+class Volume:
+    """A blur in space: values on her skin are dropped into a grid of cells, blurred there and read back at any place, so
+    two texels at one place on her body read one value, whichever islands they are on. cell: 0.4 of the blur."""
+
+    def __init__(self, places: np.ndarray, sigma: float):
+        self.cell, self.pad = sigma * 0.4, 12
+        self.low = places.min(0) - self.pad * self.cell
+        self.dim = np.ceil((places.max(0) - self.low) / self.cell).astype(int) + self.pad + 1
+
+    def corners(self, places: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The eight cells around each place and their shares (trilinear); the places must lie inside the grid."""
+        q = (places - self.low) / self.cell
+        i = np.floor(q).astype(np.int64)
+        f = (q - i).astype(np.float32)
+        step = np.array([self.dim[1] * self.dim[2], self.dim[2], 1])
+        base = i @ step
+        out = []
+        for k in range(8):
+            o = [k & 1, k >> 1 & 1, k >> 2 & 1]
+            out.append((base + int(np.dot(o, step)),
+                        np.prod([f[:, a] if o[a] else 1 - f[:, a] for a in range(3)], axis=0)))
+        return out
+
+    def inside(self, places: np.ndarray) -> np.ndarray:
+        q = (places - self.low) / self.cell
+        return ((q >= 0) & (q < self.dim - 1)).all(1)
+
+    def blurred(self, corners: list, values: np.ndarray) -> np.ndarray:
+        """The grid with values dropped in at their corners and blurred."""
+        size = int(self.dim.prod())
+        g = sum(np.bincount(cell, values * share, size) for cell, share in corners)
+        g = g.reshape(self.dim).astype(np.float32)
+        k = np.exp(-(np.arange(9) * 0.4) ** 2 / 2)
+        for axis in range(3):
+            src = np.moveaxis(g, axis, 0)
+            dst = src * k[0]
+            for i in range(1, 9):   # 3.2 blurs far; zero beyond the grid
+                dst[i:] += src[:-i] * k[i]
+                dst[:-i] += src[i:] * k[i]
+            g = np.moveaxis(dst, 0, axis)
+        return g
+
+    @staticmethod
+    def read(grid: np.ndarray, corners: list) -> np.ndarray:
+        flat = grid.ravel()
+        return sum(flat[cell] * share for cell, share in corners)
+
+
+def spread(a: np.ndarray, on: np.ndarray, skin: np.ndarray, sigma: float, texels: float,
+           surf: Surface | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """a blurred over the texels in on alone: the mean around each texel, how much of on lies around it, and how much
+    of skin does. On her body with surf (0 where on is out of reach), else in the texture."""
+    if surf is None:
+        m = on.astype(np.float32)
+        w = imgops.gaussian(m, texels)
+        return imgops.gaussian(a * m, texels) / np.maximum(w, 1e-6), w, imgops.gaussian(skin.astype(np.float32), texels)
+    mean, w, near = (np.zeros((N, N), np.float32) for _ in range(3))
+    on = on & surf.on
+    if on.any():
+        vol = Volume(surf.at[on], sigma)   # as large as on and its reach, not as her whole body
+        read = surf.on.copy()
+        read[surf.on] = vol.inside(surf.at[surf.on])
+        at = vol.corners(surf.at[read])    # skin past the grid cannot reach on, nor on it
+        area = np.where(read, surf.area, 0)
+        v = vol.read(vol.blurred(at, (area * on)[read]), at)
+        w[read], mean[read] = v, vol.read(vol.blurred(at, (area * on * a)[read]), at) / np.maximum(v, 1e-20)
+        near[read] = vol.read(vol.blurred(at, (area * skin)[read]), at)
+    return mean, w, near
+
+
+def areas(regions: dict, surf: Surface | None) -> np.ndarray:
+    """The area of every texel (0: none). The polygons stop up to 3 texels short of an island's edge (down the middle of
+    her face, where the halves meet), so on her body each area grows over the unclaimed texels beside it."""
+    lab = np.zeros((N, N), np.int32)
+    for level, polys in regions.items():
+        lab[fill(polys)] = level
+    if surf:
+        for _ in range(3):
+            for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                lab = np.where((lab == 0) & surf.on, np.roll(lab, step, axis), lab)
+    return lab
+
+
+def gloss_of(regions: dict, gloss: dict, soft: list, surf: Surface | None) -> np.ndarray:
+    """The areas' gloss with soft borders (FACE_SOFT), carried a little past the islands' edges for the texture filter.
+    Skin of no area (the scalp, the neck, the mouth's inside) counts as BASE."""
+    lab = areas(regions, surf)
+    skin = surf.on if surf else lab > 0
+    value = np.full((N, N), BASE, np.float32)
+    for level, v in gloss.items():
+        value[lab == level] = v
+    named = [level for levels, _, _ in soft for level in levels]
+    out = np.full((N, N), BASE, np.float32)
+    for levels, sigma, texels in soft:
+        on = np.isin(lab, levels) if levels else skin & ~np.isin(lab, named)
+        g, w, near = spread(value, on, skin, sigma, texels, surf)
+        if levels:   # as thick as its share of the skin around; the ground is everywhere it reaches
+            out += (g - out) * np.clip(w / np.maximum(near, 1e-20), 0, 1)
+        else:
+            out = np.where(w > 0, g, BASE).astype(np.float32)
+    if surf is None:
+        return out
+    # an area the models do not draw (her right hand is a model of its own) keeps its one value
+    off = (lab > 0) & (imgops.gaussian(surf.on.astype(np.float32), 2.0) < 1e-3)
+    return carry(np.where(off, value, out), surf.on | off)
+
+
+def carry(a: np.ndarray, on: np.ndarray) -> np.ndarray:
+    """a with the texels outside on filled from the nearest ones inside, about 60 texels far, then BASE."""
+    out, done = np.where(on, a, BASE), on.copy()
+    for sigma in (1.0, 4.0, 16.0):
+        w = imgops.gaussian(done.astype(np.float32), sigma)
+        new = ~done & (w > 1e-3)
+        out[new] = (imgops.gaussian(np.where(done, out, 0), sigma) / np.maximum(w, 1e-6))[new]
+        done |= new
+    return out.astype(np.float32)
 
 
 def pixels(gloss: np.ndarray, thin: np.ndarray) -> np.ndarray:
     px = np.zeros((N, N, 4), np.uint8)
     px[..., 0] = np.where(thin, round(THIN * 255 / 31), round(SKIN * 255 / 31))
-    # gloss values in this file are on the 1..31 scale; map onto 1..7 for the 3-bit gloss field.
-    g7 = 1.0 + (np.clip(gloss, 1.0, 31.0) - 1.0) * (6.0 / 30.0)
-    px[..., 1] = np.rint(np.clip(np.rint(g7), 1, 7) * 255 / 7).astype(np.uint8)
+    rough = 0.95 - 0.83 * (gloss - 1.0) / 30.0   # the gloss values in this file are on a scale of 1 to 31
+    px[..., 1] = np.rint(np.clip((0.73 - rough) / 0.39, 0, 1) * 255).astype(np.uint8)
+    px[..., 2] = 255
     px[..., 3] = 255
     return px
 
 
-def face_map() -> np.ndarray:
-    return pixels(gloss_of(FACE_REGIONS, FACE_GLOSS), fill(FACE_THIN))
+def face_map(surf: Surface | None = None) -> np.ndarray:
+    return pixels(gloss_of(FACE_REGIONS, FACE_GLOSS, FACE_SOFT, surf), fill(FACE_THIN))
 
 
-def body_map(spm: np.ndarray | None) -> np.ndarray:
+def body_map(spm: np.ndarray | None, surf: Surface | None = None) -> np.ndarray:
     """spm: the body's smoothness, N x N, 0..1, or None without it."""
-    g = gloss_of(BODY_REGIONS, BODY_GLOSS)
+    g = gloss_of(BODY_REGIONS, BODY_GLOSS, BODY_SOFT, surf)
     if spm is not None:
         g += np.clip((spm - imgops.gaussian(spm, 24.0)) * 6.0, -1.5, 1.5)   # fine detail only, no broad shift
         g[spm > 0.9] = NAILS
@@ -125,6 +302,12 @@ def first(texs: list[Path], name: str) -> Path | None:
     return next((t / name for t in texs if (t / name).is_file()), None)
 
 
+def models(texs: list[Path], names: tuple[str, ...]) -> list[Path]:
+    """The model files called names, beside the texture folders (romfs/Model), or [] when one is missing."""
+    got = [next((t.parent / 'Model' / n for t in texs if (t.parent / 'Model' / n).is_file()), None) for n in names]
+    return [] if None in got else got
+
+
 def ids(texs: list[Path], stem: str) -> list[tuple[int, str]]:
     """(content id, file name) of every <stem>.<n>.txtg but .0, each from the first folder that has it. The game draws
     the Zonai arm with ZeldaV3_RaulSkin_Alb.0 and the eyelashes with ZeldaV3_Head_Alb.0 whatever the skin tone (seen in
@@ -148,11 +331,12 @@ def make(texs: list[Path], out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     lines = ['# Material maps for ZGW\'s skin, one per layout, listed for every skin tone (tools/zgw_matmaps.py).']
     if face:
-        txtg._write_tga(out / 'zgw-face.tga', face_map())
+        txtg._write_tga(out / 'zgw-face.tga', face_map(surface(models(texs, FACE_MODELS), FACE_SHAPE)))
         lines += [f'{i:016x} zgw-face.tga   # {name}' for i, name in face]
     if body:
         spm = first(texs, f'{SPM}.txtg')
-        txtg._write_tga(out / 'zgw-body.tga', body_map(read_spm(spm) if spm else None))
+        txtg._write_tga(out / 'zgw-body.tga', body_map(read_spm(spm) if spm else None,
+                                                          surface(models(texs, BODY_MODELS), BODY_SHAPE)))
         lines += [f'{i:016x} zgw-body.tga   # {name}' for i, name in body]
     (out / 'zgw-skin.maps').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
     return len(face) + len(body)

@@ -12,6 +12,8 @@
 //           damage record they come from is that of the last real hit, so ours go in their place.
 //   HEADING in the enter, before the call that sets the speed along the ground: sp holds the direction (3 floats) and
 //           sp+12 its angle, again from the last real hit.
+// Held limp (ragdoll_hold; a co-op player who is down), he is thrown a little, tumbles, and settles. The game then plays the
+// animation that gets him up, which begins as he lies: its rate is kept at 0 until he is let go, and then he gets up from it.
 // The sites stay off until the first request. PICK also follows Link's position, for the speed he is launched with.
 #include <math.h>
 #include <stdint.h>
@@ -36,12 +38,17 @@
 #define CHILD_HUGE_HIT 0x26
 #define VERB_INVOKER 0x11c    // the action is an invoker's; its own verb is at +0x4c
 #define VERB_HUGE_HIT 0x22    // InterruptHugeHit, the verb the HugeHit child asks for
+#define VERB_GET_UP 0x62      // LDamageStandUp, which follows it
+#define VERB_SWIM 0x61        // held or not, in water he floats
+#define ANIM_RATE 0xd0        // in what the first slot of an actor's animations plays
 #define ACTOR_POS 0x2b4       // 3 floats, then the 3x3 rotation in rows; its third column is the way the actor faces
 #define ACTOR_FORWARD 0x2c8   // the third column's first row; the next rows are 12 bytes on
 #define REQUEST_MS 300        // a request the game has not taken by then is dropped, not kept for later
 #define GAME_STEP 30.0f       // the game's speeds are metres per 1/30 s
 
 static uint64_t requested_at;   // atomic: plat_now_ms of the press, 0 for none
+static int holding;             // atomic: limp until told otherwise
+static uint64_t held_rate;      // atomic: the rate that is kept at 0, by its address; 0 for none
 static int launching;           // the enter that runs now is ours; game thread only
 static float heading[3];        // its direction along the ground; game thread only
 static struct { uint64_t actor, ms; float pos[3], vel[3]; int ready; } motion;   // game thread only, m/s; ready: vel
@@ -60,6 +67,33 @@ void ragdoll_request(void) {
     if (set < 0) return;
     if (!rt_patch_enabled(set)) rt_patch_switch(set, 1);
     __atomic_store_n(&requested_at, plat_now_ms(), __ATOMIC_RELEASE);
+}
+
+static void rate_let_go(void) {
+    uint64_t at = __atomic_exchange_n(&held_rate, 0, __ATOMIC_ACQ_REL);
+    if (at && mem_guest_readable(at, 4) && *(volatile float *)(uintptr_t)at == 0) *(volatile float *)(uintptr_t)at = 1;
+}
+static void rate_hold(uint64_t actor) {
+    static const uint16_t way[] = {0x228, 0x40, 0x18, 0x18, 0x20, 0};
+    uint64_t at = actor;
+    for (size_t i = 0; i < sizeof way / sizeof *way; i++) {
+        if (!mem_guest_readable(at + way[i], 8)) return;
+        at = *(volatile uint64_t *)(uintptr_t)(at + way[i]);
+    }
+    at += ANIM_RATE;
+    if (__atomic_load_n(&held_rate, __ATOMIC_ACQUIRE) != at) {
+        rate_let_go();
+        if (!mem_guest_readable(at, 4) || *(volatile float *)(uintptr_t)at != 1) return;
+        __atomic_store_n(&held_rate, at, __ATOMIC_RELEASE);
+    }
+    *(volatile float *)(uintptr_t)at = 0;
+}
+
+void ragdoll_hold(int on) {
+    int set = set_index();
+    if (set < 0) return;
+    if (!on) rate_let_go();
+    if (on != __atomic_exchange_n(&holding, on, __ATOMIC_ACQ_REL) && on && !rt_patch_enabled(set)) rt_patch_switch(set, 1);
 }
 
 static int request_waits(void) {
@@ -104,6 +138,12 @@ static void host_pick(Cpu *c) {
     follow_motion(actor);
     // The sites are off until the first press, so its first step knows one position only: the request waits the step or
     // two until his speed is known
+    if (__atomic_load_n(&holding, __ATOMIC_ACQUIRE)) {
+        uint32_t verb = current_verb(actor);
+        if (verb == VERB_GET_UP) rate_hold(actor);
+        else rate_let_go();
+        if (verb != VERB_GET_UP && verb != VERB_HUGE_HIT && verb != VERB_SWIM && motion.ready) __atomic_store_n(&requested_at, plat_now_ms(), __ATOMIC_RELEASE);
+    }
     int pick = motion.ready && request_waits();
     if (pick && current_verb(actor) == VERB_HUGE_HIT) {   // limp already: throwing him again and again would let him fly
         __atomic_store_n(&requested_at, 0, __ATOMIC_RELEASE);
@@ -133,7 +173,8 @@ static void host_speed(Cpu *c) {
     if (!(ground > 1e-4f)) dx = 0, dz = 1, ground = 1;
     heading[0] = dx / ground, heading[1] = 0, heading[2] = dz / ground;
     if (speed > 30) speed = 30;
-    float along = (speed + 2.0f) / GAME_STEP, up = 5.0f / GAME_STEP;
+    int hold = __atomic_load_n(&holding, __ATOMIC_ACQUIRE);
+    float along = (speed + (hold ? 0.5f : 2.0f)) / GAME_STEP, up = (hold ? 1.5f : 5.0f) / GAME_STEP;
     *(volatile float *)(uintptr_t)(c->x[29] - 8) = along;
     *(volatile float *)(uintptr_t)(c->x[29] - 4) = up;
     rt_log("ragdoll: thrown at %.1f m/s", (double)(along * GAME_STEP));
@@ -156,4 +197,5 @@ __attribute__((constructor)) static void ragdoll_register(void) {
 #else
 int ragdoll_available(void) { return 0; }
 void ragdoll_request(void) {}
+void ragdoll_hold(int on) { (void)on; }
 #endif
