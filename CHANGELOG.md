@@ -96,6 +96,9 @@ The latest setup includes the features below. Each dated entry records what chan
   key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
   graphics card is full, and a mod's plugin gets another try when Windows has taken its memory address. Setup tries
   again after a compiler crash and recovers a build kit left half upgraded. Thanks to the TotK Recomp team.
+- **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
+  textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
+  and HDR is found on displays whose driver lists more than 64 picture formats.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
