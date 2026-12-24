@@ -15,7 +15,13 @@ typedef struct {
     double pos[3];
     double yaw, pitch, roll; // radians
     double fov_deg;          // 0 = game default, else 15..120
+    double seconds;          // how long the camera takes from here to the next key, 0 = what the whole path's time gives
+    int curve;               // FCP_*: how it travels there
 } FcKey;
+
+// The way from a key to the next. Smooth keeps the speed even through the keys, the next four are the usual curves
+// between two standing starts, and hold stays at the key and then cuts to the next.
+enum { FCP_SMOOTH, FCP_LINEAR, FCP_EASE_IN, FCP_EASE_OUT, FCP_EASE_BOTH, FCP_HOLD, FCP_CURVES };
 
 static inline double fcp_clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline double fcp_wrap(double target, double current) { return remainder(target - current, 2.0 * FCP_PI); }
@@ -90,6 +96,11 @@ typedef struct {
     int n;                                                // keys, 0 when there is no path
     double start[FCP_MAX_KEYS];                           // when the camera is at each key, 0..1
     double arc[FCP_MAX_KEYS - 1][FCP_PARTS + 1];          // share of a stretch's length reached after each piece of it
+    double metres[FCP_MAX_KEYS - 1];                      // that length
+    // The rest is fcp_sequence's:
+    double seconds;                                       // the whole path's time
+    int timed;                                            // a key has a time or a curve of its own
+    int even, ease;                                       // the settings the plan was made for
 } FcPlan;
 
 static inline void fcp_even_pos(const FcKey *keys, int n, int s, double t, double out[3]) {
@@ -109,7 +120,7 @@ static inline void fcp_even_pos(const FcKey *keys, int n, int s, double t, doubl
 }
 
 static inline void fcp_plan(const FcKey *keys, int n, double seconds, FcPlan *out) {
-    double metres[FCP_MAX_KEYS - 1], need[FCP_MAX_KEYS - 1], all = 0.0, sum = 0.0, gap[3];
+    double need[FCP_MAX_KEYS - 1], *metres = out->metres, all = 0.0, sum = 0.0, gap[3];
     int pauses = 0;
     out->n = n >= 2 && n <= FCP_MAX_KEYS ? n : 0;
     if (!out->n) return;
@@ -151,14 +162,38 @@ static inline double fcp_slope(double a, double ta, double b, double tb) {
     return fabs(m) > most ? copysign(most, a) : m;
 }
 
-// The pose at the share t (0..1) of an even path's time.
-static inline void fcp_even_eval(const FcKey *keys, const FcPlan *plan, double t, FcKey *out) {
-    int n = plan->n, s = 0;
-    if (!n) return;
+// The stretch the camera is on at the share t (0..1) of the path's time, and how much of its time (x) has passed.
+static inline int fcp_stretch(const FcPlan *plan, double t, double *x) {
+    int s = 0;
     t = fcp_clamp(t, 0.0, 1.0);
-    while (s < n - 2 && t >= plan->start[s + 1]) s++;
-    double len = plan->start[s + 1] - plan->start[s], x = len > 1e-12 ? fcp_clamp((t - plan->start[s]) / len, 0.0, 1.0) : 1.0;
+    while (s < plan->n - 2 && t >= plan->start[s + 1]) s++;
+    double len = plan->start[s + 1] - plan->start[s];
+    *x = len > 1e-12 ? fcp_clamp((t - plan->start[s]) / len, 0.0, 1.0) : 1.0;
+    return s;
+}
 
+// The slopes at the two ends of stretch s whose value changes at the rates d[1] on it, d[0] before it and d[2] after it,
+// over the times w. Next to a cut (FCP_HOLD) nothing carries over: the camera starts at speed and stops where it holds.
+static inline void fcp_ends(const FcKey *keys, const FcPlan *plan, int s, const double d[3], const double w[3], double m[2]) {
+    int n = plan->n, before = s > 0 && !(plan->timed && keys[s - 1].curve == FCP_HOLD), after = s + 2 < n;
+    m[0] = before ? fcp_slope(d[0], w[0], d[1], w[1]) : d[1];
+    m[1] = after ? fcp_slope(d[1], w[1], d[2], w[2]) : d[1];
+    if (!plan->timed) return;
+    if (after && keys[s + 1].curve == FCP_HOLD) m[1] = 0.0;
+    if (plan->ease && !s) m[0] = 0.0;
+    if (plan->ease && !after) m[1] = 0.0;
+}
+
+static inline double fcp_hermite(double x, double m1, double d, double m2) {
+    double x2 = x * x, x3 = x2 * x;
+    return (x3 - 2 * x2 + x) * m1 + (3 * x2 - 2 * x3) * d + (x3 - x2) * m2;
+}
+
+// The pose on stretch s with the share xp of its length behind it and its turn and zoom at xr; straight: those run
+// straight from key to key, for a curve that has its own easing in xr.
+static inline void fcp_even_at(const FcKey *keys, const FcPlan *plan, int s, double xp, double xr, int straight, FcKey *out) {
+    int n = plan->n;
+    double x = xp;
     const double *arc = plan->arc[s];
     int lo = 0, hi = FCP_PARTS;
     while (hi - lo > 1) {
@@ -167,9 +202,9 @@ static inline void fcp_even_eval(const FcKey *keys, const FcPlan *plan, double t
         else hi = mid;
     }
     double piece = arc[hi] - arc[lo];
-    fcp_even_pos(keys, n, s, (lo + (piece > 1e-12 ? fcp_clamp((x - arc[lo]) / piece, 0.0, 1.0) : 1.0)) / FCP_PARTS, out->pos);
+    fcp_even_pos(keys, n, s, (lo + (piece > 1e-12 ? fcp_clamp((x - arc[lo]) / piece, 0.0, 1.0) : 1.0)) / (double)FCP_PARTS, out->pos);
 
-    double x2 = x * x, x3 = x2 * x, v[4];
+    double v[4];
     for (int c = 0; c < 4; c++) {   // yaw, pitch, roll, zoom
         double d[3] = {0}, w[3] = {1, 1, 1}, from = 0.0;
         for (int i = 0; i < 3; i++) {
@@ -182,11 +217,96 @@ static inline void fcp_even_eval(const FcKey *keys, const FcPlan *plan, double t
             d[i] /= w[i];
             if (i == 1) from = c == 0 ? a->yaw : c == 1 ? a->pitch : c == 2 ? a->roll : fa;
         }
-        double m1 = s > 0 ? fcp_slope(d[0], w[0], d[1], w[1]) : d[1], m2 = s + 2 < n ? fcp_slope(d[1], w[1], d[2], w[2]) : d[1];
-        v[c] = from + w[1] * ((x3 - 2 * x2 + x) * m1 + (3 * x2 - 2 * x3) * d[1] + (x3 - x2) * m2);
+        double m[2] = {d[1], d[1]};
+        if (!straight) fcp_ends(keys, plan, s, d, w, m);
+        v[c] = from + w[1] * fcp_hermite(xr, m[0], d[1], m[1]);
     }
     out->yaw = remainder(v[0], 2.0 * FCP_PI);
     out->pitch = fcp_clamp(v[1], -FCP_PITCH_MAX, FCP_PITCH_MAX);
     out->roll = remainder(v[2], 2.0 * FCP_PI);
     out->fov_deg = keys[s].fov_deg <= 0.5 && keys[s + 1].fov_deg <= 0.5 ? 0.0 : fcp_clamp(v[3], FCP_FOV_MIN, FCP_FOV_MAX);
+}
+
+// The pose at the share t (0..1) of an even path's time.
+static inline void fcp_even_eval(const FcKey *keys, const FcPlan *plan, double t, FcKey *out) {
+    double x;
+    if (!plan->n) return;
+    int s = fcp_stretch(plan, t, &x);
+    fcp_even_at(keys, plan, s, x, x, 0, out);
+}
+
+// ---- Sequences: a path whose keys may have a time and a curve of their own.
+//
+// Without either, playback is what it always was: the plan above when the path is even, equal shares otherwise, and ease
+// bends the time of the whole path. As soon as one key has a time or a curve, every key is passed at its own second:
+// stretches without a time keep the seconds the whole path's time gives them, and ease only starts the first stretch and
+// ends the last one softly.
+static inline void fcp_sequence(const FcKey *keys, int n, double seconds, int even, int ease, FcPlan *out) {
+    out->timed = 0;
+    fcp_plan(keys, n, seconds, out);
+    out->seconds = seconds, out->even = even, out->ease = ease;
+    if (!out->n) return;
+    if (!even) for (int s = 0; s < n; s++) out->start[s] = s / (double)(n - 1);
+    for (int s = 0; s < n - 1; s++) out->timed |= keys[s].seconds > 0.0 || keys[s].curve != FCP_SMOOTH;
+    if (!out->timed) return;
+    double len[FCP_MAX_KEYS - 1], all = 0.0;
+    for (int s = 0; s < n - 1; s++) {
+        len[s] = keys[s].seconds > 0.0 ? keys[s].seconds : (out->start[s + 1] - out->start[s]) * seconds;
+        all += len[s];
+    }
+    out->seconds = all, out->start[0] = 0.0;
+    for (int s = 0; s < n - 1; s++) out->start[s + 1] = out->start[s] + len[s] / all;
+    out->start[n - 1] = 1.0;
+}
+
+// The pose at a second of the sequence.
+static inline void fcp_sequence_at(const FcKey *keys, const FcPlan *plan, double second, FcKey *out) {
+    if (!plan->n) return;
+    double t = fcp_clamp(second / plan->seconds, 0.0, 1.0), x;
+    if (!plan->timed) {
+        if (plan->ease) t = t * t * (3.0 - 2.0 * t);
+        if (plan->even) fcp_even_eval(keys, plan, t, out);
+        else fcp_eval(keys, plan->n, t, out);
+        return;
+    }
+    int s = fcp_stretch(plan, t, &x), curve = keys[s].curve;
+    double xp = x;
+    if (curve == FCP_SMOOTH) {
+        double d[3] = {0}, w[3] = {1, 1, 1}, m[2];
+        for (int i = 0; i < 3; i++) {
+            int k = s - 1 + i;
+            if (k < 0 || k + 1 >= plan->n) continue;
+            w[i] = fmax(plan->start[k + 1] - plan->start[k], 1e-9);
+            d[i] = (plan->even ? plan->metres[k] : 1.0) / w[i];
+        }
+        fcp_ends(keys, plan, s, d, w, m);
+        if (d[1] * w[1] > 1e-6) xp = fcp_clamp(fcp_hermite(x, m[0], d[1], m[1]) / d[1], 0.0, 1.0);
+    } else {
+        xp = curve == FCP_EASE_IN ? x * x : curve == FCP_EASE_OUT ? x * (2.0 - x) : curve == FCP_EASE_BOTH ? x * x * (3.0 - 2.0 * x)
+           : curve == FCP_HOLD ? (x >= 1.0 ? 1.0 : 0.0) : x;
+    }
+    if (plan->even) fcp_even_at(keys, plan, s, xp, curve == FCP_SMOOTH ? x : xp, curve != FCP_SMOOTH, out);
+    else fcp_eval(keys, plan->n, (s + xp) / (plan->n - 1), out);
+}
+
+// The second at which the camera passes key i.
+static inline double fcp_key_second(const FcPlan *plan, int i) {
+    if (!plan->n) return 0.0;
+    double u = plan->start[i < 0 ? 0 : i >= plan->n ? plan->n - 1 : i];
+    if (!plan->timed && plan->ease) u = 0.5 - sin(asin(fcp_clamp(1.0 - 2.0 * u, -1.0, 1.0)) / 3.0);   // where the bent time is u
+    return u * plan->seconds;
+}
+
+// A whole path moved by move metres and turned by turn radians about its root point: every key keeps its place among the
+// others, and its view turns along. The root moves too.
+static inline void fcp_move_path(FcKey *keys, int n, double root[3], const double move[3], double turn) {
+    double c = cos(turn), s = sin(turn);
+    for (int i = 0; i < n; i++) {
+        double x = keys[i].pos[0] - root[0], z = keys[i].pos[2] - root[2];   // yaw grows from +z toward +x
+        keys[i].pos[0] = root[0] + x * c + z * s + move[0];
+        keys[i].pos[1] += move[1];
+        keys[i].pos[2] = root[2] + z * c - x * s + move[2];
+        keys[i].yaw = remainder(keys[i].yaw + turn, 2.0 * FCP_PI);
+    }
+    for (int k = 0; k < 3; k++) root[k] += move[k];
 }

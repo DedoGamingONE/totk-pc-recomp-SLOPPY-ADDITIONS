@@ -173,11 +173,47 @@ More hotkeys work in flight. On a gamepad hold both triggers and press the butto
 | top face button | P | plays the path, or stops it where it is | `freecam_path_play_pad`, `freecam_path_play_key` |
 | D-pad right | V | goes to the next saved view | `freecam_view_next_pad`, `freecam_view_next_key` |
 | D-pad down | B | saves the view in the first empty slot, never over another one | `freecam_view_save_pad`, `freecam_view_save_key` |
+| D-pad left | L | locks on to the character in the middle of the picture, or goes back to Link | `freecam_lock_pad`, `freecam_lock_key` |
+| right stick click | O | starts recording the flight, or ends it | `freecam_flight_rec_pad`, `freecam_flight_rec_key` |
+| left stick click | I | plays the recorded flight, or stops it where it is | `freecam_flight_play_pad`, `freecam_flight_play_key` |
 
 The undo key also works with the free camera off, for the moment right after a teleport; *Undo teleport* on the Free
 camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
 falls is safe: he takes no fall damage for the three seconds after it. After a long way
 back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+
+*Lock on to a character* works on people, enemies, horses and other animals (not fish or insects) up to 150 m away that no wall hides, near the
+middle of the picture. Follow, aim, orbit, dolly zoom and automatic focus then work on that character; with follow and
+orbit off, the camera aims at it. *Aim height* moves the point it aims at. The lock ends when the character leaves the
+world or the free camera switches off.
+
+*Stop at walls and ground* (`freecam_walls`, off by default) uses the game's own collision, which exists only around
+Link: far away from him the camera still flies through everything. Water never stops it. Paths, saved views and recorded
+flights ignore it.
+
+A recorded flight (`freecam-flight.txt` next to `totk.exe`, one pose a line: seconds, x, y, z, yaw, pitch, roll, zoom)
+lasts up to five minutes and stays until you record the next one. It plays at the same place in the world, whatever
+follow, aim or orbit say. *Smooth the replay* evens it out without changing the recording. Runs of the input script
+steer all of this with `PATH lock`, `PATH record 1`, `PATH replay 1`, `PATH walls 1`, `PATH smooth 0.5` and
+`PATH status`, which logs the pose.
+
+Camera paths are edited on *F1 › Camera › Camera paths*. Each keyframe can have its own time to the next one and its own
+movement; without them the length of the whole path and *Even speed* decide, as before. Once one keyframe has either,
+every keyframe is passed at its own second, and *Ease in / out* softens only the start and the end. *Position* puts the
+camera at any second. *The whole path* moves and turns all keyframes about the root point, which is the middle of the
+path until you set it at Link or at the camera. A path file (`freecam-paths/*.path`) holds one keyframe a line: x, y,
+z, yaw, pitch, roll, zoom, seconds and movement (0 smooth, 1 even, 2 slow start, 3 slow stop, 4 both, 5 stay, then cut).
+Older files without the last two load as they are.
+
+*Actors on a path*, on the same page, gives an actor a copy of the path (`runtime/actor_path.c`). Record his path, give it
+to him, clear it, record the camera's own, and *Play* runs both together on one clock. *Play / stop the actors* runs them
+without the camera. The actor is moved along and looks where he travels, but he keeps his own animation and mind, so a
+standing actor glides. The paths are forgotten when he leaves the world or the game closes.
+
+*Pause the world* on the Free camera page, or `pause_key` and `pause_pad` on the Keybinds tab (both `none` by default),
+stops Link, enemies, physics, weather, effects and sound where they are. The free camera and the settings menu keep
+working, so you can fly around a moment and take its picture. Press it again and everything goes on from there. It is
+not there while the game pauses by itself (the inventory, a load, a film), and a teleport or a quick load ends it.
 
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
@@ -511,6 +547,12 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
+@<ms> PAUSE                                # as the pause key: the world stops, or goes on
+@<ms> GOTO <east> <north> <height>         # as Go on the Teleport page, in the minimap's numbers
+@<ms> PATH <step>                          # the camera path: add, clear, play [from to], stop, pause [0], seek <s>,
+                                           # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
+                                           # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
+                                           # for the actors': give spawned|link|middle, act
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

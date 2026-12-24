@@ -71,6 +71,25 @@ static struct {
 
 const VkSceneCam *vk_scene_camera(void) { return &S.cam; }
 
+// The camera for the overlay, which is drawn by another thread: a copy taken with take_camera while it is asked for
+static PlatMutex shared_lock = PLAT_MUTEX_INIT;
+static VkSceneCam shared_cam;
+static uint64_t shared_at, shared_asked;
+static int camera_shared(void) {
+    uint64_t at = __atomic_load_n(&shared_asked, __ATOMIC_RELAXED);
+    return at && plat_now_ns() - at < 1000000000ull;
+}
+
+int vk_scene_camera_share(VkSceneCam *out) {
+    uint64_t now = plat_now_ns();
+    __atomic_store_n(&shared_asked, now, __ATOMIC_RELAXED);
+    plat_mutex_lock(&shared_lock);
+    int ok = shared_cam.valid && now < shared_at + 200000000ull;
+    *out = shared_cam;
+    plat_mutex_unlock(&shared_lock);
+    return ok;
+}
+
 int vk_scene_needs_storage(void) {
     // Always request STORAGE_BIT on full-res B10G11R11 scene targets (checked against format features
     // in vk_texture.c) so live toggling of Photo-Mode DoF, GTAO, SSR/SSGI, and HWRT works without restart.
@@ -377,8 +396,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
                        "effects on it", S.scene.width, S.scene.height);
             }
             S.depth_new = 0;
-            // Motion blur needs the camera the plan below keeps, so it asks for that plan too
-            S.pending = (S.c4 != 0 && own_depth && (vk_scene_any_fx_active() || vk_mblur_wanted()));
+            // Motion blur and the enemy health display need the camera the plan below keeps, so they ask for that plan too
+            S.pending = (S.c4 != 0 && own_depth &&
+                         (vk_scene_any_fx_active() || vk_mblur_wanted() || camera_shared()));
             S.late_c4 = own_depth && vk_scene_any_late_active() ? S.c4 : 0;
             // Ray-traced sun shadows in the sunlight term and sky visibility in the ambient light (vk_hwrt.c
             // vk_hwrt_sunlight): traced now, between the half-size lighting pass and this composite, which reads
@@ -441,6 +461,11 @@ static void take_camera(const VkFrame *fr) {
     memcpy(S.cam.sun_world, fr->sun_world, sizeof S.cam.sun_world);
     S.cam.px = fr->px; S.cam.py = fr->py; S.cam.znear = fr->znear; S.cam.zfar = fr->zfar;
     S.cam.valid = 1;
+    if (camera_shared()) {
+        plat_mutex_lock(&shared_lock);
+        shared_cam = S.cam, shared_at = plat_now_ns();
+        plat_mutex_unlock(&shared_lock);
+    }
     if (!S.logged_cam && fabsf(S.cam.cam_world[0]) + fabsf(S.cam.cam_world[2]) > 1.0f) {
         S.logged_cam = 1;
         rt_log("vk_scene: world camera locked (pos=%.1f %.1f %.1f, fwd=%.2f %.2f %.2f, sun_w=%.2f %.2f %.2f)",
