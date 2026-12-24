@@ -208,7 +208,7 @@ def region_targets(words, resets=()):
 @dataclass
 class Table:
     """What a patch table says. Offsets are in their module; sets go by their index. What the Emitter takes from here is
-    part of the lift cache's key (recomp/gen.py chunk_key), and a new kind of line it reads has to go there too."""
+    in inputs_for, and so a new kind of line it reads has to go there."""
     sets: list = field(default_factory=list)           # [(name, variable in the environment, default)]
     ordered: set = field(default_factory=set)          # the sets the player orders
     sites: dict = field(default_factory=dict)          # {module: {offset: [(set, [word], original)]}} in file order; a
@@ -246,6 +246,13 @@ class Table:
 
         return {base + offset: [(k, [word(w, base + offset) for w in words]) for k, words, _ in choices]
                 for offset, choices in self.sites.get(name, {}).items()}
+
+    def inputs_for(self, name, base):
+        """What an Emitter (recomp/emit.py) gets from the table, by its arguments, and with it the key of the lift cache."""
+        return {'patched': self.for_module(name, base), 'picks': self.picks_for(name, base), 'codes': self.codes_for(name, base),
+                'spins': self.spins_for(name, base), 'hooks': self.hooks_for(name, base), 'hooks_off': self.hooks_off,
+                'origs': self.origs_for(name, base), 'tramps': self.trampolines_for(name, base),
+                'replaced': self.replaced_for(name, base)}
 
     def codes_for(self, name, base):
         """{address: [(set, new word)]}"""

@@ -185,7 +185,7 @@ def site_effect(mod, insn, others, a):
 
 class Emitter:
     """Writes the functions of one module. What it has beside the module changes the C, so all of it is in the key of the
-    lift cache (recomp/gen.py chunk_key), and a new input has to go there.
+    lift cache (recomp/liftcache.py ChunkKeys).
 
     starts: the function starts of the module
     patched: {address: [(set, [word])]}, its patched sites (this and the next ones: recomp/patches.py Table)
