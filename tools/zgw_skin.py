@@ -538,14 +538,16 @@ def _file_sha256(path: Path) -> str:
 
 def material_maps_key(src: Path, out: Path) -> str:
     tools = [_file_sha256(p) for p in (zgw_matmaps.__file__, zgw_outfit_maps.__file__,
-                                       txtg.__file__, imgops.__file__,
+                                       txtg.__file__, imgops.__file__, zgw_face.__file__,
                                        Path(zgw_matmaps.__file__).with_name("matl_index.py"))]
     skin_src = [[p.name, _file_sha256(p)] for p in sorted(src.glob("ZeldaV3_*.txtg"))]
     skin_out = [[p.name, _file_sha256(p)] for p in sorted(out.glob("ZeldaV3_*.txtg"))]
     armors = [[p.name, _file_sha256(p)]
               for p in sorted(src.glob("Armor_*.txtg"))
               if "_Alb" in p.name or p.name.endswith("_Spm.txtg")]
-    payload = json.dumps([tools, skin_src, skin_out, armors, np.__version__, sys.version]).encode()
+    models = [[p.name, _file_sha256(p)] for names in (zgw_matmaps.FACE_MODELS, zgw_matmaps.BODY_MODELS)
+              for p in zgw_matmaps.models([out, src], names)]
+    payload = json.dumps([tools, skin_src, skin_out, armors, models, np.__version__, sys.version]).encode()
     return hashlib.sha256(payload).hexdigest()
 
 

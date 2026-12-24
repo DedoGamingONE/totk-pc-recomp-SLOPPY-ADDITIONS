@@ -580,10 +580,37 @@ class MaterialMaps(unittest.TestCase):
         for px in (face, body):
             self.assertEqual(px.shape, (1024, 1024, 4))
             self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 31), round(7 * 255 / 31)})
-            gloss = np.rint(px[..., 1].astype(np.float32) * 7 / 255)
-            self.assertGreaterEqual(gloss.min(), 1)
-            self.assertAlmostEqual(float(np.median(gloss)), 3, delta=1)
+            self.assertEqual(set(np.unique(px[..., 2:]).tolist()), {255})        # blue: green is in fine steps
+            rough = 0.73 - 0.39 * px[..., 1].astype(np.float32) / 255
+            self.assertAlmostEqual(float(np.median(rough)), 0.62, delta=0.03)    # skin
+            self.assertGreater(float(rough.max() - rough.min()), 0.04)
         self.assertGreater(int((face[..., 0] == round(7 * 255 / 31)).sum()), 1000)   # ears and nose wings
+
+    def test_areas_blend_across_a_cut_in_the_texture(self):
+        """Two islands far apart in the texture that meet on the body read one value where they meet, though each is
+        an area of its own; and a hand without a model keeps its value."""
+        import zgw_matmaps as m
+        n = m.N
+        p = np.array([[.1, 0, 0], [.2, 0, 0], [.2, .1, 0], [.1, .1, 0], [.2, .2, 0], [.1, .2, 0]])
+        uv = np.array([[100, 100], [400, 100], [400, 400], [100, 400],      # the lower square, its top edge at v 400
+                       [600, 600], [900, 600], [900, 900], [600, 900]], float)   # the upper one, that edge at v 600
+        place = p[[0, 1, 2, 3, 3, 2, 4, 5]]
+        on, at, area = np.zeros((n, n), bool), np.zeros((n, n, 3), np.float32), np.zeros((n, n), np.float32)
+        m.draw_places(place, uv, np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]]), on, at, area)
+        self.assertEqual(int(on.sum()), 2 * 300 * 300)
+        self.assertAlmostEqual(float(area.sum()), 0.02, places=5)
+        square = lambda x, y, w: [x, y, x + w, y, x + w, y + w, x, y + w]
+        regions = {1: [square(100, 100, 297)], 2: [square(600, 603, 297)], 3: [square(100, 700, 100)]}   # short of the cut
+        gloss = {1: 10.0, 2: 14.0, 3: 18.0}
+        g = m.gloss_of(regions, gloss, [((), 0.008, 12.0)], m.Surface(on, at, area))
+        np.testing.assert_allclose(g[399, 110:390], g[600, 610:890], atol=0.1)
+        self.assertAlmostEqual(float(g[399, 250]), 12.0, delta=0.2)      # half way between the areas
+        self.assertAlmostEqual(float(g[150, 250]), 10.0, delta=0.05)
+        self.assertAlmostEqual(float(g[850, 750]), 14.0, delta=0.05)
+        self.assertLess(float(np.abs(np.diff(g[100:400, 250])).max()), 0.1)
+        self.assertAlmostEqual(float(g[750, 150]), 18.0, delta=0.01)
+        flat = m.gloss_of(regions, gloss, [((), 0.008, 12.0)], None)     # without the models: the step stays
+        self.assertGreater(abs(float(flat[399, 250] - flat[600, 750])), 3)
 
 
 class InstallerStep(unittest.TestCase):
