@@ -28,7 +28,7 @@ See the [settings gallery](settings-gallery.md) for examples of exact values, ca
 | Color            | What the row under    |                                           |
 |                  | the cursor does.      |                                           |
 +------------------------------------------+-------------------------------------------+
-| PgUp PgDn page   X default   Y more   hold H see the game        [ Back to the game ]|
+| PgUp PgDn page   X default   Y more   [ Back to the game ] [ Restart ] [ Quit game ] |
 +--------------------------------------------------------------------------------------+
 ```
 
@@ -49,7 +49,7 @@ stick move between rows, left and right step a value (hold to speed up), and `Es
 | [Companion](settings-menu/companion.md) | [Companion app](settings-menu/companion.md#companion-app) · [Live map](settings-menu/companion.md#live-map) |
 | [System](settings-menu/system.md) | [Sound](settings-menu/system.md#sound) · [Language](settings-menu/system.md#language) · [Menu look](settings-menu/system.md#menu-look) · [General](settings-menu/system.md#general) · [Problem reports](settings-menu/system.md#problem-reports) · [Advanced](settings-menu/system.md#advanced) |
 
-8 tabs, 39 pages, 445 settings. Cheats shows the cheats of the installed cheat file and Installed mods the installed
+8 tabs, 39 pages, 447 settings. Cheats shows the cheats of the installed cheat file and Installed mods the installed
 mods, so both depend on what is installed rather than on the source. Rows that only do something (a button, a list to
 load from) have no ini key and are not listed here.
 

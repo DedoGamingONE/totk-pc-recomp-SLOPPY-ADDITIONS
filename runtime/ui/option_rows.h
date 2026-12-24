@@ -165,4 +165,6 @@ void opt_host_words(const char *shown, const char *hidden, const char *more, con
 const char *opt_host_word(int hidden);
 // The row the strip shows while the menu is held out of view: its name and value.
 void opt_host_current(const char **name, const char **value);
+// True when the row under the cursor takes a typed value.
+bool opt_host_typable(void);
 int opt_restarts_due(void);                   // settings changed that only the next start reads
