@@ -10,6 +10,7 @@ path may be a JSON double-quoted string to preserve spaces, `#` and escaped char
   spin <module> <head> <back-edge> [<back-edge> ...]
 
   hook <module> <function> [<function> ...]
+  hook none
 
   plugin <set> <module> <text sha256> <image>
   expect <set> <module> <offset> <old> <new>
@@ -126,6 +127,9 @@ A `hook` line names guest functions (module offsets of function starts; gen.py s
 entry the runtime watches: their lifted C starts with FN_ENTER (runtime/cpu.h), a load of g_fnprof and a predicted
 branch to fnprof_hit while the runtime sets it. A table with hook lines puts FN_ENTER into these functions only; a table
 without any keeps it in every function, as does gen.py --fn-enter-all (a whole-game function-entry profile).
+`hook none`, for a version whose runtime watches no function, takes the check out of every function and leaves
+FN_ENTER_OFF (runtime/cpu.h) in its place: no instructions, but the branch shape an execution profile trained with the
+check knows the functions by (docs/pgo.md).
 """
 import json
 from pathlib import Path
@@ -161,6 +165,7 @@ class Table:
         self.page = page
         self.spins = spins or {}   # {module: {back-edge offset: head offset}}
         self.hooks = hooks or {}   # {module: {function offset}}; empty: FN_ENTER in every function
+        self.hooks_off = False     # `hook none`: FN_ENTER_OFF in every function
         self.ordered = set(ordered)
         # {module: {'set', 'sha256', 'image', 'expect': [(module, offset, old, new)] (old and new None for `* *`),
         #  'stubs': {offset},
@@ -249,7 +254,7 @@ class Table:
     def hooks_for(self, name, base):
         """The absolute addresses of the module's hooked functions, or None when the table has no hook line at all
         (FN_ENTER in every function)."""
-        if not self.hooks:
+        if not self.hooks and not self.hooks_off:
             return None
         return {base + o for o in self.hooks.get(name, ())}
 
@@ -282,6 +287,7 @@ def load(path, mods, native=None):
     """Table from a patch file; mods is layout() output [(name, base, size)]. native: (name, text) of a second table read
     after it, the replacements of gen.py --native; path may then be None."""
     sets, index, sites, spins, hooks, ordered, plugins, entries, codes = [], {}, {}, {}, {}, set(), {}, {}, {}
+    hooks_off = False
     bases = {n: (b, s) for n, b, s in mods}
     replaces, build_ids = [], {}
     texts = [(path, Path(path).read_text(encoding='utf-8'), False)] if path is not None else []
@@ -372,6 +378,8 @@ def load(path, mods, native=None):
             build_ids[f[1]] = f[2].lower()
         elif f[0] == 'replace' and len(f) in (7, 8):
             replaces.append(replace_line(f, where, index, bases, replaces, ours))
+        elif f == ['hook', 'none']:
+            hooks_off = True
         elif f[0] == 'hook' and len(f) >= 3:
             if f[1] not in bases:
                 raise PatchError(f'{where}: module {f[1]} not in the layout')
@@ -383,7 +391,10 @@ def load(path, mods, native=None):
     nxt = min((b for _, b, _ in mods if b > base), default=None)
     if nxt is not None and page + PAGE > nxt:
         raise PatchError(f'no room for the patch page after main ({page:#x})')
+    if hooks and hooks_off:
+        raise PatchError(f'{path}: `hook none` beside a hooked function')
     table = Table(sets, sites, page, spins, hooks, ordered, plugins, entries)
+    table.hooks_off = hooks_off
     table.bases = {n: b for n, (b, _) in bases.items()}
     table.codes = codes
     table.replaces, table.build_ids = replaces, build_ids

@@ -42,7 +42,7 @@ the input; a chunk whose text did not change is not rewritten and keeps its mtim
 A chunk is not lifted again when its inputs did not change. Its text depends only on the generator (recomp/*.py,
 GENERATED_MARKER, the Emitter options), the module (its file, its base, and the function starts discovered from it),
 the chunk's number and functions, and the patch sites, spin waits and function hooks inside the chunk's address
-range (and whether the patch table has hooks at all): the per-module caches of recomp/jumptables.py are derived from
+range (and whether the patch table has hooks at all, or `hook none`): the per-module caches of recomp/jumptables.py are derived from
 the module's bytes and base, and its per-function state is reset for each function. The SHA-256 of all of these is the chunk's key. <mod>/lift_cache.json records the key of each chunk
 with the SHA-256, size and mtime of the file it wrote and the results the manifest and folded.txt need, under a
 digest of the entry. A chunk whose entry is intact, whose key matches and whose file still has that size, mtime and
@@ -416,7 +416,7 @@ class Emitter:
 
     def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None,
                  v_locals=vlocals.LOCALS, v_trust=False, hooks=None, fn_enter_all=False, picks=None, origs=None,
-                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None):
+                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None, hooks_off=False):
         self.mod = mod
         # gen.py --plt-direct: {PLT stub start: the function its JUMP_SLOT resolves to} (plt_bindings); the option
         # itself only keys the lift (generator_key)
@@ -446,10 +446,17 @@ class Emitter:
         self.v_trust = v_trust     # with v_locals: V8-V15 are not reloaded after a call
         # Functions that start with FN_ENTER (recomp/patches.py `hook`): None is every function
         self.hooks = None if fn_enter_all else hooks
+        self.hooks_off = hooks_off     # `hook none`: FN_ENTER_OFF in the functions without FN_ENTER
         self.uses_patches = False
         self.uses_picks = False
         self.stats = Counter()
         self.unsupported = Counter()
+
+    def enter(self, entry):
+        """The entry watch of the function at entry: lines after its head (recomp/patches.py `hook`)."""
+        if self.hooks is None or entry in self.hooks:
+            return [f'    FN_ENTER({hx(entry)});']
+        return ['    FN_ENTER_OFF;'] if self.hooks_off else []
 
     def scan(self, insns, entry, end):
         """Labels and jump tables of one function: {pc: sorted targets} for resolved tables, 'all' for an
@@ -673,11 +680,12 @@ class Emitter:
         text, head = '\n'.join(lines), fn_head(fname(entry))
         if head not in text:
             raise patches.PatchError(f'{entry:#x}: no function head to rename for its replacement')
-        enter = f'    FN_ENTER({hx(entry)});\n'
-        watched = enter in text
+        enter = ''.join(line + '\n' for line in self.enter(entry))
+        if enter not in text:
+            raise patches.PatchError(f'{entry:#x}: no entry watch to move for its replacement')
         text = text.replace(enter, '', 1).replace(head, fn_head(f'fr_{entry:x}'), 1)
         return (f'void fr_{entry:x}(Cpu *c);\nvoid rb_{entry:x}(Cpu *c);\nvoid {fname(entry)}(Cpu *c) {{\n'
-                f'{enter if watched else ""}'
+                f'{enter}'
                 f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(c);\n'
                 f'    {MUSTTAIL} fr_{entry:x}(c);\n}}\n{text}'), refs
 
@@ -743,8 +751,7 @@ class Emitter:
             self.stats['external_branches'] += 1
             return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(c);'
 
-        enter = ([f'    FN_ENTER({hx(entry)});'] if (self.hooks is None or entry in self.hooks) and self.copying is None
-                 else [])
+        enter = self.enter(entry) if self.copying is None else []
         if self.copying is None and entry in self.copies:
             # the copies with a plugin's new code (recomp/patches.py `code`): the first set that is on runs its own
             enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(c); }}'
@@ -937,8 +944,7 @@ class Emitter:
         else:
             self.stats['external_calls'] += 1
             call = f'    c->pc = {hx(target)}; rt_dispatch(c);'
-        enter = [f'    FN_ENTER({hx(entry)});'] if self.hooks is None or entry in self.hooks else []
-        return ([f'void {fname(entry)}(Cpu *c) {{', *enter,
+        return ([f'void {fname(entry)}(Cpu *c) {{', *self.enter(entry),
                  f'    c->x[16] = {hx(slot)};',                 # adrp x16, slot page; add x16, x16, #lo
                  f'    uint64_t cont = lda64(c->x[16]);',       # ldar x30, [x16]: the continuation the init left
                  f'    c->x[30] = cont;',
@@ -1049,6 +1055,7 @@ def _emitter(name):
                                            _W['patches'].for_module(name, base),
                                            spins=_W['patches'].spins_for(name, base),
                                            hooks=_W['patches'].hooks_for(name, base),
+                                           hooks_off=_W['patches'].hooks_off,
                                            picks=_W['patches'].picks_for(name, base),
                                            origs=_W['patches'].origs_for(name, base),
                                            codes=_W['patches'].codes_for(name, base),
@@ -1198,11 +1205,11 @@ def code_copies(codes, starts):
 
 
 def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook_addrs, picks=None, origs=None,
-              codes=None, tramps=None, plt=None, replaced=None):
+              codes=None, tramps=None, plt=None, replaced=None, hooks_off=False):
     """Key of one chunk: its module, number (in its header) and functions, and the patch sites (set index and
     replacement words, @page resolved, so the patch page is in them), the pick index and values of its contested
     sites, spin waits and hooked functions inside its address range; hook_addrs None (FN_ENTER in every function) keys
-    apart from an empty list. Every input of the chunk text that is not in generator_key or module_key must be added
+    apart from an empty list, and hooks_off (FN_ENTER_OFF) from both. Every input of the chunk text that is not in generator_key or module_key must be added
     here, with a case in tests/lift_cache_test.py."""
     lo, hi = fns[0][0], fns[-1][1]
     in_chunk = in_span(site_addrs, lo, hi)
@@ -1226,6 +1233,8 @@ def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook
     ours = [[a, replaced[a]] for a in in_span(sorted(replaced or ()), lo, hi)]
     if ours:   # none: the key it had before `replace` lines
         parts.append(['replace', ours])
+    if hooks_off:
+        parts.append('hook none')
     return _key(*parts)
 
 
@@ -1539,7 +1548,8 @@ def main():
     write_replacements(args.out, table, native, args.replace_check, files, paths, starts_abs, plt, opts)
     for est_sum, name, number, path, fns, kargs in pending_keys:
         tasks.append((est_sum, (name, number, path, fns, chunk_key(*kargs, plt=plt.get(name),
-                                                                          replaced=info[name]['replaced']))))
+                                                                          replaced=info[name]['replaced'],
+                                                                          hooks_off=table.hooks_off))))
 
     # Largest chunks first, so the pool does not end on a long tail.
     tasks.sort(key=lambda t: -t[0])

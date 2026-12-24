@@ -293,7 +293,8 @@ class LiftCache(unittest.TestCase):
     def test_hooks_are_in_the_key(self):
         """No hook line: FN_ENTER in every function. The first hook line takes it out of every other function, so
         every chunk is lifted; one more hooked function lifts only its chunk; --fn-enter-all puts it back everywhere;
-        a hook on an address that is no function start stops the lift."""
+        `hook none` leaves FN_ENTER_OFF in every function, and no hook line may stand beside it; a hook on an address that
+        is no function start stops the lift."""
         fn_enter = lambda: ['FN_ENTER(' in self.chunk(n).read_text() for n in range(3)]  # noqa: E731
         self.gen(patch_file(MOV_W8_200))
         self.assertEqual(fn_enter(), [True, True, True])
@@ -305,6 +306,15 @@ class LiftCache(unittest.TestCase):
         self.assert_like_fresh(patch_file(MOV_W8_200, hooks=[G, H]))
         self.assertEqual(self.gen(patch_file(MOV_W8_200, hooks=[G]), 'gen', '--fn-enter-all')['chunks_reused'], 0)
         self.assertEqual(fn_enter(), [True, True, True])
+        none = patch_file(MOV_W8_200) + 'hook none\n'
+        self.assertEqual(self.gen(none)['chunks_reused'], 0)
+        self.assertEqual(fn_enter(), [False, False, False])
+        self.assertTrue(all('    FN_ENTER_OFF;\n' in self.chunk(n).read_text() for n in range(3)))
+        self.assert_like_fresh(none)
+        self.assertEqual(self.gen(patch_file(MOV_W8_200, hooks=[G]))['chunks_reused'], 0)
+        self.assertTrue(all('FN_ENTER_OFF' not in self.chunk(n).read_text() for n in range(3)))
+        with self.assertRaisesRegex(patches.PatchError, 'hook none'):
+            patches.load(None, [('main', 0x10000, 0x6000)], ('test', 'hook none\nhook main 0\n'))
         p = self.d / 'patches.txt'
         p.write_text(patch_file(MOV_W8_200, hooks=[G + 4]))
         r = subprocess.run([sys.executable, str(ROOT / 'recomp' / 'gen.py'), '--exefs', str(self.d / 'exefs'),

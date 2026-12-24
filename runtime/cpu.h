@@ -123,6 +123,11 @@ typedef uint8_t __attribute__((may_alias)) u8a;
 extern volatile int g_fnprof;
 void fnprof_hit(uint64_t addr, uint64_t lr, uint64_t x0);
 #define FN_ENTER(a) do { if (__builtin_expect(g_fnprof, 0)) fnprof_hit(a, c->x[30], c->x[0]); } while (0)
+// In place of FN_ENTER for a table with `hook none`: no instructions. clang's execution profile knows a function by a
+// hash of its branches, counted before the optimiser folds this one away (the size of what c points to is never known),
+// so a profile trained with FN_ENTER in every function still fits. After a retrain (docs/pgo.md) this may be empty.
+#define FN_ENTER_OFF \
+    do { if (__builtin_expect(__builtin_object_size(c, 0) != (size_t)-1, 0)) __asm__ volatile(""); } while (0)
 
 #define LD8(a)  (*(const u8a *)(uintptr_t)(a))
 #define LD16(a) (*(const u16u *)(uintptr_t)(a))
