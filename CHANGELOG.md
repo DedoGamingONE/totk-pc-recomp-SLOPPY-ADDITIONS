@@ -99,6 +99,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
+- **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
+  mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
+  description. When two patches change the same file, the one shown first is used and the log says so.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
