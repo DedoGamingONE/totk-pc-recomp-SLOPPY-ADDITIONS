@@ -96,6 +96,9 @@ The latest setup includes the features below. Each dated entry records what chan
   key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
   graphics card is full, and a mod's plugin gets another try when Windows has taken its memory address. Setup tries
   again after a compiler crash and recovers a build kit left half upgraded. Thanks to the TotK Recomp team.
+- **Placed objects finish fading in above 63 fps (1.4.3):** one more place where the game added 2.1 x the frame time, cut to a
+  whole number, to an object's opacity. Above about 63 fps that is 0, so the object could stay see-through or invisible until a
+  slower frame. The other four places were fixed before.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
