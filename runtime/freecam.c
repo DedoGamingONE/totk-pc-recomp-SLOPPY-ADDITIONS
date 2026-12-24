@@ -31,6 +31,7 @@
 
 #include "actor_path.h"
 #include "actors.h"
+#include "bench_flight.h"
 #include "cfg.h"
 #include "first_person.h"
 #include "freecam_flight.h"
@@ -166,6 +167,7 @@ int freecam_state(void) { return (int)(__atomic_load_n(&generation, __ATOMIC_ACQ
 int freecam_hide_hud_active(void) {
     if (screenshot_hides_hud()) return 1;   // a screenshot about to be taken (TOTK_SCREENSHOT_HIDE_HUD)
     if (menu_cam_hides_hud()) return 1;      // the settings menu's camera shows Link (TOTK_MENU_CAM_HIDE_HUD)
+    if (bench_flight_active()) return 1;
     FcCfg s = read_fc_cfg();
     if (s.hide_hud == 2) return 1;
     if (__atomic_load_n(&hud_hidden, __ATOMIC_ACQUIRE)) return 1;
@@ -823,6 +825,18 @@ static void step(Cpu *c, uint64_t now, int state, const double game_eye[3], cons
     if (dt > STEP_MAX_S) dt = STEP_MAX_S;
 
     FcCfg cfg = read_fc_cfg();
+    if (bench_flight_active()) {   // a benchmark flight: its own pose, none of the player's settings or input
+        double pos[3], yaw, pitch;
+        if (bench_flight_pose(pos, &yaw, &pitch)) {
+            memcpy(fc.pos, pos, sizeof fc.pos);
+            memcpy(fc.t_pos, pos, sizeof fc.t_pos);
+            fc.yaw = fc.t_yaw = yaw, fc.pitch = fc.t_pitch = pitch;
+            fc.roll = fc.t_roll = 0;
+            fc.fov_deg = fc.t_fov_deg = 0;
+            fc.orbit_active = 0;
+        }
+        return;
+    }
     double fov0 = fc.t_fov_deg > 0.5 ? fc.t_fov_deg : fc.game_fov_deg;
     sync_cfg_sliders(&cfg);
 
@@ -1067,7 +1081,7 @@ static void step(Cpu *c, uint64_t now, int state, const double game_eye[3], cons
 static void drive(uint64_t cam, int idx, uint64_t now) {
     double d[3], target[3], sway[6] = {0}, eye[3];
     FcCfg cfg = read_fc_cfg();
-    double amount = cfg.sway;
+    double amount = bench_flight_active() ? 0.0 : cfg.sway;
     if (amount > 0.0) fcm_sway(now * 1e-9, amount, sway);   // on top of the pose, which stays as it was flown
     double roll = fc.roll + sway[2];
     dir_from(fc.yaw + sway[0], fc.pitch + sway[1], d);
@@ -1227,6 +1241,11 @@ static int warp_move(Cpu *c, uint64_t fn, uint64_t actor, const float to[3]) {
     return 1;
 }
 
+void freecam_put_link(Cpu *c, const float to[3]) {
+    uint64_t fn = force_set_matrix(), actor = frame_player_actor();
+    if (fn && actor) warp_move(c, fn, actor, to);
+}
+
 static void warp_locked(Cpu *c) {
     uint64_t fn = force_set_matrix(), actor = frame_player_actor();
     if (!fn || !actor) {
@@ -1330,6 +1349,7 @@ __attribute__((constructor)) static void freecam_register(void) {
 }
 #else
 int freecam_available(void) { return 0; }
+void freecam_put_link(Cpu *c, const float to[3]) { (void)c, (void)to; }
 void freecam_warp_guest(Cpu *c) { (void)c; }
 void freecam_cycle(void) {}
 void freecam_set_state(int state) { (void)state; }

@@ -230,6 +230,19 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Problem reports hide more:** the Ctrl+F8 report now also takes out the game folder, your home folder, key files,
   32-digit hex values and e-mail addresses, as the Companion's report does. The Companion's report now also takes out the
   computer name.
+- **Exact time, faster days, climate and clouds** (*F1 › Game › Cheats*, World): pick the minute as well as the hour,
+  let a day last a half to a thirtieth of its length, give all of Hyrule one region's climate (*Dark woods* turns the
+  sky black), and swap the pattern of the clouds (`world_time_min`, `cheat_day_length`, `world_climate`,
+  `world_clouds`). *Day length* 2x to 4x now lengthens days by that much at any frame rate; at 60 fps they used to last
+  half as long as shown.
+- **Camera speed per direction:** left/right and up/down each have a slider under *F1 › Camera*, for the stick and the
+  mouse (`cam_speed_x`, `cam_speed_y`).
+- **Map cursor speed:** a slider under *F1 › Controls* for how fast the stick moves over the map (`map_cursor_speed`).
+- **Lens flare strength:** 0 to 300 % of the game's own, under *F1 › Graphics › Effects* (`lens_flare`).
+- **Frame limits for menus and cutscenes:** a lower limit while the inventory or map is open, and one for cutscenes, for
+  example 30 fps as on the Switch (*F1 › Graphics › Frame rate*, `menu_fps`, `cutscene_fps`).
+- **Benchmark flight:** the camera flies the same path over Kakariko Village, Lookout Landing and a Faron forest at
+  10:00 under a clear sky and writes a benchmark report for each, once or over and over (*F1 › Graphics › Frame rate*).
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).

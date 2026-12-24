@@ -60,6 +60,7 @@ extern "C" {
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
+#include "bench_flight.h"
 #include "cheats.h"
 #include "update.h"
 #include "companion.h"
@@ -1615,6 +1616,12 @@ static void tab_performance(float scale) {
         const char *names[] = {menu_text(UI_MENU_BG_FPS_OFF), "10 FPS", "15 FPS", "20 FPS", menu_text(UI_MENU_FPS_30)};
         opt_choice_list("TOTK_BG_FPS", UI_MENU_BG_FPS, vals, names, 5, UI_MENU_BG_FPS_DESC);
     }
+    {   // the frame limits of menus and cutscenes (fps_scene.c)
+        static const char *const vals[] = {"0", "30", "45", "60", "90", "120"};
+        const char *names[] = {menu_text(UI_MENU_FPS_SAME), menu_text(UI_MENU_FPS_30), "45 FPS", "60 FPS", "90 FPS", "120 FPS"};
+        opt_choice_list("TOTK_MENU_FPS", UI_MENU_MENU_FPS, vals, names, 6, UI_MENU_MENU_FPS_DESC);
+        opt_choice_list("TOTK_CUTSCENE_FPS", UI_MENU_CUTSCENE_FPS, vals, names, 6, UI_MENU_CUTSCENE_FPS_DESC);
+    }
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
     opt_choice("TOTK_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
 
@@ -1646,6 +1653,20 @@ static void tab_performance(float scale) {
                          menu_text(UI_MENU_BENCH_RUN_DESC), false) == 2) {
             menu_bench_toggle();
         }
+    }
+    if (bench_flight_supported()) {   // bench_flight.c
+        static const char *const places[] = {"all", "kakariko", "lookout-landing", "faron-forest"};
+        const char *names[] = {menu_text(UI_MENU_BENCH_FLIGHT_ALL), menu_text(UI_BENCH_PLACE_KAKARIKO),
+                               menu_text(UI_BENCH_PLACE_LANDING), menu_text(UI_BENCH_PLACE_FOREST)};
+        opt_choice_list("TOTK_BENCH_FLIGHT", UI_MENU_BENCH_FLIGHT, places, names, 4, UI_MENU_BENCH_FLIGHT_DESC);
+        opt_toggle("TOTK_BENCH_LOOP", UI_MENU_BENCH_LOOP, UI_MENU_BENCH_LOOP_DESC);
+        char now[128];
+        bench_flight_status(now, sizeof now);
+        if (opt_text_row("##bench_flight", menu_text(UI_MENU_BENCH_FLIGHT_RUN),
+                         *now ? now : menu_text(UI_MENU_BENCH_FLIGHT_START), nullptr,
+                         menu_text(UI_MENU_BENCH_FLIGHT_RUN_DESC), false) == 2 &&
+            bench_flight_toggle() && !*now)
+            set_open(0);   // the menu would stand in the pictures
     }
     opt_end();
 }
@@ -1779,6 +1800,8 @@ static void tab_lighting(float scale) {
     if (cfg_double("TOTK_MOTION_BLUR") > 0)
         opt_toggle("TOTK_MOTION_BLUR_OBJECTS", UI_MENU_MOTION_BLUR_OBJECTS, UI_MENU_MOTION_BLUR_OBJECTS_DESC);
     opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
+    if (!cfg_bool("TOTK_HIDE_LENS_FLARE"))
+        opt_slider("TOTK_LENS_FLARE", UI_MENU_LENS_FLARE, 0, 300, UI_MENU_LENS_FLARE_DESC, 10, "%.0f %%");
     rows_picture();
 
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
@@ -2419,6 +2442,8 @@ static void tab_camera(float scale) {
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
     opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
+    opt_slider("TOTK_CAM_SPEED_X", UI_MENU_CAM_SPEED_X, 0.1f, 3, UI_MENU_CAM_SPEED_X_DESC, 0.05f, "%.2fx");
+    opt_slider("TOTK_CAM_SPEED_Y", UI_MENU_CAM_SPEED_Y, 0.1f, 3, UI_MENU_CAM_SPEED_Y_DESC, 0.05f, "%.2fx");
 
     if (menu_cam_available()) {
         opt_group(UI_MENU_GRP_MENU_CAM);
@@ -3760,6 +3785,7 @@ static void rows_sticks(void) {
     opt_slider("TOTK_RSTICK_DEADZONE", UI_MENU_RSTICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%",
                pad ? stick_note[1] : nullptr, "TOTK_STICK_DEADZONE");
     opt_slider("TOTK_STICK_SENS", UI_MENU_STICK_SENS, 0.1f, 3, UI_MENU_STICK_SENS_DESC, 0.05f, "%.2f");
+    opt_slider("TOTK_MAP_CURSOR_SPEED", UI_MENU_MAP_CURSOR_SPEED, 0.25f, 4, UI_MENU_MAP_CURSOR_SPEED_DESC, 0.05f, "%.2fx");
 }
 
 // Controls: how the devices behave, the controller first (layout, prompts, sticks, motion, rumble), then the mouse.

@@ -92,6 +92,8 @@ static const char *const known[] = {
     "AUTO_UPDATE",
     "BACKGROUND_WINDOW",
     "BARRIER_MERGE",
+    "BENCH_FLIGHT",
+    "BENCH_LOOP",
     "BG_FPS",
     "BG_MUTE",
     "BIND_A",
@@ -126,6 +128,8 @@ static const char *const known[] = {
     "BIND_ZR",
     "BLOCK_VIEWS_2D",
     "BLOCK_VIEWS_3D",
+    "CAM_SPEED_X",
+    "CAM_SPEED_Y",
     "CEL_SHADING",
     "CHEAT_ALWAYS_RUN",
     "CHEAT_AMIIBO",
@@ -301,6 +305,7 @@ static const char *const known[] = {
     "CRIT",
     "CRIT_OUT",
     "CURSOR_KEY",
+    "CUTSCENE_FPS",
     "DAMAGE_METER",
     "DAMAGE_TAKEN",
     "DEMOTE",
@@ -597,6 +602,7 @@ static const char *const known[] = {
     "KSPIN_US",
     "KWORK",
     "LANG",
+    "LENS_FLARE",
     "LIB_PREBUILD",
     "LIB_PREBUILD_KEEP",
     "LIB_PREBUILD_THREADS",
@@ -609,6 +615,7 @@ static const char *const known[] = {
     "LOD_STEADY",
     "LSTICK_DEADZONE",
     "MAP_CLICK",
+    "MAP_CURSOR_SPEED",
     "MAP_TRAVEL",
     "MAP_TRAVEL_DEBUG",
     "MAP_TRAVEL_HEIGHT",
@@ -636,6 +643,7 @@ static const char *const known[] = {
     "MENU_CURSOR_LOG",
     "MENU_FONT",
     "MENU_FONT_FONTCONFIG",
+    "MENU_FPS",
     "MENU_LANG",
     "MENU_SPLIT",
     "MENU_TEST",
@@ -972,6 +980,8 @@ static const char *const known[] = {
     "WB_MERGE",
     "WINDOW_SIZE",
     "WORLD_BLOOD_SKY",
+    "WORLD_CLIMATE",
+    "WORLD_CLOUDS",
     "WORLD_LIGHTS",
     "WORLD_LIGHTS_DEBUG",
     "WORLD_LIGHT_BRIGHTNESS",
@@ -983,6 +993,7 @@ static const char *const known[] = {
     "WORLD_STATE_LOG",
     "WORLD_TIME",
     "WORLD_TIME_HOLD",
+    "WORLD_TIME_MIN",
     "WORLD_WEATHER",
     "XLATE",
     "XLATE_ID",
@@ -998,6 +1009,10 @@ static const struct { const char *key, *section; } sections[] = {
     {"FPS_LIMIT", "frame rate"},
     {"FPS60", "frame rate"},
     {"BG_FPS", "frame rate"},
+    {"MENU_FPS", "frame rate"},
+    {"BENCH_FLIGHT", "frame rate"},
+    {"BENCH_LOOP", "frame rate"},
+    {"CUTSCENE_FPS", "frame rate"},
     {"FRAME_QUEUE", "frame rate"},
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
@@ -1136,6 +1151,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"LSTICK_DEADZONE", "input"},
     {"RSTICK_DEADZONE", "input"},
     {"STICK_SENS", "input"},
+    {"CAM_SPEED_X", "input"},
+    {"CAM_SPEED_Y", "input"},
+    {"MAP_CURSOR_SPEED", "input"},
     {"MENU_CURSOR", "input"},
     {"MAP_CLICK", "input"},
     {"DIALOGUE_CLICK", "input"},
@@ -1415,6 +1433,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SSRT_DEBUG", "display"},
     {"SUN_SHAFTS", "display"},
     {"HIDE_LENS_FLARE", "display"},
+    {"LENS_FLARE", "display"},
     {"SCENERY_BLOOM", "display"},
     {"SCENERY_CAVE_FOG", "display"},
     {"SCENERY_CAVE_LIGHT", "display"},
@@ -1537,6 +1556,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
     {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"DURABILITY_HUD", "cheats"}, {"STAMINA_BAR", "cheats"}, {"DAMAGE_METER", "cheats"}, {"ENEMY_HEALTH", "cheats"}, {"ENEMY_HEALTH_RANGE", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"RANDOM_ENEMIES", "cheats"}, {"RANDOM_BOSSES", "cheats"}, {"RANDOM_ITEMS", "cheats"}, {"RANDOM_WEAPONS", "cheats"}, {"RANDOM_SIZES", "cheats"}, {"RANDOM_SEED", "cheats"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"}, {"SPAWN_HEALTH", "cheats"}, {"SPAWN_PLACE", "cheats"}, {"SPAWN_SIZE", "cheats"}, {"SPAWN_SPOT", "cheats"}, {"SPAWN_OFFSET_RIGHT", "cheats"}, {"SPAWN_OFFSET_UP", "cheats"}, {"SPAWN_OFFSET_FORWARD", "cheats"}, {"CHEAT_FAIRIES", "cheats"}, {"CHEAT_NO_FAIRY", "cheats"}, {"CHEAT_ARROW_MATERIALS", "cheats"},
     {"DAMAGE_TAKEN", "cheats"}, {"HEALTH_REGEN", "cheats"}, {"HEALTH_REGEN_DELAY", "cheats"}, {"DROP_COPIES", "cheats"},
+    {"WORLD_TIME_MIN", "cheats"}, {"WORLD_CLIMATE", "cheats"}, {"WORLD_CLOUDS", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
     {"MENU_SPLIT", "display"},
@@ -1729,6 +1749,10 @@ static const CfgMeta metas[] = {
     {"COOP_PASSWORD", "", NULL, RESTART},             // Online tab: optional room password
     {"COOP_LOCAL_ONLY", "0", "0|1", RESTART},         // Online tab: bind hosted relay to 127.0.0.1 only
     {"BG_FPS", "0", "0|10|15|20|30", LIVE},   // frame_rate.c frame_bg_period_ns
+    {"BENCH_FLIGHT", "all", "all|kakariko|lookout-landing|faron-forest", LIVE},   // bench_flight.c, with the one below
+    {"BENCH_LOOP", "0", "0|1", LIVE},
+    {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE},   // fps_scene.c, with the one below
+    {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE},
     // Sound, Controls, Menu
     {"VOLUME", "100", "0..200", LIVE},
     {"BG_MUTE", "1", "0|1", LIVE},   // audio_mixer.c bg_target, read on each mix
@@ -1767,6 +1791,9 @@ static const CfgMeta metas[] = {
     {"PROMPTS", "nintendo", "nintendo|xbox|playstation|pc", RESTART},
     {"STICK_DEADZONE", "8", "0..50", LIVE},
     {"STICK_SENS", "1", "0.1..3", RESTART},
+    {"CAM_SPEED_X", "1", "0.1..3", LIVE},   // world_tune.c, with the two below
+    {"CAM_SPEED_Y", "1", "0.1..3", LIVE},
+    {"MAP_CURSOR_SPEED", "1", "0.25..4", LIVE},
     {"LSTICK_DEADZONE", "", "0..50", LIVE},
     {"RSTICK_DEADZONE", "", "0..50", LIVE},
     {"MOUSE_MODE", "direct", "stick|direct", LIVE},
@@ -2119,6 +2146,7 @@ static const CfgMeta metas[] = {
     {"SSRT_DEBUG", "0", "0..4", LIVE},
     {"SUN_SHAFTS", "0", "0..100", LIVE},
     {"HIDE_LENS_FLARE", "0", "0|1", LIVE},   // lens_flare.c: the patch set hide_lens_flare, switched live
+    {"LENS_FLARE", "100", "0..300", LIVE},   // world_tune.c: the patch set lens_flare multiplies its brightness
     // scenery.c: the environment packs romfs.c serves at start (fog, bloom, light, clouds); 100 / 1 / 0 = the game's own
     {"SCENERY_SKY_FOG", "100", "25..400", RESTART},
     {"SCENERY_CAVE_FOG", "100", "0..300", RESTART},
@@ -2398,11 +2426,14 @@ static const CfgMeta metas[] = {
     {"CHEAT_NO_FAIRY", "0", "0|1", LIVE},
     {"CHEAT_ARROW_MATERIALS", "0", "0|1", LIVE},
     {"CHEAT_ATTACK_SPEED", "0", "0|1.5|2", LIVE},
-    {"CHEAT_DAY_LENGTH", "0", "0|2|3|4", LIVE},
+    {"CHEAT_DAY_LENGTH", "0", "0|2|3|4|1/2|1/5|1/10|1/30", LIVE},
     // world_env.c, the Cheats tab's World group: an hour held (or the clock held where it is), a forced weather, the
     // Blood Moon's sky palette in percent (only its look; the event is not started)
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
+    {"WORLD_TIME_MIN", "0", "0..59", LIVE},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
+    {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|dark_woods|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LIVE},
+    {"WORLD_CLOUDS", "0", "0..20", LIVE},
     {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},
     {"TEX_HEAP_EXTRA_MB", "0", "0..16384", RESTART},
@@ -3056,6 +3087,11 @@ static const struct { const char *key, *value; } BYPASSED[] = {
     {"WATERCOLOR", "0"},
     {"DEPTH_COLOR", "0"}, {"DEPTH_FOG", "0"}, {"DEPTH_VIEW", "off"},
     {"AUTO_EXPOSURE", "0"},
+    {"LENS_FLARE", "100"},    {"VFOG", "0"},           {"CLOUD_SHADOWS", "0"},
+    {"SKY_BRIGHTNESS", "100"}, {"SKY_SATURATION", "100"}, {"SKY_TINT", "0"},
+    {"ENV_BRIGHTNESS", "100"}, {"ENV_SATURATION", "100"}, {"ENV_TINT", "0"},
+    {"PARTICLES_FIREFLIES", "0"}, {"PARTICLES_BUTTERFLIES", "0"}, {"PARTICLES_LEAVES", "0"}, {"PARTICLES_ASH", "0"},
+    {"PARTICLES_SNOW", "0"},  {"EMITTERS", "0"},       {"RAIN_LENS", "0"},       {"RAIN_DRIPS", "0"},
 };
 static int effects_bypass;
 

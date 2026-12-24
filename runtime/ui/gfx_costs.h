@@ -19,6 +19,10 @@ static const char kGfxCostFrameQueue[] =
     "GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit.";
 static const char kGfxCostBgFps[] =
     "GPU cost: lower while the window is in the background — cap it to save power when you switch away.";
+static const char kGfxCostBench[] =
+    "GPU cost: none while it is not running.";
+static const char kGfxCostSceneFps[] =
+    "GPU cost: lower while a menu or cutscene is shown.";
 static const char kGfxCostOperationMode[] =
     "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
@@ -97,6 +101,8 @@ static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
 static const char kGfxCostLensFlare[] =
     "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
+static const char kGfxCostLensFlareStrength[] =
+    "GPU cost: none (the same draws, brighter or fainter).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
 static const char kGfxCostParticles[] =
@@ -247,6 +253,11 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_FRAME_GEN", kGfxCostFrameGen},
     {"TOTK_FRAME_QUEUE", kGfxCostFrameQueue},
     {"TOTK_BG_FPS", kGfxCostBgFps},
+    {"##bench_flight", kGfxCostBench},
+    {"TOTK_BENCH_FLIGHT", kGfxCostBench},
+    {"TOTK_BENCH_LOOP", kGfxCostBench},
+    {"TOTK_MENU_FPS", kGfxCostSceneFps},
+    {"TOTK_CUTSCENE_FPS", kGfxCostSceneFps},
     {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
 
     // Lighting tab
@@ -285,6 +296,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_WATERCOLOR_EDGES", kGfxCostWatercolorParam},
     {"TOTK_SCENE_SHARPEN", kGfxCostSharpen},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
+    {"TOTK_LENS_FLARE", kGfxCostLensFlareStrength},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},

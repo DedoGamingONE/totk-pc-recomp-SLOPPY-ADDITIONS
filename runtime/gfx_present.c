@@ -37,6 +37,7 @@
 #include "vk_scale.h"
 #include "vk_fg.h"
 #include "vk_prof.h"
+#include "world_tune.h"
 
 #define FRAMES 2
 #define MAX_IMAGES 16
@@ -351,6 +352,7 @@ static void window_settings_live(void) {
     res_fov_live();
     res_dynres_live();
     lens_flare_live();
+    world_tune_live();
     popup_sets_live();
     const char *e = cfg_value("TOTK_VK_PRESENT");
     if (!started || strncmp(e, present, sizeof present - 1)) {
