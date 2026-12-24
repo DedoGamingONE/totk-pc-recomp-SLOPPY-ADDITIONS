@@ -156,6 +156,33 @@ int  freecam_path_playing(void);
 int  freecam_path_save(const char *name);
 int  freecam_path_load(const char *name);
 int  freecam_path_list(char (*names)[64], int cap);
+// The path as a sequence (freecam_seq.inc). Keys count from 0; a call with a key the path does not have does nothing.
+enum { FREECAM_PATH_KEYS = 64, FREECAM_PATH_FINE = 16, FREECAM_KEY_SECONDS = 120 };
+typedef struct {
+    int keys, selected, playing, paused;
+    int timed;                 // a key has a time or a curve of its own
+    double at, seconds;        // where playback is and how long the whole path takes
+    struct { double at, seconds; int curve; } key[FREECAM_PATH_KEYS];   // when it is passed; seconds 0 = none of its own
+    double root[3], moved[4];  // the root point; the whole path's move (x, y, z) and turn (degrees)
+    int root_set;              // 0: the root is the middle of the keys
+    unsigned edits;
+} FreecamPathInfo;
+void freecam_path_info(FreecamPathInfo *out);
+void freecam_path_select(int key);
+int  freecam_path_play_part(int from, int to);   // to -1: to the end
+void freecam_path_pause(int on);
+void freecam_path_seek(double second);
+void freecam_path_goto(int key);
+void freecam_path_set_seconds(int key, double seconds);
+void freecam_path_set_curve(int key, int curve);
+int  freecam_path_reorder(int key, int by);
+int  freecam_path_take_view(int key, int insert);
+int  freecam_path_drop(int key);
+void freecam_path_move(const double moved[4]);
+int  freecam_path_bring(void);
+int  freecam_path_set_root(int at);              // 0 the middle of the keys, 1 Link, 2 the camera
+void freecam_path_command(const char *line);     // the input script's PATH line
+int  freecam_path_line(float (*out)[3], int cap, unsigned *edits);
 // Saved views (freecam-views.txt), slots 0..FREECAM_VIEWS-1
 enum { FREECAM_VIEWS = 5 };
 int  freecam_view_saved(int slot);      // 1 when the slot holds a view
@@ -163,6 +190,22 @@ int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0
 int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
 int  freecam_view_next(void);           // the next saved view; its slot, -1 with none saved
 int  freecam_view_save_free(void);      // saves into the first empty slot; the slot, -1 with none empty or a failed write
+// Who the camera follows, aims at, orbits and focuses on besides Link, a recorded flight and the readout (freecam_more.inc)
+struct Cpu;
+int  freecam_subject_toggle(void);       // while flying: lock on to the character in the middle, or back to Link
+int  freecam_subject_locked(void);
+void freecam_subject_guest(struct Cpu *c);   // once per game pad read (ov_input.c npad_states)
+int  freecam_flight_record(int on);      // 0 when the free camera is off
+int  freecam_flight_play(int on);        // 0 when there is no flight
+typedef struct { int recording, playing; double at, seconds; } FreecamFlightInfo;   // seconds 0: none recorded
+void freecam_flight_info(FreecamFlightInfo *out);
+typedef struct {
+    FreecamTelemetry tm;
+    int has_subject;
+    double distance;        // metres to the subject
+    char subject[96];       // its name, "" for Link
+} FreecamReadout;
+void freecam_readout(FreecamReadout *out);   // tm.started 0: the free camera is off
 float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be

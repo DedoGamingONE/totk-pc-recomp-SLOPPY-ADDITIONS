@@ -111,6 +111,16 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
   Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
   drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
+- **Pause the world:** stop Link, enemies, physics, weather, effects and sound where they are and fly the free camera
+  around the moment; the settings menu works too. Use the row on *F1 › Camera › Free camera*, or set a key or a pad
+  combo on *Keybinds* (`pause_key`, `pause_pad`, both off by default).
+- **Teleport to coordinates and to your own places:** on *F1 › Game › Teleport*, type the three numbers the minimap
+  shows and Link goes there, at once when it is near and with a loading screen when it is far. Save the spot he stands
+  on, name your places, go to them again or delete them; *Go back* undoes the last trip. The list is `teleports.txt`
+  next to `totk.exe`, plain text you can share.
+- **See Link while you change settings:** turn on *Show Link beside the menu* under *F1 › Camera › Game camera*,
+  and the camera moves in front of him when the menu opens and back when it closes. Set the side, height, distance and
+  zoom, blur what is behind him, and keep or hide the HUD. Off by default (`menu_cam`).
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
@@ -123,6 +133,24 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Camera paths at an even speed:** a path keeps one speed all along, however far apart its keyframes are. Put two
   keyframes in the same spot for a pause. Your saved paths play this way too; turn *Even speed* off to get the old
   timing back (`freecam_path_even`).
+- **A camera sequencer:** camera paths have a page of their own, *F1 › Camera › Camera paths*. Give each keyframe its own
+  time and movement (smooth, even, slow start or stop, stay and cut), jump to it, reorder, replace, insert or remove it,
+  and play one stretch or from any keyframe on. Pause, go to any second, and hold the last frame at the end. Move and
+  turn a whole path about its root point, bring a saved one to where you stand, and keep the camera on that point or on
+  Link. A line in the world and a time bar show the path; both start off. Your saved paths load and play as before.
+- **Lock the free camera on to anyone:** point it at a person, enemy, animal or horse and press D-pad left with both
+  triggers held, or `L`. Follow, aim, orbit, dolly zoom and automatic focus then work on that character instead of Link,
+  and *Aim height* picks the head or the feet. Press it again to go back to Link.
+- **Record and replay a free camera flight:** both triggers and the right stick's click, or `O`, record what you fly, up
+  to five minutes; the left stick's click, or `I`, plays it again. *Smooth the replay* evens out shaky steering. The
+  last flight is kept in `freecam-flight.txt` (*F1 › Camera › Camera paths*).
+- **A free camera that stops at walls:** turn on *Stop at walls and ground* and the camera slides along them instead of
+  flying through. It works around Link, where the game has its collision loaded. Off by default (`freecam_walls`).
+- **Flight readout:** speed, field of view, tilt, height and distance to Link or your subject in the corner while you
+  fly, never in a screenshot. Off by default (`freecam_readout`).
+- **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
+  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
+  eight at once (*F1 › Camera › Camera paths › Actors on a path*).
 - **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
   much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
@@ -169,6 +197,17 @@ The latest setup includes the features below. Each dated entry records what chan
   movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
   body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
+  type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
+  default (`actor_watcher`).
+- **Enemy health on the screen:** *F1 › Game › HUD › Enemy health* shows a bar, numbers or both above the enemies near
+  Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
+- **Damage per second:** *F1 › Game › HUD › Damage per second* counts what the enemies near Link lose in a fight, with the
+  total and the last hit. Off by default (`damage_meter`).
+- **Stamina bar:** *F1 › Game › HUD › Stamina bar* keeps Link's stamina on the screen as a bar, numbers or both. Off by
+  default (`stamina_bar`).
+- **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
+  and shield on the screen. Off by default (`durability_hud`).
 
 ## 1.8.0 — 2026-12-23
 

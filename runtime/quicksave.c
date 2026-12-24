@@ -45,6 +45,7 @@
 #include "layout.h"
 #include "gfx.h"
 #include "platform/platform.h"
+#include "true_pause.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 
@@ -110,6 +111,7 @@ int quicksave_on(void) {
 
 void quicksave_request(int load) {
     if (!quicksave_on()) return;
+    true_pause_end();   // a paused game neither saves nor loads
     plat_cas32(&g_request, load ? REQ_LOAD : REQ_SAVE, REQ_NONE);
 }
 

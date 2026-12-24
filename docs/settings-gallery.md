@@ -15,7 +15,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 **Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Inventory+](#inventory) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
-**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats)
+**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats) · [Actors](#actors)
 
 **System** · [General](#general) · [Companion](#companion) · [Sound](#sound) · [Advanced](#advanced)
 
@@ -448,6 +448,12 @@ Slopes, collisions and other forces still act on you.
 [![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
 
 Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/game.md#amiibo)
+
+## Actors
+
+[![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
+
+Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
 
 ## Autobuild
 
