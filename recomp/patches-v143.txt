@@ -222,6 +222,7 @@ site mouse_direct main 23d2f5c bd41da62 945c3409   # SpecialPower offset mode: l
 site mouse_direct main 23d2f6c bd4426e8 945c3405   # SpecialPower offset mode: ldr s8, [x23, #0x424] (stick y)
 site mouse_direct main 23d2f98 bd41de62 945c33fa   # SpecialPower offset mode: ldr s2, [x19, #0x1dc] (offset y)
 site mouse_direct main 23d3210 bd400400 945c335c   # SpecialPower: ldr s0, [x0, #0x4] (offset scale, read only)
+site mouse_direct main 23c2740 bd4422a0 945c7610   # CameraFinder: ldr s0, [x21, #0x420] (its input test, run every step: marks the Purah Pad camera open)
 site mouse_direct main 23c2890 bd4426ad 945c75bc   # CameraFinder: ldr s13, [x21, #0x424] (stick y)
 site mouse_direct main 23c28b4 bd405261 945c75b3   # CameraFinder: ldr s1, [x19, #0x50] (pitch)
 site mouse_direct main 23c2934 bd4422ad 945c7593   # CameraFinder: ldr s13, [x21, #0x420] (stick x)
@@ -1539,6 +1540,10 @@ site free_autobuild main 81ad78 b9404808 2a1f03e8   # HUD initial cost sum: ldr 
 site free_autobuild main 81ae20 b9404808 2a1f03e8   # HUD live cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 1d40bf4 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 1d3c52c 940d7c8a d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
+
+# Normal colors on Autobuild parts (TOTK_AUTOBUILD_NORMAL_LOOK), as in patches-v121.txt. Off by default.
+set autobuild_look TOTK_AUTOBUILD_NORMAL_LOOK 0
+site autobuild_look main 271f1c 1e2e1000 1e2703e0   # fmov s0, #1.0 -> fmov s0, wzr
 # Exit to Desktop on the System tab (runtime/exit_buttons.c): the slide list's hidden Nintendo Switch 2 Edition button
 # (Pa_Button_05, drawn above To Title Screen) shows, reads as Exit to Desktop and asks before closing the game. The
 # list's constructor stores +0xf1 = !upgrade purchased && running on Switch 2; its two calls become those constants here
@@ -1674,6 +1679,33 @@ site native_free_upgrades main 260cb7c 36000440 d503201f   # tbz w0 after the ma
 # main+0x240CBF0). Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 240cbf8 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask): the same loop in the 1.4.3 condition switch (the IsMaskTarget case at
+# main+0x48cb84, type hash 0x4ba62329), the same two words.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main 48ed64 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main 48ed6c 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The enemy AI walks the same honoured-mask list in ten more places (as in patches-v121.txt); each has a "mask
+# missing -> next" test and a "level >= required -> honoured" branch. Both are passed, so the first mask counts as worn.
+site native_mask main 185d928 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 185d93c 5400028a 14000014      # b.ge 0x185d98c (level high enough) -> b 0x185d98c
+site native_mask main 1861758 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 186176c 5400028a 14000014      # b.ge 0x18617bc (level high enough) -> b 0x18617bc
+site native_mask main 1862998 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 18629ac 5400026a 14000013      # b.ge 0x18629f8 (level high enough) -> b 0x18629f8
+site native_mask main 1867c14 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1867c28 5400028a 14000014      # b.ge 0x1867c78 (level high enough) -> b 0x1867c78
+site native_mask main 1879f4c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1879f60 5400028a 14000014      # b.ge 0x1879fb0 (level high enough) -> b 0x1879fb0
+site native_mask main 1c87bb8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c87bcc 5400036a 1400001b      # b.ge 0x1c87c38 (level high enough) -> b 0x1c87c38
+site native_mask main 22d56f8 360000e0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 22d5710 54000cca 14000066      # b.ge 0x22d58a8 (level high enough) -> b 0x22d58a8
+site native_mask main 25c05b0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 25c05c4 540002aa 14000015      # b.ge 0x25c0618 (level high enough) -> b 0x25c0618
+site native_mask main 26c59b8 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26c59cc 5400026a 14000013      # b.ge 0x26c5a18 (level high enough) -> b 0x26c5a18
+site native_mask main 26cf598 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 26cf5ac 5400028a 14000014      # b.ge 0x26cf5fc (level high enough) -> b 0x26cf5fc
 
 # Heap watch (runtime/heap_watch.c): the game's heap allocations and their out-of-memory paths.
 # sead::ExpHeap (main+0x43fe0, vtable main+0x3900d18 slot +0x30) leaves them through `mov x19, xzr`, x19 the heap, x23
@@ -1722,3 +1754,119 @@ set ragdoll TOTK_RAGDOLL_SITES 0
 site ragdoll main 884034 39408261 94c96f97   # ldrb w1, [x19, #0x20] -> bl page+0xe90
 site ragdoll main 23ff5dc aa1803e0 945b8231   # mov x0, x24 -> bl page+0xea0
 site ragdoll main 23ffb90 910003e1 945b80c8   # mov x1, sp -> bl page+0xeb0
+
+# Texture allocator size classes. The 30 rows at main+0xccd344 cover sizes below 16 GiB.
+# Class 30 would overwrite the fields after the table. Use row 29, bin 31 for larger
+# blocks in the search, insert and inlined removals. Keep the actual 64-bit sizes for
+# fitting and splitting. Form min(size, 2^34-1) without changing NZCV: shift the high
+# bits down, negate and sign extend to a mask, OR into the size and keep 34 bits.
+# Search keeps its request in x22 and uses x12 for the class only (dead until 0x2efb2c).
+set texclass TOTK_TEXCLASS_PATCH 1
+site texclass main 2efae8 dac012c8 d362fec8 cb0803e8 935efd08 aa0802cc 9240858c dac01188
+site texclass main 2f01d8 dac0114b d362fd4b cb0b03eb 935efd6b aa0b014a 9240854a dac0114b
+site texclass main 2f0484 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f07f0 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f0bb8 dac0114b d362fd4b cb0b03eb 935efd6b aa0b014a 9240854a dac0114b
+site texclass main 2f0d34 dac01128 d362fd28 cb0803e8 935efd08 aa080129 92408529 dac01128
+site texclass main 2f0e80 dac01149 d362fd49 cb0903e9 935efd29 aa09014a 9240854a dac01149
+site texclass main 2f11b8 dac01149 d362fd49 cb0903e9 935efd29 aa09014a 9240854a dac01149
+site texclass main ccd6c8 dac01109 d362fd09 cb0903e9 935efd29 aa090108 92408508 dac01109
+site texclass main 2efb0c ca160129 ca0c0129
+
+# Texture pool placement inside TextureHeap, as in patches-v121.txt: main+0xccc3d8 is its main+0xeb2994. Here the
+# streaming manager links its texture objects by signed 32-bit offsets in 8-byte units (main+0x582e58), a reach of
+# +-16 GiB, which a TextureHeap grown to 16 GiB passes while the objects lie behind the pool. The runtime switches the
+# set off unless the growth is past 6400 MiB (runtime/resolution.c texplace_on). Appended last so every set above keeps
+# its number.
+set texplace TOTK_TEXPLACE_PATCH 1
+site texplace main ccc418 aa1f03e0 a941aeaa 8b0b0140 d2a0300a 8b0a0000   # mov x0, xzr -> ldp x10, x11, [x21, #0x18]; add x0, x10, x11; movz x10, #0x180, lsl #16; add x0, x0, x10 (+24 MiB)
+site texplace main ccc498 b9400102 b9400102 4b0203e2                    # ldr w2, [x8] -> + neg w2, w2 (allocate NVN pool from top of TextureHeap)
+
+# Rupee and Poe popups on 1.4.3: the same two calls (of main+0x3ef9a4 here), in main+0x3eaf4c and main+0x2163f04, whose
+# code and registers match 1.2.1. Appended last so every set above keeps its number.
+set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0
+site hide_rupee_popup main 3eafd8 94001273 d503201f   # bl 0x3ef9a4 -> nop
+set hide_poe_popup TOTK_HIDE_POE_POPUP 0
+site hide_poe_popup main 2163f74 978a2e8c d503201f   # bl 0x3ef9a4 -> nop
+
+# Auto-attach on 1.4.3: the same three places. Appended last so every set above keeps its number.
+set auto_attach TOTK_AUTO_ATTACH 0
+site auto_attach main b9e600 f9407108 94bd0640   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
+site auto_attach main e2619c f9414e68 94b2e75d   # ldr x8, [x19, #0x298] -> bl page+0xf10
+site auto_attach main 1b78bf4 b9096268 947d9c93   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1d1fa74 52800021 947700f7   # mov w1, #1 (hold step) -> bl page+0xe50
+
+# The larger Dream Home (runtime/dream_home.c; menu row "Bigger dream home"): 128 rooms at the building site in Tarrey
+# Town in place of 15. The first 15 room records stay in the controller, the others follow it as indices 32 to 144, so
+# an index test ends at 144; a count of rooms or connections in the save ends at 128 or 384. Each "before" site calls
+# the host function and then runs the game's own instruction. The save's tables grow with it (runtime/house_schema.c).
+# Appended last so every set above keeps its number.
+set dream_home TOTK_DREAM_HOME 0
+site dream_home main 194e694 52825700 52916900   # the controller's size, 0x12b8 -> 0x8b48
+site dream_home main 194e6b4 aa1303e0 @call:main+3adf400 aa1303e0   # after its constructor
+site dream_home main 1b41088 71003ebf @call:main+3adf550 71003ebf   # leaving the site: every room
+site dream_home main 1b3fe44 71003d1f 7102011f   # load: rooms in the save
+site dream_home main 1b3fedc f1003ebf f10202bf   # load: room index
+site dream_home main 1b40330 71003d1f 7102011f   # load: ordinal
+site dream_home main 1b40340 9102a318 @call:main+3adf630 9102a318   # load: next room
+site dream_home main 1b40398 39408269 @call:main+3adf490 14000164   # load: rooms of one type with the same ordinal
+site dream_home main 1b40954 7100b51f 7106011f   # load: connections in the save
+site dream_home main 1b409dc 7100391f @call:main+3adf510 7102411f   # load: a connection's first room
+site dream_home main 1b409f0 7100393f @call:main+3adf520 7102413f   # load: its second room
+site dream_home main 1b40b10 f127633f @call:main+3adf5f0 f127633f   # load: make the actors
+site dream_home main 1b417a0 f12762df @call:main+3adf5d0 f12762df   # actor requests that finished
+site dream_home main 1b418ec f12762ff @call:main+3adf5e0 f12762ff   # actors to request
+site dream_home main 1b41fbc 7100383f 7102403f   # remove: room index
+site dream_home main 1b42008 39408008 @call:main+3adf480 1400002d   # remove: no room is placed
+site dream_home main 1b422c8 71003d1f 7102011f   # save: rooms
+site dream_home main 1b42324 f1003ebf f10202bf   # save: room index
+site dream_home main 1b42388 9102a318 @call:main+3adf630 9102a318   # save: next room
+site dream_home main 1b425a8 7100b51f 7106011f   # save: connections
+site dream_home main 1b42614 7100383f 7102403f   # save: a connection's first room
+site dream_home main 1b42620 7100391f 7102411f   # save: its second room
+site dream_home main 1b42630 f9400320 @call:main+3adf530 f9400320   # save: first room, as saved
+site dream_home main 1b4264c 14000009 @call:main+3adf530 14000009   # save: second room, as saved
+site dream_home main 1b426b8 a9be7bfd @call:main+3adf470 a9be7bfd   # remove all
+site dream_home main 1b42950 39408268 @call:main+3adf4d0 37001600   # a room of ours in the shop's area
+site dream_home main 1b42954 360000a8 14000059   # ... and the next object
+site dream_home main 1b42f70 71003eff @call:main+3adf570 71003eff   # is an actor part of a room
+site dream_home main 1b437f4 a9bc7bfd @call:main+3adf460 d65f03c0   # is a room in the building area
+site dream_home main 1b438e8 7100385f 7102405f   # room index of that test
+site dream_home main 1b43e54 f1003ebf @call:main+3adf610 f1003ebf   # rooms left in the shop's area
+site dream_home main 1b41a0c d10043ff @call:main+3adf410 d65f03c0   # add a room
+site dream_home main 1b441b8 39408008 @call:main+3adf420 d65f03c0   # rooms
+site dream_home main 1b44024 b9405809 @call:main+3adf430 d65f03c0   # rooms of a type
+site dream_home main 1b41f34 a9bd7bfd @call:main+3adf440 d65f03c0   # every actor is there
+site dream_home main 1b466a8 a9be7bfd @call:main+3adf450 d65f03c0   # is there a picture room
+site dream_home main 1b45f88 39408288 @call:main+3adf4e0 940000f8   # picture room by ordinal: refresh
+site dream_home main 1b45f8c 360000e8 1400008d   # ... done
+site dream_home main 1b4500c 39408288 @call:main+3adf4e0 140000b4   # picture room by ordinal: camera
+site dream_home main 1b4580c aa1303e8 @call:main+3adf4f0 37f80689   # picture room by ordinal: picture request
+site dream_home main 1b45810 38420d09 14000040   # ... found
+site dream_home main 1b45b8c aa1303e8 @call:main+3adf4f0 37f80689   # picture room by ordinal: picture changed
+site dream_home main 1b45b90 38420d09 1400003c   # ... found
+site dream_home main 1b4637c 7100383f 7102403f   # picture room index
+site dream_home main 1b453f4 71003abf 710242bf   # picture room index
+site dream_home main 1b471fc 0b090101 @call:main+3adf500 0b090101   # step: rooms
+site dream_home main 1b4724c aa1303f6 @call:main+3adf4a0 14000208   # step: every preview is there
+site dream_home main 1b47284 aa1303f5 @call:main+3adf4b0 3400dd48   # step: is a room placed
+site dream_home main 1b47288 52800068 1400002f   # ... yes
+site dream_home main 1b47370 f1003e9f @call:main+3adf540 f1003e9f   # step: previews to actors
+site dream_home main 1b47a88 71003e9f @call:main+3adf540 71003e9f   # step: actors to wait for
+site dream_home main 1b47aec 71003eff @call:main+3adf570 71003eff   # step: actors to previews
+site dream_home main 1b47b94 71003d3f 7102453f   # step: a connection's first room
+site dream_home main 1b47ba0 71003d1f 7102451f   # step: its second room
+site dream_home main 1b48300 71003eff @call:main+3adf570 71003eff   # step: previews to make
+site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: rooms in the building area
+site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
+site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
+site dream_home main 218e008 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook): the skeleton world-matrix
+# pass of patches-v121.txt. 1.4.3 has two copies of it, the methods at main+0x2840688 and main+0x28408a0 (vtable slots
+# data 0x3909e10 and 0x3909e20); a trace of the Head matrix shows the player's skeleton going through the second. Both
+# save registers first, so each hook sits on the pass's first load, where x0 is still the skeleton. Page +0xd70.
+# Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp

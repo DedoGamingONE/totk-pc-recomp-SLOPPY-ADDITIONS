@@ -17,6 +17,9 @@ enum {
     HUD_EL_TEMPERATURE,
     HUD_EL_GEAR,
     HUD_EL_ABILITY,
+    HUD_EL_COUNTER,
+    HUD_EL_COUNTER_SECOND,
+    HUD_EL_PICKUP,
     HUD_EL_COUNT
 };
 
@@ -44,6 +47,14 @@ static const HudElement hud_elements[HUD_EL_COUNT] = {
     // cross with the weapon, shield and material icons, and the L button with the current ability (power) icon
     [HUD_EL_GEAR] = {"TOTK_HUD_HIDE_GEAR", "blyt/PaShortCutGuide_00.bflyt", {"N_CrossButton_00"}},
     [HUD_EL_ABILITY] = {"TOTK_HUD_HIDE_ABILITY", "blyt/PaShortCutGuide_00.bflyt", {"N_LButton_00"}},
+    // NumDisplay_00 is the counter in the top-right corner (rupees, Poes, Korok seeds, keys, points, minigame scores),
+    // NumDisplaySecond_00 the one under it when two show at once: one setting, a layout each. Their In and Out
+    // animations move and fade N_InOut_00 but never scale it.
+    [HUD_EL_COUNTER] = {"TOTK_HUD_HIDE_COUNTER", "blyt/NumDisplay_00.bflyt", {"N_InOut_00"}},
+    [HUD_EL_COUNTER_SECOND] = {"TOTK_HUD_HIDE_COUNTER", "blyt/NumDisplaySecond_00.bflyt", {"N_InOut_00"}},
+    // The item name and picture shown after a pickup. The animations of the part itself scale its panes, so the edit
+    // is on the part's pane in the screen layout, which has no animation.
+    [HUD_EL_PICKUP] = {"TOTK_HUD_HIDE_PICKUP", "blyt/PickUpWin_00.bflyt", {"Pa_PickUpWin_00"}},
 };
 
 static inline uint16_t hud_u16(const uint8_t *p) {

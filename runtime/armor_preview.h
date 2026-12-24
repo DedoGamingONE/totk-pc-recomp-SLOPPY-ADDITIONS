@@ -42,6 +42,7 @@ typedef struct {
 // An EquipmentUser's flags, and the one a costume (a piece that dresses all three slots) sets as it goes on
 #define EU_FLAGS 0x4600
 #define EU_COSTUME (1ull << 21)
+int armor_preview_is_costume(const char *actor);        // it went on as one that dresses all three slots
 int armor_preview_pinned(ArmorPick out[ARMOR_PARTS]);   // the pins, "" none; how many
 int armor_preview_due(ArmorPick want[ARMOR_PARTS]);   // 1: something has to change on the doll this frame, to `want`
 // want: what armor_preview_due gave, with the entries and dyes filled in and the pieces Link wears taken out.

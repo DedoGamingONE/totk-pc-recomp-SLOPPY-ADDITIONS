@@ -320,6 +320,21 @@ static void lens_flare_live(void) {
     if (rt_patch_enabled(set) != want) rt_patch_switch(set, want);
 }
 
+// The rupee and Poe popups (TOTK_HIDE_RUPEE_POPUP, TOTK_HIDE_POE_POPUP, QOL tab): each is a patch set that leaves out
+// the call opening the top-right counter when that count changes. Followed from the menu like the lens flare.
+static void popup_sets_live(void) {
+    static struct { const char *name, *key; int set; } sets[] = {
+        {"hide_rupee_popup", "TOTK_HIDE_RUPEE_POPUP", -2},
+        {"hide_poe_popup", "TOTK_HIDE_POE_POPUP", -2},
+    };
+    for (size_t i = 0; i < sizeof sets / sizeof *sets; i++) {
+        if (sets[i].set == -2) sets[i].set = rt_patch_set(sets[i].name);
+        if (sets[i].set < 0) continue;
+        int want = cfg_bool(sets[i].key);
+        if (rt_patch_enabled(sets[i].set) != want) rt_patch_switch(sets[i].set, want);
+    }
+}
+
 static void window_settings_live(void) {
     static unsigned seen;
     static int started;
@@ -335,6 +350,7 @@ static void window_settings_live(void) {
     res_fov_live();
     res_dynres_live();
     lens_flare_live();
+    popup_sets_live();
     const char *e = cfg_value("TOTK_VK_PRESENT");
     if (!started || strncmp(e, present, sizeof present - 1)) {
         snprintf(present, sizeof present, "%s", e);

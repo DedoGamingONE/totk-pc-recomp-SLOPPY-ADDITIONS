@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_hwrt.h"
 #include "vk_pass.h"
 
 enum { TAB = 16384 };   // slots, a power of two; fits thousands of outfit dye variants plus user overrides
@@ -46,19 +47,6 @@ static int survey_min;   // TOTK_MATL_SURVEY, 0 off
 static int matl_debug;   // live debug toggle (initialized from TOTK_MATL_DEBUG)
 
 // ---- Live per-material PBR profiles (32x3 RGBA32F GPU LUT + materials.ini)
-
-static const char *const kKindNames[VK_MATL_KIND_COUNT] = {
-    [VK_MATL_KIND_KEEP] = "Default",      [VK_MATL_KIND_CLOTH] = "Cloth",
-    [VK_MATL_KIND_LEATHER] = "Leather",   [VK_MATL_KIND_SILK] = "Silk",
-    [VK_MATL_KIND_METAL] = "Metal",       [VK_MATL_KIND_FUR] = "Fur",
-    [VK_MATL_KIND_SKIN] = "Skin",         [VK_MATL_KIND_THIN_SKIN] = "Thin skin",
-    [VK_MATL_KIND_RUBBER] = "Rubber",     [VK_MATL_KIND_LATEX] = "Latex",
-    [VK_MATL_KIND_PLASTIC] = "Plastic",   [VK_MATL_KIND_GEM] = "Gem",
-    [VK_MATL_KIND_GLASS] = "Glass",       [VK_MATL_KIND_SCALES] = "Scales",
-    [VK_MATL_KIND_WET] = "Wet",           [VK_MATL_KIND_STONE] = "Stone",
-    [VK_MATL_KIND_BONE] = "Bone",         [VK_MATL_KIND_EMISSIVE] = "Emissive",
-    [VK_MATL_KIND_HAIR] = "Hair",
-};
 
 static const char *const kKindKeys[VK_MATL_KIND_COUNT] = {
     [VK_MATL_KIND_KEEP] = "keep",         [VK_MATL_KIND_CLOTH] = "cloth",
@@ -182,10 +170,6 @@ void vk_matlayer_profile_save(void) {
     }
     plat_mutex_unlock(&LUT.lock);
     plat_file_write_atomic(path, buf, n);
-}
-
-const char *vk_matlayer_kind_name(int kind) {
-    return kind >= 0 && kind < VK_MATL_KIND_COUNT ? kKindNames[kind] : "Unknown";
 }
 
 VkMatlProfile vk_matlayer_profile_default(int kind) {
@@ -490,6 +474,7 @@ int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image) {
         plat_mutex_unlock(&LUT.lock);
         return ok;
     }
+    if (id == VK_MATL_SUN_ID) return vk_hwrt_char_view(view, image);
     int k = id - VK_MATL_OWN_ID;
     if (k < 0 || k >= M.n) return 0;
     plat_mutex_lock(&M.lock);

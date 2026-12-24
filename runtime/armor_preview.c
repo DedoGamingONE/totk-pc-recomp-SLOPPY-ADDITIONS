@@ -14,7 +14,8 @@
 //
 // Pins stay on while the cursor tries other pieces. They go on first and the piece under the cursor last, so that one
 // wins its slot, and a costume under the cursor covers them all. A pinned costume needs every slot for itself, so it
-// steps back while the cursor rests on another piece. Which actors are costumes is learned from the bit.
+// steps back while the cursor rests on another piece. It cannot be pinned together with pieces either: the newest pin
+// stays (one_outfit). Which actors are costumes is learned from the bit.
 //
 // Two threads leave wishes here (the camera hook in the UI update, the menu's draw); the main thread applies them
 // between frames. A wish has to stand for SETTLE_NS first, so running over the grid does not load every piece on the way.
@@ -44,6 +45,7 @@ static struct {
     Names hover, rows;
     int entry;
     ArmorPick pin[ARMOR_PARTS];
+    int newest;            // the part pinned last
 } wish;
 
 // The main thread's: what the doll was given.
@@ -117,6 +119,7 @@ void armor_preview_pin(void) {
         if (!off) {
             memcpy(wish.pin[p].actor, wish.hover[p], ARMOR_ACTOR);
             wish.pin[p].entry = wish.entry, wish.pin[p].dye = ARMOR_DYE_NONE;
+            wish.newest = p;
         }
         rt_log("armor preview: %s %s", wish.hover[p], off ? "unpinned" : "pinned");
     }
@@ -154,10 +157,19 @@ unsigned armor_preview_pins(int *here) {
 
 // The costumes seen so far, the main thread's. A forgotten one is learned again when it goes on.
 static struct { char actor[16][ARMOR_ACTOR]; unsigned n; } costumes;
-static int is_costume(const char *actor) {
+int armor_preview_is_costume(const char *actor) {
     for (int i = 0; i < 16; i++)
         if (!strcmp(costumes.actor[i], actor)) return 1;
     return 0;
+}
+
+// Pins that cannot be worn together: a costume pinned last drops the pieces, a piece pinned last drops the costume. Done
+// on the main thread and not at the press, since a costume may be known as one only after it went on. Under the lock.
+static void one_outfit(void) {
+    int alone = armor_preview_is_costume(wish.pin[wish.newest].actor);
+    for (int p = 0; p < ARMOR_PARTS; p++)
+        if (p != wish.newest && wish.pin[p].actor[0] && (alone || armor_preview_is_costume(wish.pin[p].actor)))
+            memset(&wish.pin[p], 0, sizeof wish.pin[p]);
 }
 
 static _Atomic int held;
@@ -181,9 +193,10 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
     doll = open ? wish.doll : 0;
     int rows = rows_up(t), on = open && cfg_bool("TOTK_ARMOR_PREVIEW"), last = on && !rows ? hover_part() : -1;
     if (!on) memset(wish.pin, 0, sizeof wish.pin);
+    one_outfit();
     for (int p = 0; on && p < ARMOR_PARTS; p++) {
         const char *name = rows ? wish.rows[p] : wish.hover[p];
-        if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
+        if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !armor_preview_is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
         if (!name[0]) continue;
         strncpy(want[p].actor, name, ARMOR_ACTOR - 1);
         want[p].entry = rows ? -1 : wish.entry, want[p].dye = ARMOR_DYE_NONE;
@@ -269,7 +282,7 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         if (atomic_load(flags) & EU_COSTUME) {
             now_on.costume = 1;
             // a pinned one steps back at the next look
-            if (!is_costume(name)) memcpy(costumes.actor[costumes.n++ % 16], name, sizeof name);
+            if (!armor_preview_is_costume(name)) memcpy(costumes.actor[costumes.n++ % 16], name, sizeof name);
         }
     }
     atomic_store(&held, any(now_on.shown));

@@ -159,6 +159,26 @@ yours again at once. There is no distance limit. Link keeps the camera's height,
 take fall damage), and a far place can still be loading when he arrives. The buttons of the combo reach the game only
 once they are let go. Both are on the Keybinds tab and change live; `none` turns one off.
 
+Hold `freecam_slow_pad` (the left stick's click by default) or `freecam_slow_key` (Left Shift by default) in flight to
+move, turn, roll and zoom at a fifth of the speed, for exact framing. Both are on the Keybinds tab and live.
+
+More hotkeys work in flight. On a gamepad hold both triggers and press the button; positions are those of the pad, so
+*left face button* is X on an Xbox pad.
+
+| Hold ZL + ZR and press | Key | What it does | Settings |
+|---|---|---|---|
+| left face button | H | the camera goes back to Link and flies on from there; zoom and roll stay | `freecam_back_pad`, `freecam_back_key` |
+| right face button | U | puts Link back where he stood before the last teleport | `freecam_undo_pad`, `freecam_undo_key` |
+| D-pad up | K | adds a keyframe to the camera path | `freecam_path_add_pad`, `freecam_path_add_key` |
+| top face button | P | plays the path, or stops it where it is | `freecam_path_play_pad`, `freecam_path_play_key` |
+| D-pad right | V | goes to the next saved view | `freecam_view_next_pad`, `freecam_view_next_key` |
+| D-pad down | B | saves the view in the first empty slot, never over another one | `freecam_view_save_pad`, `freecam_view_save_key` |
+
+The undo key also works with the free camera off, for the moment right after a teleport; *Undo teleport* on the Free
+camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
+falls is safe: he takes no fall damage for the three seconds after it. After a long way
+back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on Camera & photo). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
@@ -185,6 +205,10 @@ Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **P
 (`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
 D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
 
+Press **Insert** in play to spawn the [actor spawner](spawner.md)'s last setup again. Under **Keybinds**, change **Spawn
+again** (`spawn_again_key`) or assign a controller shortcut (`spawn_again_pad`: L + R + North or ZL + ZR + North; off by
+default).
+
 Locked, the view stays where the flight left it and the game gets its input back. Link walks where the left stick
 points on screen, as the game steers him by the camera it draws. The right stick and the mouse turn the game camera,
 which still follows Link unseen.
@@ -198,7 +222,8 @@ photo-mode depth of field. Its path recorder saves camera paths to `freecam-path
 | Left stick | W A S D | forward and back along the view, and sideways |
 | ZR / ZL (RT / LT) | X / Z | straight up / down; a trigger by how far it is pressed |
 | Right stick | mouse, arrow keys | turn (yaw and pitch; pitch stops 5 degrees short of straight up or down) |
-| R / L (RB / LB) | R / Q | each press doubles / halves the speed, 0.25 to 512 m/s |
+| R / L (RB / LB) | R / Q | each press doubles / halves the speed, 0.25 to 512 m/s, and shows it |
+| Left stick click, held | Left Shift, held | everything at a fifth of the speed |
 | D-pad left / right | 1 / 3 | roll the camera left / right |
 | D-pad up / down | 2 / 4 or mouse wheel | narrow / widen the field of view |
 | A | its key | take a photo ([Screenshots](#screenshots)) |
@@ -210,8 +235,8 @@ held. `freecam_photo_buttons = 0` turns them off.
 
 The camera uses your current stick, trigger, shoulder button and D-pad bindings (`bind_` lines).
 The mouse turns the free camera at the game camera's rate (0.08 degrees a count at `mouse_sens = 1`) and the game's
-mouse camera gets none of it meanwhile. Each switch starts at the game camera's position and view at 8 m/s; the speed
-follows the clock, so it is the same at any frame rate and game speed. The horizon stays level until you roll the camera.
+mouse camera gets none of it meanwhile. Each switch starts at the game camera's position and view. The first flight goes at 8 m/s, a later one at the speed
+the last one ended with, until the game closes. The speed follows the clock, so it is the same at any frame rate and game speed. The horizon stays level until you roll the camera.
 
 How it works (`runtime/freecam.c`): the camera component update (main+0x628460) copies each component's eye, target
 and up into its sead camera. The site `freecam` (`recomp/patches-v143.txt`, main+0x6286d4) runs before that copy and
@@ -484,6 +509,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> TELEPORT <x> <y> <z>
 <frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
+@<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
+@<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

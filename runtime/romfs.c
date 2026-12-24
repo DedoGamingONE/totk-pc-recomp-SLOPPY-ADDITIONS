@@ -48,8 +48,10 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "dream_home.h"
 #include "hud_elements.h"
 #include "player_fade.h"
+#include "quick_travel.h"
 #include "scenery.h"
 #include "sha256.h"
 
@@ -917,13 +919,28 @@ int romfs_file_exists(const char *rel) {
     return rel && romfs_path_valid_relative(rel) && file_index(rel) != UINT64_MAX;
 }
 
-// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
-// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
-// readers outside the file system (armor_data.c): the dictionaries are loaded once, one caller at a time uses them.
-void *romfs_read_plain(const char *rel, size_t *n) {
-    static PlatMutex lock = PLAT_MUTEX_INIT;
+// The file z[0..zn) named name, unpacked when the name ends in .zs; frees z. The dictionaries are loaded once, one
+// caller at a time uses them.
+static void *unpack_named(const char *name, void *z, size_t zn, size_t *n) {
+    static PlatMutex dicts = PLAT_MUTEX_INIT;
     static Packs ps;
     static int opened;
+    if (!z || !ends_with(name, ".zs")) {
+        *n = zn;
+        return z;
+    }
+    plat_mutex_lock(&dicts);
+    if (!opened) opened = packs_open(&ps) ? 1 : -1;
+    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
+    plat_mutex_unlock(&dicts);
+    free(z);
+    return raw;
+}
+
+// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
+// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
+// readers outside the file system (armor_data.c, spawn_list.c).
+void *romfs_read_plain(const char *rel, size_t *n) {
     Overlay *base;
     size_t zn = 0;
     void *z = NULL;
@@ -939,17 +956,22 @@ void *romfs_read_plain(const char *rel, size_t *n) {
     } else {
         z = read_served(rel, &base, &zn, "its reader goes without");
     }
-    size_t len = strlen(rel);
-    if (!z || len < 3 || strcmp(rel + len - 3, ".zs")) {
-        *n = zn;
-        return z;
+    return unpack_named(rel, z, zn, n);
+}
+
+void *romfs_read_plain_file(const char *path, size_t *n) {
+    uint64_t zn = 0;
+    void *z = plat_file_read(path, &zn);
+    return unpack_named(path, z, (size_t)zn, n);
+}
+
+const char *romfs_find(const char *prefix, const char *suffix) {
+    size_t len = strlen(prefix);
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *name = entry_name(entry(i));
+        if (!strncmp(name, prefix, len) && ends_with(name, suffix)) return name;
     }
-    plat_mutex_lock(&lock);
-    if (!opened) opened = packs_open(&ps) ? 1 : -1;
-    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
-    plat_mutex_unlock(&lock);
-    free(z);
-    return raw;
+    return NULL;
 }
 
 // Overlay o (a pack) and the game's copy of it, decompressed; NULL when o cannot be read or unpacked. *orig stays NULL
@@ -1481,6 +1503,19 @@ static void scenery_overlay(void) {
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
+// The larger Dream Home (dream_home.c): the list that sizes the save. It grows, so it is sized like a mod's file
+// (restbl_overlay raises its entry). Without it the house code stays the game's own.
+static void dream_home_overlay(void) {
+    static const char *const list[] = {"GameData/GameDataList.Product.140.byml.zs",
+                                       "GameData/GameDataList.Product.110.byml.zs"};
+    int served = packed_overlay(list, 2, dream_home_schema_build, "house", "Dream Home save layout",
+                                "the Dream Home keeps the game's 15 rooms");
+    for (size_t k = 0; served && k < noverlay; k++)
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(overlays[k].name, list[i])) overlays[k].sized = 1;
+    dream_home_schema_served(served);
+}
+
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
@@ -1491,6 +1526,16 @@ static void elink_overlay(void) {
     static const char *const names[] = {"ELink2/elink2.Product.110.belnk.zs", "ELink2/elink2.Product.140.belnk.zs",
                                         "ELink2/elink2.Product.100.belnk.zs"};
     packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
+}
+
+// Quick fast travel (quick_travel.c): the events that play before and after a fast travel's load, with shorter waits.
+static void quick_travel_overlay(void) {
+    static const char *const leave[] = {"Event/EventFlow/DmF_SY_WarpIn.110.bfevfl.zs",
+                                        "Event/EventFlow/DmF_SY_WarpIn.bfevfl.zs"};
+    static const char *const arrive[] = {"Event/EventFlow/DmF_SY_WarpOut.bfevfl.zs"};
+    static const char keeps[] = "fast travel keeps the game's length";
+    packed_overlay(leave, 2, quick_travel_build, "travel", "quick fast travel: leaving", keeps);
+    packed_overlay(arrive, 1, quick_travel_build, "travel", "quick fast travel: arriving", keeps);
 }
 
 // Draw Distance: TOTK_DRAW_DISTANCE scales static actor radii in RSDB/ActorInfo.Product.*.rstbl.byml.zs
@@ -1886,8 +1931,10 @@ static void overlay_init(void) {
     mods_overlay_log();
     prompts_mod_serve();
     layout_overlay(port_layout, out[0], out[1], wide);
-    // Before restbl_overlay: sky biomes grows Bootup's sky table, and restbl_overlay sizes it (Overlay.sized).
+    // Before restbl_overlay: sky biomes grows Bootup's sky table and the larger Dream Home the save's list, and
+    // restbl_overlay sizes them (Overlay.sized).
     scenery_overlay();
+    dream_home_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
@@ -1901,6 +1948,7 @@ static void overlay_init(void) {
     static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
     packed_overlay(player, 1, player_fade_build, "camera", "player stays visible near the camera",
                    "the player fades near the camera as in the game");
+    quick_travel_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
@@ -2613,13 +2661,16 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
         if (!f || memcmp(&id, &o->id, sizeof id))
             rt_fatal("RomFS overlay %s is missing or changed since the start check (restart the game)", o->path);
     }
-    // The handle keeps its sound category (audio_cat.c) even while the volume settings are at 100, so a stream opened
-    // before a setting moves is classified by its later reads. A stream may start reading past its header (the
-    // header came with the BARS bank), so the coefficients are taken from the image here.
+    // The handle keeps its sound category (audio_cat.c). A stream may start reading past its header (the header came
+    // with the BARS bank), so the coefficients are taken here, from the mod's file when one replaces the stream.
     int cat = audio_cat_from_path(p);
-    if (cat != AUDIO_CAT_UNKNOWN && !ov && image_map && audio_cat_active()) {
-        Entry e = entry(i);
-        if (e.size >= 0x40) audio_cat_scan_bwav(image_map + e.offset, e.size < 4096 ? e.size : 4096, cat);
+    if (cat != AUDIO_CAT_UNKNOWN && ends_with(p, ".bwav")) {
+        uint8_t head[AUDIO_CAT_BWAV_HEAD];
+        Entry e = ov ? (Entry){0} : entry(i);
+        uint64_t size = ov ? overlays[ov - 1].size : e.size;
+        uint32_t n = size < sizeof head ? (uint32_t)size : (uint32_t)sizeof head;
+        if (!ov && image_map) audio_cat_scan_bwav(image_map + e.offset, n, cat);
+        else if (n && read_at(ov ? f : image, head, n, e.offset) == (int64_t)n) audio_cat_scan_bwav(head, n, cat);
     }
     plat_mutex_lock(&lock);
     for (unsigned j = 1; j < NH; j++)
@@ -2681,7 +2732,7 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
     *out = done;
     __atomic_add_fetch(&g_read_bytes, done, __ATOMIC_RELAXED);
     uint64_t j = h - ROMFS_HANDLE_BASE;
-    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done && audio_cat_active()) {
+    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done) {
         if (offset == 0) audio_cat_scan_bwav(buffer, done, handle_audio_cat[j]);
         audio_cat_tag_range((uint64_t)(uintptr_t)buffer, done, handle_audio_cat[j]);
     }

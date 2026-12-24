@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from . import paths
-from .. import ini
+from .. import ini, romfslite
 
 TITLE = '0100F2C0115B6000'
 FORMS = ('{}', 'atmosphere/contents/' + TITLE + '/{}', 'contents/' + TITLE + '/{}', TITLE + '/{}')
@@ -143,12 +143,17 @@ def describe(path):
     romfs = next((r for r in (find_part(path, n) for n in ROMFS_NAMES) if r), None)
     exefs, cheats = find_part(path, 'exefs'), find_part(path, 'cheats')
     parts, code, patches = [], [], []
+    split = romfslite.parts_root(path)   # TKMM's RomfsLiteEX parts: the setup joins them into romfs
+    if split:
+        romfs = next((split / n for n in romfslite.PARTS_NAMES if (split / n).is_dir()), split / romfslite.JOINING)
     if romfs and _has_file(romfs):
         parts.append('romfs')
     if exefs:
         for e in sorted(exefs.iterdir()):
             n = e.name.lower()
             if e.is_file() and (n.startswith('subsdk') or n == 'main') and '.' not in n:
+                if split and n != 'main' and romfslite.plugin_kind(e):
+                    continue   # UltraCam or WiiXLaunch, which the join takes out
                 code.append(e.name)
             elif e.is_file() and n.endswith(('.ips', '.pchtxt')):
                 patches.append(e)
@@ -219,7 +224,7 @@ def recognise(root, install, game_version):
     """(verdict, reasons): 'ok', 'untested' or 'refused' for one mod root (a folder or a .tkcl file)."""
     root = Path(root)
     names = [root.name.lower()]
-    if root.is_dir():
+    if root.is_dir() and not romfslite.parts_root(root):   # TKMM adds UltraCam to that export; the join takes it out
         names += [p.relative_to(root).as_posix().lower() for p in root.rglob('*')]
     for key, why in BAD.items():
         if any(key in n for n in names):
@@ -455,7 +460,7 @@ def find_roots(base):
             roots.append(d)          # one mod with options: its option folders are not mods of their own
             dirnames[:] = []
             continue
-        if any(find_part(d, n) for n in ROMFS_NAMES + ('exefs', 'cheats')) or \
+        if any(find_part(d, n) for n in ROMFS_NAMES + romfslite.PARTS_NAMES + ('exefs', 'cheats')) or \
                 (d / 'atmosphere' / 'exefs_patches').is_dir():
             if d.name.lower() not in ROMFS_NAMES + ('exefs', 'cheats'):
                 roots.append(d)

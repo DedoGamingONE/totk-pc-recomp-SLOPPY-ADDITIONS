@@ -29,6 +29,7 @@
 #include "first_person.h"
 #include "ragdoll.h"
 #include "input_map.h"
+#include "map_chests.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
 #include "ui/menu.h"
@@ -37,6 +38,8 @@
 #include "gameplay_tweaks.h"
 #include "problem_report.h"
 #include "screenshot.h"
+#include "spawner.h"
+#include "ui_text.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -132,9 +135,9 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN
 // (v: the position, then the camera's target).
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[80]; } ScriptEv;
+typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[200]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -168,7 +171,14 @@ static void script_load(void) {
         ScriptEv e = {.at = (uint64_t)(at * unit + 0.5), .hold = timed ? 66667 : 4, .bit = -1, .timed = timed};
         long a, b;
         double c;
-        if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
+        if (!strcmp(name, "SPAWN")) {   // SPAWN <actor> [key=value...]: the actor spawner (spawner.c spawner_command)
+            const char *rest = line + off;
+            while (*rest == ' ' || *rest == '\t') rest++;
+            if (!*rest || *rest == '\n' || *rest == '\r') { rt_log("input: script line %d: SPAWN needs an actor", ln); continue; }
+            e.stick = 9, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "SPAWN %s", rest);
+            e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
         } else if (!strcmp(name, "TELEPORT") || !strcmp(name, "CAMERA")) {
@@ -234,7 +244,9 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         }
         if (e->stick == 7) freecam_teleport(e->v);
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
-        else if (e->stick >= 5) quicksave_request(e->stick == 6);
+        else if (e->stick == 9) {
+            if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
+        } else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {
             int64_t x = (int64_t)script_mouse[0] + e->x, y = (int64_t)script_mouse[1] + e->y;
@@ -1103,6 +1115,63 @@ static int freecam_warp_key(void) {
     return key;
 }
 
+// TOTK_FREECAM_SLOW_PAD (live): the button or combo that slows the flying free camera down while it is held (freecam.c
+// SLOW_MUL), "lstick" by default: the left stick's click does nothing else in flight, and both sticks stay in reach.
+// None for no button. Under lock.
+static uint32_t freecam_slow_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_SLOW_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_FREECAM_SLOW_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_FREECAM_SLOW_KEY (live): the key that does the same, "lshift" by default (B in play, which does nothing in
+// flight). None for no key. Under lock.
+static int freecam_slow_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_FREECAM_SLOW_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_FREECAM_SLOW_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
+// The flying free camera's other hotkeys, each a gamepad combo (TOTK_FREECAM_<name>_PAD) and a key (_KEY), both live.
+enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_COUNT };
+static const char *const fch_pads[FCH_COUNT] = {
+    "TOTK_FREECAM_BACK_PAD", "TOTK_FREECAM_UNDO_PAD", "TOTK_FREECAM_PATH_ADD_PAD",
+    "TOTK_FREECAM_PATH_PLAY_PAD", "TOTK_FREECAM_VIEW_NEXT_PAD", "TOTK_FREECAM_VIEW_SAVE_PAD"};
+static const char *const fch_keys[FCH_COUNT] = {
+    "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
+    "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY"};
+static uint32_t fch_mask[FCH_COUNT];
+static int fch_key[FCH_COUNT];
+
+static void freecam_hotkeys_read(void) {   // under lock
+    static unsigned seen;
+    static int read;
+    unsigned v = cfg_version();
+    if (read && v == seen) return;
+    read = 1, seen = v;
+    for (int i = 0; i < FCH_COUNT; i++) {
+        const char *s = cfg_value(fch_pads[i]);
+        fch_mask[i] = *s && strcasecmp(s, "none") ? input_pad_combo(fch_pads[i], s) : 0;
+        s = cfg_value(fch_keys[i]);
+        fch_key[i] = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+        if (fch_key[i] == KEY_NONE && *s && strcasecmp(s, "none"))
+            rt_log("input: %s=%s is not a key name (docs/controls.md)", fch_keys[i], s);
+    }
+}
+
 // TOTK_SCREENSHOT_PAD (live): the combo that takes a screenshot, buttons by position joined with '+' as the free
 // camera's combo is (guide/home counts), "guide" by default; none, no combo. Under lock.
 static uint32_t screenshot_pad_mask(void) {
@@ -1268,6 +1337,35 @@ static int dof_measure_key(void) {
     return key;
 }
 
+// TOTK_SPAWN_AGAIN_PAD (live): gamepad combo that spawns the actor spawner's last setup again, none by default. Under
+// lock.
+static uint32_t spawn_again_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_SPAWN_AGAIN_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_SPAWN_AGAIN_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_SPAWN_AGAIN_KEY (live): key that spawns the actor spawner's last setup again, insert by default; none for no
+// key. Under lock.
+static int spawn_again_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_SPAWN_AGAIN_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_SPAWN_AGAIN_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_WORLD_LIGHT_PAD (live): gamepad combo that sets down or takes away a placed light, none by default. Under lock.
 static uint32_t world_light_pad_mask(void) {
     static unsigned seen;
@@ -1383,6 +1481,48 @@ static void freecam_photo_act(uint64_t press) {
     }
 }
 
+// Fresh presses of the flying camera's hotkeys collect in g_fch_press, bit FCH_*, and run once the input lock is let go
+// (freecam_hotkey_act). The undo key also works in play, for the moment right after a teleport; its combo does not, as
+// its buttons are the game's there. act: no menu or text entry is open. Under lock.
+static unsigned g_fch_press;
+static void freecam_hotkeys_gate(int layout, int act) {
+    static unsigned pad_held, key_held;
+    int flying = freecam_state() == FREECAM_MOVE, keys = !gamepad_only() && ikb_foreground();
+    freecam_hotkeys_read();
+    for (int i = 0; i < FCH_COUNT; i++) {
+        unsigned bit = 1u << i;
+        int combo = fch_mask[i] && pad_combo_down(fch_mask[i], layout) == fch_mask[i];
+        int key = keys && fch_key[i] != KEY_NONE && ikb_down(fch_key[i]);
+        int fresh_pad = combo && !(pad_held & bit), fresh_key = key && !(key_held & bit);
+        pad_held = combo ? pad_held | bit : pad_held & ~bit;
+        key_held = key ? key_held | bit : key_held & ~bit;
+        if (act && ((flying && (fresh_pad || fresh_key)) || (i == FCH_UNDO && fresh_key))) g_fch_press |= bit;
+    }
+}
+
+static void freecam_hotkey_act(unsigned press) {
+    int flying = freecam_state() == FREECAM_MOVE, n;
+    if (press >> FCH_BACK & 1) freecam_back();
+    if (press >> FCH_UNDO & 1 && !freecam_warp_undo() && flying) menu_toast(UI_FREECAM_UNDO_NONE, 2000);
+    if (press >> FCH_PATH_ADD & 1 && !freecam_path_playing()) {   // a key added to a path under way would bend it
+        if ((n = freecam_path_add_key())) menu_toast_value(UI_FREECAM_KEY_ADDED, n, 1500);
+        else if (freecam_path_count()) menu_toast(UI_FREECAM_PATH_FULL, 2500);
+    }
+    if (press >> FCH_PATH_PLAY & 1) {   // no note when it starts: it would be in a recording of the path
+        int play = !freecam_path_playing();
+        if (play && freecam_path_count() < 2) menu_toast(UI_FREECAM_PATH_SHORT, 2500);
+        else freecam_path_play(play);
+    }
+    if (press >> FCH_VIEW_NEXT & 1) {
+        if ((n = freecam_view_next()) >= 0) menu_toast_value(UI_FREECAM_VIEW_NOW, n + 1, 1500);
+        else menu_toast(UI_FREECAM_VIEW_NONE, 2500);
+    }
+    if (press >> FCH_VIEW_SAVE & 1) {
+        if ((n = freecam_view_save_free()) >= 0) menu_toast_value(UI_FREECAM_VIEW_KEPT, n + 1, 1500);
+        else menu_toast(UI_FREECAM_VIEW_FULL, 2500);
+    }
+}
+
 static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
     static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
     if (available < 0) available = freecam_available();
@@ -1399,6 +1539,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
     int key_down = key != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(key);
     if (!blocked && key_down && !key_held) freecam_cycle();
     key_held = key_down;
+    if (available) freecam_hotkeys_gate(layout, !blocked);
     // Track shortcut edges through the menu and text entry, including their release wait. Leave their inputs
     // intact and stop the last flight command until play resumes.
     if (blocked) {
@@ -1439,8 +1580,14 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         if (*b >> B_RIGHT & 1) roll += 1.0f;
         if (*b >> B_UP & 1) fov -= 1.0f;
         if (*b >> B_DOWN & 1) fov += 1.0f;
+        if (*b >> B_ZL & 1 && *b >> B_ZR & 1) roll = fov = 0.0f;   // both triggers held: the D-pad presses hotkeys
+        // Held, not pressed: the slow button or key scales the whole flight for as long as it is down
+        uint32_t smask = freecam_slow_pad_mask();
+        int skey = freecam_slow_key();
+        int slow = (smask && pad_combo_down(smask, layout) == smask) ||
+                   (skey != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(skey));
         FreecamPad fp = {sl[0] / (float)STICK_MAX, sl[1] / (float)STICK_MAX, sr[0] / (float)STICK_MAX,
-                         sr[1] / (float)STICK_MAX, lt, rt, roll, fov};
+                         sr[1] / (float)STICK_MAX, lt, rt, roll, fov, slow};
         freecam_pad(&fp);
         freecam_photo_gate(*b, 1);
         for (int k = 0; k < 2; k++) {
@@ -1611,13 +1758,27 @@ static int input_dof_measure_gate(int key_down, int act) {
 // The placed lights' key (vk_wlight.c vk_wlight_hotkey): a fresh press of TOTK_WORLD_LIGHT_KEY or
 // TOTK_WORLD_LIGHT_PAD, in play and in the free camera, not while the menu or a text entry is open. Under lock; the
 // caller acts after unlocking.
+static int input_press_gate(int key_down, int act, uint32_t mask, int *key_held_p, int *combo_held_p);
 static int input_world_light_gate(int key_down, int act) {
     static int key_held, combo_held;
+    return input_press_gate(key_down, act, world_light_pad_mask(), &key_held, &combo_held);
+}
+
+// The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
+// placed lights' key. Under lock; the caller acts after unlocking.
+static int input_spawn_again_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, spawn_again_pad_mask(), &key_held, &combo_held);
+}
+
+// A fresh press of a key (key_down) or of the whole gamepad combo mask, while act. Under lock.
+static int input_press_gate(int key_down, int act, uint32_t mask, int *key_held_p, int *combo_held_p) {
+    int key_held = *key_held_p, combo_held = *combo_held_p;
     int fire = 0;
     key_down = act && key_down;
     if (key_down && !key_held) fire = 1;
-    key_held = key_down;
-    uint32_t mask = world_light_pad_mask(), raw = 0;
+    *key_held_p = key_down;
+    uint32_t raw = 0;
     int layout = pad_layout_get();
     for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
         if (!(mask >> p & 1)) continue;
@@ -1628,7 +1789,7 @@ static int input_world_light_gate(int key_down, int act) {
     }
     int combo = act && mask && raw == mask;
     if (combo && !combo_held) fire = 1;
-    combo_held = combo;
+    *combo_held_p = combo;
     return fire;
 }
 
@@ -1683,6 +1844,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
     int ragdoll = 0, rag_key_down = 0;
+    int spawn_again = 0, sa_key_down = 0;
     plat_mutex_lock(&lock);
     if (!state) start();
     // Use the same connected snapshot as pad_read. A disconnected pad must never lock out keyboard play.
@@ -1791,6 +1953,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
                 int ak = armor_key(k);
                 if (ak != KEY_NONE) { armor_down[k] = down[ak]; down[ak] = 0; }
             }
+            // The spawn-again key reaches no binding while it is set; checked with its combo below
+            int sa_key = spawn_again_key();
+            if (sa_key != KEY_NONE) { sa_key_down = down[sa_key]; down[sa_key] = 0; }
             // Gamepad only (TOTK_GAMEPAD_ONLY) with a pad connected: past the screenshot, colour bypass and HUD keys
             // above, no key or mouse button reaches the game, quick save and the walk key included
             if (only) {
@@ -1893,10 +2058,14 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
+    spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
+    unsigned fch_press = g_fch_press;
+    g_fch_press = 0;
     plat_mutex_unlock(&lock);
     if (photo) freecam_photo_act(photo);
+    if (fch_press) freecam_hotkey_act(fch_press);
     if (changed) ikb_cursor_update();
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();
@@ -1911,6 +2080,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
         if (armor_fire[0]) armor_sets_hotkey(0);
         if (armor_fire[1]) armor_sets_hotkey(1);
     }
+    if (spawn_again && !spawner_again()) rt_log("input: spawn again: nothing was spawned yet");
     stick_bits(&b, sl[0], sl[1], B_SL_LEFT);
     stick_bits(&b, sr[0], sr[1], B_SR_LEFT);
     __atomic_store_n(&g_buttons_last, b, __ATOMIC_RELAXED);
@@ -2007,6 +2177,7 @@ static int blocked(volatile int32_t *flag, volatile uint64_t *closed, const char
 
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     poll_merged(buttons, lx, ly, rx, ry);
+    map_chests_poll();   // ZGW chests on the map: whether the world map is open, and the opened chests
     // While quick load drives the game's load menu the pointer leaves it alone and the game gets only its presses
     if (!gamepad_only() && !g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
     ui_layout_frame();

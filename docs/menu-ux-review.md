@@ -1,5 +1,7 @@
 # F1 settings review and plan
 
+This review is about the menu up to 1.8.0. The menu described in [menu.md](menu.md) replaced it.
+
 ## Status
 
 The review below describes the menu as it was; the plan has been carried out on branch `menu-ux`, with these results.
@@ -65,7 +67,7 @@ These routes follow [menu.cpp](../runtime/ui/menu.cpp) functions `tab_screen`, `
 |---|---|---|
 | P0 | **Adaptive and Immediate are reversed.** `tab_screen` lists Adaptive third. [cfg.c](../runtime/cfg.c) `metas` puts `immediate` third. [option_rows.cpp](../runtime/ui/option_rows.cpp) `opt_choice` pairs by position. | Pair each label explicitly with its value. Exercise arrows and the list, reopen, and check the requested mode against [gfx_present.c](../runtime/gfx_present.c) `pick_present_mode`. Label any driver fallback separately. |
 | P0 | **Custom color maps to `vivid`.** `tab_color` supplies five labels for seven stored choices. Stepping onto Custom can reset the grade. `select_draw` writes a list choice directly, bypassing the preset callback used by arrows. | Give both input paths one change handler. Punchy produces identical slider values either way. Custom preserves edited values. Test SDR and HDR separately, including existing preset files. See [vk_color_grade.c](../runtime/vk_color_grade.c) `vk_color_apply_builtin_preset`. |
-| P0 | **Reset all has a silent cutoff.** `reset_all` visits 256 of 346 metadata entries, then adds bindings. It skips `COLOR_LUT` onward, including backups and gameplay options. In this branch, resetting [Dream Home](mods.md#dream-home-limit-on-121-and-143) to Off can put an expanded home at risk. | Define and preview the scope. Enumerate eligible settings without a fixed count. Exclude save-sensitive options from bulk reset and explain why. Test the first omitted and last entries, bindings, overrides and Cancel. |
+| P0 | **Reset all has a silent cutoff.** `reset_all` visits 256 of 346 metadata entries, then adds bindings. It skips `COLOR_LUT` onward, including backups and gameplay options. In this branch, resetting [Dream Home](mods.md#bigger-dream-home) to Off can put an expanded home at risk. | Define and preview the scope. Enumerate eligible settings without a fixed count. Exclude save-sensitive options from bulk reset and explain why. Test the first omitted and last entries, bindings, overrides and Cancel. |
 | P0 | **Some actions are too easy to trigger.** The local TKMM defaults row treats left/right as activation. Quit leads with the destructive action. Reset and Quit do not share Restart's cancellation handling. | Require deliberate activation for **Restore author defaults**. Use Cancel first and block page changes in every confirmation. Esc or controller Back closes one layer and restores its caller. Test with keyboard and pad. |
 | P1 | **Quick save can look enabled on unsupported versions.** [quicksave.c](../runtime/quicksave.c) `quicksave_on` requires game 1.4.3. | On 1.2.1 show **Requires game 1.4.3** on a focusable inactive row. On 1.4.3 show the actual bindings, including remaps. Replace positional directions in [ui_text.c](../runtime/ui_text.c) across languages. |
 

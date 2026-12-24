@@ -170,13 +170,15 @@ static int grass_allowed = 400;
 // its larger heap layout, which does not fit beside the port's growth (plugin_init.c zgw_heap_tab). With ZGW held at
 // its first layout, or without it, the pool grows with the heaps and they ran on 1.2.1 at 3840x2160 (2026-12-11):
 // shadow map 4096 and grass range 400 % (growth 1394170 KiB + grass 139770 KiB, heap 3478 MiB) with ZGW and without,
-// and texture heap extras up to the size below (each MB counted twice, as memory.c tex_pool_bytes grows the pool).
+// and texture heap extras up to the size below (each MB counted twice, since it grows two heaps of the table).
 // So a 1.2.1 build without a plugin the port does not hold (plugins_heap_known) takes this budget: 4K at the largest
 // shadow map and grass range plus the largest TOTK_TEX_HEAP_EXTRA_MB. Measured to 9922560 KiB (texture extra 4096
-// MB); the 64-bit pool offsets (set pool64) let the texture extra go to 6400 MB (TEX_HEAP_EXTRA_MAX_MB), so the
-// budget holds that too (9922560 - 2 * 4096 MiB + 2 * 6400 MiB).
-#define HEAP_GROWTH_MAX_KIB_HELD 14641152u
-
+// MB). Keep the same non-texture allowance. Reserve up to another GiB for mod patches
+// beyond the slider, so a full slider still leaves room for the ZGW patch.
+#define TEX_HEAP_EXTRA_MAX_MB 16384u
+#define TEX_HEAP_TOTAL_MB (TEX_HEAP_EXTRA_MAX_MB + 1024u)
+#define TEX_HEAP_PLAIN_MAX_MB 6400u   // the growth that needs neither texplace nor texclass (1.4.3)
+#define HEAP_GROWTH_MAX_KIB_HELD (9922560u + 2048u * (TEX_HEAP_TOTAL_MB - 4096u))
 
 // TOTK_HEAP_BUDGET=<KiB> replaces the measured ceiling, so the wall can be probed without a rebuild (a value below
 // the default clamps sooner, above it lets a pair through that would otherwise be cut). Diagnostic only.
@@ -367,10 +369,10 @@ static void decide(void) {
         uint64_t asked_kib = (uint64_t)asked_mb * 1024 + mods_patch_tex_kib();   // the mod patches' room on top
         uint64_t base = res_heap_extra_kib() + res_grass_heap_extra_kib() + draw_distance_actor_heap_extra_kib() +
                         mod_heaps_extra_kib();
-        // The known 1.4.3 ZGW layout also gets twice the texture growth in memory.c tex_pool_bytes.
-        // Leave the separate shadow and grass limits alone.
+        // The memory pool grows with the texture heap (res_tex_heap_pool_bytes) for known layouts, including builds
+        // without plugins. Leave the separate 1.4.3 shadow and grass limits alone.
         uint64_t budget = heap_budget_kib();
-        if (RT_V143 && plugins_has_zgw_heap() && plugins_heap_known() && !getenv("TOTK_HEAP_BUDGET"))
+        if (RT_V143 && plugins_heap_known() && !getenv("TOTK_HEAP_BUDGET"))
             budget = HEAP_GROWTH_MAX_KIB_HELD;
         uint64_t room = budget > base ? budget - base : 0;
         uint64_t fit_kib = room / 2;
@@ -446,9 +448,6 @@ uint64_t res_grass_heap_extra_bytes(void) { return ((res_grass_heap_extra_kib() 
 // own HeapDef; without the room the game runs out and starts its panic Blood Moon over and over. The pool and the heap
 // cap grow by the same amount (memory.c mem_init).
 static uint64_t mod_tex_heap_kib(void);
-#define TEX_HEAP_EXTRA_MAX_MB 6400    // runtime/cfg.c and the Texture packs tab's slider (ui/menu.cpp) use the same
-#define TEX_HEAP_POOL64_MAX_MB 6400   // 1.2.1 with pool64: (558 + 6400) MiB x 1.13 = 7.7 GiB, below the 8 GiB link reach
-
 static uint64_t cfg_tex_heap_kib(void) {
     const char *v = cfg_get("TOTK_TEX_HEAP_EXTRA_MB");
     if (!v || !*v) return 0;
@@ -456,7 +455,7 @@ static uint64_t cfg_tex_heap_kib(void) {
     long mb = strtol(v, &end, 10);
     if (end == v || *end || mb < 0 || mb > TEX_HEAP_EXTRA_MAX_MB) {
         static int logged;
-        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..%d; 0", v, TEX_HEAP_EXTRA_MAX_MB);
+        if (!logged++) rt_log("resolution: TOTK_TEX_HEAP_EXTRA_MB=%s is not 0..%u; 0", v, TEX_HEAP_EXTRA_MAX_MB);
         return 0;
     }
     return (uint64_t)mb << 10;
@@ -469,6 +468,12 @@ static int pool64_on(void) {
     if (rt_game_version != 121 || rt_patch_set("pool64") < 0) return 0;
     const char *e = cfg_get("TOTK_POOL64_PATCH");
     return !e || !*e || strcmp(e, "0") != 0;
+}
+
+// The same for the sets that let the texture heap grow past TEX_HEAP_PLAIN_MAX_MB.
+static int tex_set_on(const char *set, const char *env) {
+    const char *e = cfg_get(env);
+    return rt_patch_set(set) >= 0 && (!e || strcmp(e, "0"));
 }
 
 // What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
@@ -501,16 +506,19 @@ static uint64_t tex_heap_extra_kib(void) {
             kib = limit;
             why = RES_TEX_POOL32;
         }
-    } else if (!RT_V143 && kib > TEX_HEAP_POOL64_MAX_MB * 1024ull) {
-        // With pool64 the GPU heap's allocator still links its free blocks by 32-bit offsets in 4-byte units
-        // (main+0x816708 and 0x816978), which reach 8 GiB: the parent heap, 558 MiB shipped plus this growth and
-        // scaled by ZGW's 1.13, stays below that with room to spare.
-        uint64_t limit = TEX_HEAP_POOL64_MAX_MB * 1024ull;
-        static int logged;
-        if (!logged++) rt_log("resolution: texture heap growth limited from %llu to %llu KiB: the GPU heap's free-block "
-                              "links reach 8 GiB", (unsigned long long)kib, (unsigned long long)limit);
-        kib = limit;
-        why = RES_TEX_POOL32;
+    } else if (RT_V143 || pool64_on()) {
+        // 1.2.1 links 72-byte descriptors from a separate arena (main+0x816498),
+        // not the payloads. The TexToGo streaming manager links texture objects by
+        // signed 32-bit offsets (+-8 GiB on 1.2.1, +-16 GiB on 1.4.3), so more needs
+        // texplace, which puts the NVN pool at the top of TextureHeap. 1.4.3 also
+        // needs the final-bin fix of its allocator (texclass). Older builds lack them.
+        int wide = tex_set_on("texplace", "TOTK_TEXPLACE_PATCH") &&
+                   (!RT_V143 || tex_set_on("texclass", "TOTK_TEXCLASS_PATCH"));
+        uint64_t limit = (wide ? TEX_HEAP_TOTAL_MB : TEX_HEAP_PLAIN_MAX_MB) * 1024ull;
+        if (kib > limit) {
+            kib = limit;
+            why = RES_TEX_LIMIT;
+        }
     }
     TS.given = kib;
     TS.why = why;
@@ -524,6 +532,12 @@ static uint64_t tex_heap_extra_kib(void) {
     return kib;
 }
 
+// Whether this start needs the texplace set: only growth past TEX_HEAP_PLAIN_MAX_MB puts the texture objects out of
+// the streaming manager's reach. Below that the game keeps its own pool placement. tex_heap_extra_kib grants more than
+// that only when the set is built in and its switch is not 0.
+static int texplace_on(void) { return tex_heap_extra_kib() > TEX_HEAP_PLAIN_MAX_MB * 1024ull; }
+#define TEXPLACE_PAD_KIB (24 << 10)   // its room in the parent heap (res_heapdef_build)
+
 // For the menu's Texture packs tab: the texture heap growth this start asked for (the larger of the setting and an
 // enabled pack's HeapDef) and what it got, in KiB, and why it got less (RES_TEX_*, host.h). The values are the ones
 // the game started with: a switch or setting changed since applies at the next start.
@@ -535,6 +549,21 @@ int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib) {
 }
 
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
+
+// The memory the grown texture heap takes from the game's pool. The HeapDef grows TextureHeap inside its parent
+// ゲームグラフィックス, and only the parent is cut from the game's main heap ("ModuleSystem"), so the growth counts once. ZGW
+// then raises TextureHeap, and the parent with it, by 13 % (its HeapScale, also in layout mode 0): on 1.2.1 with the 4K
+// pack the parent's table size was 3990392 KiB and the game asked for 4500756, 13 % of TextureHeap's 3925880 more. The
+// port once reserved the growth without that share, and the main heap ran out (lifted main+0x1188650 wrote through
+// a null block), then twice the growth, which left up to 87 % of it unused. A plugin the port does not know that
+// writes the HeapDef may be another ZGW, so it gets the share too.
+uint64_t res_tex_heap_pool_bytes(void) {
+    uint64_t kib = tex_heap_extra_kib();
+    if (!kib) return 0;
+    if (plugins_has_zgw_heap() || !plugins_heap_known()) kib += kib * 13 / 100 + 1;
+    if (texplace_on()) kib += TEXPLACE_PAD_KIB;
+    return ((kib << 10) + 0x1fffff) & ~0x1fffffull;
+}
 
 // ---- the HeapDef table. BYML version 2..7, little endian ("YB"): a hash node is {u8 0xC1, u24 count} and count
 // entries {u24 key index, u8 type, u32 value}; an int (type 0xD1) is stored in the entry, so a size changes in place.
@@ -638,11 +667,10 @@ static void mod_heapdef(const char *name, const char *romfs, void *ctx) {
     free(in);
     if (!th) return;
     int64_t grow = (int64_t)th - (int64_t)TEX_HEAP_KIB;
-    if (grow > (int64_t)(4096u << 10)) grow = 4096u << 10;
+    if (grow > (int64_t)(TEX_HEAP_EXTRA_MAX_MB << 10)) grow = TEX_HEAP_EXTRA_MAX_MB << 10;
     if (grow > 0 && (uint64_t)grow > MT.kib) MT.kib = (uint64_t)grow;
     rt_log("resolution: mod %s ships a HeapDef with TextureHeap %d KiB (the game's %u KiB)%s", name, th, TEX_HEAP_KIB,
-           grow > 0 ? ": the port grows the texture heap by the difference (the pool by up to twice that, memory.c "
-           "tex_pool_bytes)" : "");
+           grow > 0 ? ": the port grows the texture heap by the difference (res_tex_heap_pool_bytes)" : "");
 }
 
 // How much the HeapDef table under the RomFS root romfs grows TextureHeap over the game's own, in KiB; 0 when it has
@@ -711,7 +739,11 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
         if (th_at && gg_at) {
             memcpy(&th, b.p + th_at, 4);
             memcpy(&gg, b.p + gg_at, 4);
-            th2 = th + (int32_t)tex, gg2 = gg + (int32_t)tex;
+            // texplace sizes the TextureHeap sub-heap to pool + 24 MiB so the NVN pool can sit at its top
+            // without adjust() reclaiming the gap; give its parent ゲームグラフィックス that 24 MiB so sibling
+            // heaps (CreateModelScene) keep their full room.
+            int32_t gg_pad = texplace_on() ? TEXPLACE_PAD_KIB : 0;
+            th2 = th + (int32_t)tex, gg2 = gg + (int32_t)tex + gg_pad;
             memcpy(b.p + th_at, &th2, 4);
             memcpy(b.p + gg_at, &gg2, 4);
         } else {
@@ -885,6 +917,9 @@ static void res_grass_range(void) {
 }
 
 void res_init(void) {
+    // texplace takes 24 MiB more of ゲームグラフィックス (gg_pad in res_heapdef_build), so both follow texplace_on.
+    int texplace = rt_patch_set("texplace");
+    if (texplace >= 0 && !texplace_on()) rt_patch_disable(texplace);
     res_shadow_range();
     res_grass_range();
     if (!bigger()) {

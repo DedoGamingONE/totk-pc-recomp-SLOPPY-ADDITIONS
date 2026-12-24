@@ -1,77 +1,33 @@
-"""Run the lifted Dream Home add-room callback against an isolated, empty controller."""
-import os
+"""The larger Dream Home's patch sites (recomp/patches-v*.txt, set dream_home) and runtime/dream_home.c agree: every
+host call has a function at its place of the patch page, every function is called, and both versions have the same
+kinds of sites. Needs no game files.
+"""
+import re
 from pathlib import Path
-import subprocess
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'recomp'))
-import gen
-import dream_home
+PAGES = {'121': 0x472b000, '143': 0x3adf000}
+# host functions only one version's code needs (its compiler kept the loop in other registers or inline)
+ONLY = {'121': {'step23', 'step25', 'off26_20', 'next8_20', 'next8_21', 'next8_22', 'next8_24'},
+        '143': {'count_inline', 'step24', 'off25_20', 'next21', 'next22', 'next23', 'next24'}}
 
-
-def check(exefs):
-    mods = gen.layout(exefs)
-    main = mods[0][1]
-    version, ui = dream_home.BUILDS[gen.Nso(str(exefs / 'main')).build_id]
-    table = gen.patches.load(ROOT / 'recomp' / ('patches-v' + version.replace('.', '') + '.txt'), mods)
-    path = ROOT / 'build/dream-home/houselimit.wxlm'
-    header = dream_home.generate(gen, path, exefs, mods, table)
-    assert header and table.sets[-1] == ('dream_home', 'TOTK_DREAM_HOME', 0)
-    assert table.sites['main'][ui][-1][1] == [0x52801001]
-    game = gen.open_module('main', exefs / 'main', main, table)
-    gen.patches.check(table, game, 'main')
-    assert table.house_originals <= {main + int(i) * 4 for i in gen.discover(game)[0]}
-
-    base = table.page + 0x1000
-    image, hooks = dream_home.initialize(path.read_bytes(), version, base, main)
-    mod = dream_home.HouseModule(base, image, hooks)
-    starts = [base + int(i) * 4 for i in gen.discover(mod)[0]]
-    ends = dict(zip(starts, starts[1:] + [mod.hi]))
-    emitter = gen.Emitter(mod, set(starts), reg_locals=0, v_locals=0, hooks=set())
-    # Only addHouseUnit and its direct callees. No actor, save or rendering services.
-    add = base + 0x2be0
-    assert add in mod.callbacks
-    pending, functions = {add}, {}
-    while pending:
-        addr = pending.pop()
-        functions[addr] = ends[addr]
-        pending.update(emitter.function(addr, ends[addr])[1] - functions.keys())
-    code = gen.chunk_text(mod.name, 0, emitter, sorted(functions.items()))
-    # 0xc800 is the controller pointer, 0xa308 is the configured slot count.
-    code += f"""
-#include <windows.h>
-#include <stdio.h>
-int main(void) {{
-    Cpu c = {{0}};
-    static unsigned char stack[8192], house[4096], transform[48];
-    if (!VirtualAlloc((void *){base:#x}ull, 0x13000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) return 2;
-    *(uint64_t *){base + 0xc800:#x}ull = (uintptr_t)house;
-    *(uint32_t *){base + 0xa308:#x}ull = {int.from_bytes(image[0xa308:0xa30c], 'little')};
-    c.sp = (uintptr_t)(stack + sizeof stack);
-    for (int i = 0; i <= 128; i++) {{
-        c.x[0] = (uintptr_t)house;
-        c.x[1] = i % 3;
-        c.x[2] = (uintptr_t)transform;
-        {gen.fname(add)}(&c);
-        if ((int)c.x[0] != (i == 128 ? -1 : i)) {{
-            printf("room %d returned slot %d\\n", i + 1, (int)c.x[0]);
-            return 1;
-        }}
-    }}
-    return 0;
-}}
-"""
-    out = ROOT / 'build/dream-home/test' / version
-    out.mkdir(parents=True, exist_ok=True)
-    src, exe = out / 'rooms.c', out / 'rooms.exe'
-    src.write_text(code)
-    subprocess.run([os.environ.get('CC', 'clang'), '-O2', '-march=x86-64-v3', '-I', ROOT / 'runtime',
-                    src, '-o', exe], check=True)
-    subprocess.run([exe], check=True)
-    print(f'{version}: all 32 hooks verified, rooms 1-128 added, room 129 refused')
-
-
-if __name__ == '__main__':
-    for folder in sys.argv[1:] or ('build/extracted/v121/exefs', 'build/extracted/v143/exefs'):
-        check(Path(folder))
+source = (ROOT / 'runtime/dream_home.c').read_text(encoding='utf-8')
+hosts = {int(at, 16): name for at, name in re.findall(r'\bX\(([0-9a-f]{3}), (\w+)\)', source)}
+assert len(hosts) == 37 and len(set(hosts.values())) == 37 and sorted(hosts) == list(range(0x400, 0x650, 0x10))
+for version, page in PAGES.items():
+    lines = (ROOT / f'recomp/patches-v{version}.txt').read_text(encoding='utf-8').splitlines()
+    sets = [line.split()[1] for line in lines if line.startswith('set ')]
+    assert sets.count('dream_home') == 1 and 'set dream_home TOTK_DREAM_HOME 0' in lines
+    sites = [line.split('#')[0].split() for line in lines if line.startswith('site ')]
+    ours = [s for s in sites if s[1] == 'dream_home']
+    places = [s[3] for s in ours]
+    assert len(set(places)) == len(places)
+    shared = set(places) & {s[3] for s in sites if s[1] != 'dream_home' and s[2] == 'main'}
+    assert not shared, f'{version}: other sets patch {sorted(shared)}'
+    calls = {int(word.split('+')[1], 16) - page for s in ours for word in s[5:] if word.startswith('@call:main+')}
+    others = {int(word.split('+')[1], 16) - page for s in sites if s[1] != 'dream_home'
+              for word in s[5:] if word.startswith('@call:main+')}
+    assert not others & set(hosts), f'{version}: another set calls into this part of the page'
+    skipped = set().union(*(v for k, v in ONLY.items() if k != version))
+    assert {hosts[c] for c in calls} == set(hosts.values()) - skipped, version
+    print(f'1.{version[1]}.{version[2]}: {len(ours)} sites, {len(calls)} host functions')

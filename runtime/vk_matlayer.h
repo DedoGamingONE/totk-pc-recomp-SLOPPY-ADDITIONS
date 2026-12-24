@@ -78,15 +78,16 @@ uint8_t vk_matlayer_mark(uint64_t content_id);
 uint8_t vk_matlayer_map(uint64_t content_id);
 
 // Texture handles whose id (low 20 bits) is at least VK_MATL_OWN_ID name material map id - VK_MATL_OWN_ID, not a slot
-// of the game's texture pool (vk_exec_draw.c tex_info_full). VK_MATL_LUT_ID is the live 32x3 RGBA32F profile LUT.
-enum { VK_MATL_OWN_ID = 0xfff00, VK_MATL_MAPS = 254, VK_MATL_LUT_ID = 0xfffff };
+// of the game's texture pool (vk_exec_draw.c tex_info_full). VK_MATL_LUT_ID is the live 32x3 RGBA32F profile LUT,
+// VK_MATL_SUN_ID the lighting target's full-size copy with the detailed character shadows (vk_hwrt.c char_frame).
+enum { VK_MATL_OWN_ID = 0xfff00, VK_MATL_MAPS = 254, VK_MATL_LUT_ID = 0xfffff,
+       VK_MATL_SUN_ID = 0xffffe };
 // The view and image of own id (including VK_MATL_LUT_ID); 0 when it has none (not loaded, or failed).
 int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image);
 // Live 32x3 RGBA32F profile LUT image view for compute shaders (vk_ssrt.c); 0 if unavailable.
 int vk_matlayer_lut_view(VkImageView *view);
 
 // Live material profile accessors (Materials menu page + materials.ini).
-const char *vk_matlayer_kind_name(int kind);
 VkMatlProfile vk_matlayer_profile_get(int kind);
 VkMatlProfile vk_matlayer_profile_default(int kind);
 void vk_matlayer_profile_set(int kind, const VkMatlProfile *p);

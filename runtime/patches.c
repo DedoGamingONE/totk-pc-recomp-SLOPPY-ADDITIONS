@@ -27,9 +27,6 @@
 #if __has_include("patches.h")
 #include "patches.h"
 #endif
-#ifdef RT_DREAM_HOME
-#include "dream_home.h"
-#endif
 #ifndef RT_PATCH_COUNT
 #define RT_PATCH_COUNT 0
 #endif
@@ -91,9 +88,6 @@ void rt_patches_init(void) {
                               rt_patch_on[i] ? "on" : "off");
         if (n >= sizeof list) n = sizeof list - 1;
     }
-#ifdef RT_DREAM_HOME
-    if (rt_patch_enabled(rt_patch_set("dream_home"))) house_init();
-#endif
     rt_log("patches: %s (page %#llx)", list, RT_PATCH_PAGE);
     rt_patch_picks();   // a set the environment switched on runs at its sites, unranked
 #endif

@@ -3,11 +3,14 @@ synthetic data only (no game or ZGW files).
 
     python tests/zgw_skin_check.py
 """
+import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -81,6 +84,59 @@ class Codecs(unittest.TestCase):
         img = np.dstack([np.full((8, 8), 40, np.uint8), np.full((8, 8), 220, np.uint8)])
         got = txtg.bc5_decode(txtg.bc5_encode(img), 8, 8)
         self.assertTrue(np.array_equal(got, img))
+
+
+class FindAstcenc(unittest.TestCase):
+    """Which astcenc txtg.find_astcenc picks, with programs that start, fail or cannot be started."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / 'astcenc'
+        self.folder.mkdir()
+        self.exe = '.exe' if os.name == 'nt' else ''
+        self.result, self.tried = {}, []
+        for p in (mock.patch.object(txtg, '__file__', str(Path(tmp.name) / 'txtg.py')),
+                  mock.patch.object(txtg.shutil, 'which', lambda name: None),
+                  mock.patch.object(txtg.subprocess, 'run', self.start),
+                  mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop('ASTCENC', None)
+
+    def start(self, command, **kw):
+        name = Path(command[0]).name
+        self.tried.append(name)
+        if isinstance(self.result[name], OSError):
+            raise self.result[name]
+        return subprocess.CompletedProcess(command, self.result[name])
+
+    def add(self, name, result):
+        (self.folder / name).write_bytes(b'')
+        self.result[name] = result
+        return str(self.folder / name)
+
+    def test_avx2_first_then_sse2(self):
+        avx2, sse2 = self.add('astcenc-avx2' + self.exe, 0), self.add('astcenc-sse2' + self.exe, 0)
+        self.assertEqual(txtg.find_astcenc(), avx2)
+        self.result['astcenc-avx2' + self.exe] = 1   # a CPU without AVX2
+        self.assertEqual(txtg.find_astcenc(), sse2)
+
+    def test_a_program_that_cannot_be_started_is_skipped(self):
+        self.add('astcenc-avx2' + self.exe, PermissionError(13, 'Permission denied'))
+        sse2 = self.add('astcenc-sse2' + self.exe, 0)
+        self.assertEqual(txtg.find_astcenc(), sse2)
+        self.assertEqual(txtg.find_astcenc(self.add('own', OSError(8, 'Exec format error'))), sse2)
+        self.result['astcenc-sse2' + self.exe] = PermissionError(13, 'Permission denied')
+        with self.assertRaises(FileNotFoundError):
+            txtg.find_astcenc()
+
+    def test_only_this_systems_programs_are_tried(self):
+        for name in ('astcenc-avx2', 'astcenc-sse2'):
+            self.add(name + ('' if self.exe else '.exe'), 0)
+        with self.assertRaises(FileNotFoundError):
+            txtg.find_astcenc()
+        self.assertEqual(self.tried, [])
 
 
 class ImageOps(unittest.TestCase):

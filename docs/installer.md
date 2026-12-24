@@ -172,7 +172,8 @@ loads the saves 1.4.3 wrote.
    (step `merge_mods`, [mods.md](mods.md)), and with ZGW among them the **recomp no-cel-shading changes for ZGW's
    Zelda** are made from the player's own ZGW files into `mod-patches/zgw-clean-skin` (step `zgw_skin`; the window's
    tick box under Options & details, on by default, or `--zgw-skin on|off`, kept in `totk.ini` as `zgw_clean_skin`;
-   [mods.md](mods.md#recomp-no-cel-shading-changes-for-zgws-zelda)).
+   [mods.md](mods.md#recomp-no-cel-shading-changes-for-zgws-zelda)). A 4K texture pack's ground colours are corrected
+   the same way (step `ground_bands`, [mods.md](mods.md#reddish-lines-on-the-ground)).
 5. **Lift** the ExeFS to C (`recomp/gen.py`, `recomp/patches-v121.txt` or `patches-v143.txt`) into the temp folder,
    `build-cache/work` in the install folder (`.setup-temp` on Linux, `--temp DIR` elsewhere). The code cheats of the
    mods' cheat files and the mods' ExeFS patch files become patch sets first (`tools/cheats.py`,
@@ -383,13 +384,15 @@ llvm/                 LLVM 23 (clang, lld, llvm-ar) and llvm/sysroot: the files 
 runtime/              libtotkrt.a, libtotkrt-v2.a, headers, the install-side sources, totk.png; deps/ with the Vulkan
                       headers, VMA and a static zstd
 bin/                  totk_xlate, hactool, ninja, libSDL3.so.0
+tools/astcenc/        astcenc-avx2 and astcenc-sse2, which write the textures of the ZGW skin step
 ```
 
-- What we compile is built against the sniper sysroot (glibc 2.31): the game, hostcheck, hactool and the translator
-  need no newer glibc. The game links Opus, libvpx, zstd and libstdc++ statically and needs only glibc, the system's
-  Vulkan loader and the SDL3 beside it. The setup itself needs glibc 2.34 (Ubuntu 22.04, Debian 12, Fedora 35,
+- What we compile is built against the sniper sysroot (glibc 2.31): the game, hostcheck, hactool, astcenc and the
+  translator need no newer glibc. (ARM's own Linux astcenc needs 2.38, so the release compiles it.) The game links
+  Opus, libvpx, zstd and libstdc++ statically and needs only glibc, the system's Vulkan loader and the SDL3 beside it. The setup itself needs glibc 2.34 (Ubuntu 22.04, Debian 12, Fedora 35,
   SteamOS 3): the official LLVM binaries and the `cryptography` wheel are built against it. `make_release_linux.py`
-  checks every ELF file in the folder against that floor (`check_glibc`), and the setup's check step stops with one
+  checks every ELF file in the folder against that floor (`check_glibc`), stops when a Windows program is in the folder
+  or astcenc cannot code a texture (`check_programs`), and the setup's check step stops with one
   message on an older system.
 - The setup's temp folder is `.setup-temp` inside the install folder (`--temp` changes it): the AppImage is mounted
   read-only, and a Steam Deck's `/home` is often too full for the generated C while the game goes to the SD card.

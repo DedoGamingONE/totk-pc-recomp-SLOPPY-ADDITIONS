@@ -48,7 +48,7 @@ if os.name == 'nt':
 else:
     winreg = None
 
-from . import ini, merge, presets, screens
+from . import ini, merge, presets, romfslite, screens
 from . import layout as layouts
 from .layout import EXE, SUPPORTED, version_tag
 from .runner import InstallError, Step
@@ -70,7 +70,7 @@ HOSTCHECK = Path(__file__).resolve().parent / 'hostcheck.c'
 STAMP = '.install-key'
 # Bump this when the installer changes plugin discovery, the service build or how its records are applied.
 # Unrelated installer steps can change on every release without affecting the generated code.
-PLUGIN_STAGE_VERSION = 'plugin-stage-1'
+PLUGIN_STAGE_VERSION = 'plugin-stage-2'
 PLUGIN_ENTRY_ROUNDS = 4   # plugin lifts at most: each finds where an init called into main past a function start
 
 
@@ -1478,9 +1478,10 @@ def zgw_skin_source(dest):
     except OSError:
         return None
     for p in entries:
-        if (p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled
-                and (p / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()):
-            return p.name, p
+        if p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled:
+            romfs = merge.resolve_folder_romfs(p)   # an export may sit in atmosphere/contents/<title id>
+            if romfs and romfs.name == 'romfs' and (romfs / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+                return p.name, romfs.parent
     prepared = {}
     try:
         for line in merge.stamp_path(dest).read_text(encoding='utf-8', errors='replace').splitlines():
@@ -1510,17 +1511,17 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source, when=None):
+def mod_patch_text(target, label, made, source, when=None, romfs=None):
     """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
     condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
-    per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256. The game uses
+    per file of made/romfs that the target's RomFS (romfs, by default source/romfs) has, with that file's size and SHA-256. The game uses
     the patch only while every source file is unchanged."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
              f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()
-        src = source / 'romfs' / rel
+        src = (romfs or source / 'romfs') / rel
         if src.is_file():
             lines.append(f'source={rel}\t{src.stat().st_size}\t{file_sha256(src)}')
     return '\n'.join(lines) + '\n'
@@ -1607,6 +1608,89 @@ class ZgwSkin(Step):
         return {}
 
 
+# ---- 3c. the red bands in a 4K texture pack's ground colours (a mod patch)
+
+GROUND_BANDS_PATCH = 'ground-bands-'   # + 8 hex digits of the mod's name: its folder under mod-patches/
+GROUND_BANDS_LABEL = 'Remove the reddish lines from its ground texture'   # the Mods tab's text (patch.txt label=)
+GROUND_BANDS_STAMP = '.ground-bands'   # in the folders this step wrote; a folder without it is the player's and stays
+GROUND_BANDS_FILE = 'TexToGo/MaterialAlb.txtg'
+GROUND_BANDS_CLEAN = 3   # tools/ground_bands.py: the file has no bands
+
+
+def ground_bands_sources(dest):
+    """(patch folder name, the mod's name, its RomFS root) of every folder mod with ground colours of its own, switched
+    on or off: the menu switches between a 4K pack and its 1440p copy without a setup run."""
+    out = []
+    try:
+        entries = sorted((dest / 'mods').iterdir(), key=lambda p: p.name)
+    except OSError:
+        return out
+    for p in entries:
+        romfs = merge.resolve_folder_romfs(p) if p.is_dir() else None
+        if romfs and (romfs / GROUND_BANDS_FILE).is_file():
+            out.append((GROUND_BANDS_PATCH + hashlib.sha256(p.name.encode()).hexdigest()[:8], p.name, romfs))
+    return out
+
+
+class GroundBands(Step):
+    """The HDPacks 4K pack's ground colours without their reddish bands, which draw long parallel lines across snow and
+    sand (tools/ground_bands.py): made from the player's own pack and game files into one mod patch per pack,
+    mod-patches/ground-bands-<id>, which the game loads directly above the pack; the pack itself is not changed and the
+    Mods tab has the switch. A mod whose ground has no such bands gets no patch. Optional: a failure warns and is
+    tried again on the next run."""
+
+    id = 'ground_bands'
+
+    def key(self, ctx):
+        found = ground_bands_sources(ctx.dest)
+        if not found:
+            return 'none'
+        files = []
+        for _, name, romfs in found:
+            stat = (romfs / GROUND_BANDS_FILE).stat()
+            files.append(f'{name}:{stat.st_size}:{stat.st_mtime_ns}')
+        return fingerprint('ground-bands-1', ctx.keys['extract'], *files,
+                           *(ctx.layout.tools / n for n in ('ground_bands.py', 'txtg.py')))
+
+    @staticmethod
+    def written(ctx):
+        """The names of the patch folders this step wrote."""
+        return sorted(p.parent.name for p in (ctx.dest / 'mod-patches').glob(
+            f'{GROUND_BANDS_PATCH}*/{GROUND_BANDS_STAMP}'))
+
+    def current(self, ctx, record):
+        return not record.get('failed') and self.written(ctx) == record.get('patches', [])
+
+    def run(self, ctx):
+        patches, made, failed = ctx.dest / 'mod-patches', [], False
+        work = ctx.temp / 'ground-bands'
+        for id, name, romfs in ground_bands_sources(ctx.dest):
+            out = patches / id
+            remove(work)
+            code, log = run_tool(ctx, f'ground_bands-{id[-8:]}', ctx.layout.tools / 'ground_bands.py',
+                                 ['--romfs', ctx.dest / 'romfs', '--file', romfs / GROUND_BANDS_FILE,
+                                  '--out', work / 'romfs' / GROUND_BANDS_FILE])
+            if code == GROUND_BANDS_CLEAN:
+                continue
+            if code or (out.exists() and not (out / GROUND_BANDS_STAMP).is_file()):
+                failed = True
+                ctx.reporter.warning('warn.ground_bands_failed', mod=name, code=code,
+                                     log=str(log) if code else f'{out} is a folder of yours; left as it is')
+                continue
+            (work / 'patch.txt').write_text(mod_patch_text(name, GROUND_BANDS_LABEL, work, None, romfs=romfs),
+                                            encoding='utf-8', newline='\n')
+            (work / GROUND_BANDS_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+            remove(out)
+            patches.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(work), str(out))
+            made.append(id)
+        remove(work)
+        for old in self.written(ctx):   # of a mod that is gone, or that has other ground colours now
+            if old not in made:
+                remove(patches / old)
+        return {'patches': sorted(made), **({'failed': True} if failed else {})}
+
+
 class MergeMods(Step):
     """The .tkcl archives and conflicting loose folder mods of <dest>/mods (installer/merge.py has the layout). Each
     .tkcl archive present, switched on or off, is prepared once: merged alone onto the game into
@@ -1635,9 +1719,39 @@ class MergeMods(Step):
                            merge.archives_key(all_inputs, helper_id, locale, options))
 
     def current(self, ctx, record):
+        if self.split_mods(ctx):
+            return False
         return merge.merge_is_current(ctx.dest, merge.discover_tkcl_mods(ctx.dest), merge.tkmerge_id(ctx.layout.tkmerge))
 
+    @staticmethod
+    def split_mods(ctx):
+        # Not a merge: mods_merge = off leaves it on, as the game cannot read the parts at all.
+        return romfslite.split_mods(ctx.dest, merge.read_ini_mods(ctx.dest)[1])
+
+    def join_parts(self, ctx):
+        """Join the switched-on mods TKMM exported in parts (installer/romfslite.py)."""
+        rep, split = ctx.reporter, self.split_mods(ctx)
+        for mod in split:
+            try:
+                result = romfslite.join(
+                    mod, lambda done, total: rep.progress('merge_mods', 'parts', done, total, 'files'),
+                    lambda action, what: retrying(action, rep, what))
+            except (OSError, romfslite.PartsError) as e:
+                raise InstallError('merge.parts_failed', mod=mod.name, detail=str(e)) from None
+            rep.log(f'merge_mods: {mod.name}: joined {result["files"]} files of its RomfsLiteEX parts into romfs '
+                    f'({result["duplicates"]} duplicates left out)')
+            for file, kind in result['skipped']:
+                rep.warning('warn.merge_plugin_filtered', mod=mod.name, file=file, kind=kind)
+        if split:
+            # rebuild.skip names the start that asked for this; a newer export of the same mod must be able to ask again
+            (ctx.dest / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
+            # The keys were made from the mods folder as it was: make them again, so this and the later steps (the lift
+            # reads the plugins and patches there) record what the next start will compute.
+            ctx.keys.clear()
+            ctx.plan(ctx.forced)
+
     def run(self, ctx):
+        self.join_parts(ctx)
         rep, dest = ctx.reporter, ctx.dest
         all_inputs = merge.discover_all_tkcl(dest)
         inputs = merge.discover_tkcl_mods(dest)
@@ -1981,7 +2095,10 @@ def service_patches(ctx, patches):
     except OSError:
         return patches, False
     _, sep, suffix = text.partition(PLUGIN_MARKER)
-    if not sep or not suffix.strip():
+    # A recorded call can target a stub created during plugin initialization.
+    # The service executable uses the original plugin image, which lacks those
+    # functions. Reusing the patched main then leaves unresolved f_* symbols.
+    if not sep or not suffix.strip() or '@call:plugin' in suffix:
         return patches, False
     out = ctx.temp / 'patches-service.txt'
     out.write_text(Path(patches).read_text(encoding='utf-8').rstrip('\n') + '\n' + PLUGIN_MARKER + suffix,
@@ -2017,9 +2134,6 @@ class Lift(Step):
         extra = ([ctx.layout.tools / 'exefs_plugins.py', PLUGIN_STAGE_VERSION, PLUGIN_ENTRY_ROUNDS,
                   abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
-        house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
-        if house.is_file():
-            extra.append(house)
         return fingerprint('lift-5', ctx.keys['extract'], ctx.layout.recomp, ctx.layout.patches(game_version(ctx)),
                            ctx.layout.tools / 'cheats.py', ctx.layout.tools / 'exefs_patches.py', *extra,
                            *([merge_key] if has_merged_code else []), *files, *(f.relative_to(mods).as_posix() for f in files))
@@ -2108,18 +2222,20 @@ class Lift(Step):
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
             lift_patches, found = seed_base, []
             for _ in range(PLUGIN_ENTRY_ROUNDS):
-                extra_args = ['--pre-init-plugins'] if pre_init else []
-                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                     args + ['--patches', lift_patches] + listed + extra_args, parse)
-                if code and pre_init:
-                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
+                while True:
+                    extra_args = ['--pre-init-plugins'] if pre_init else []
                     code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                         args + ['--patches', lift_patches] + listed, parse)
-                if not code:
-                    linked[0] = False
-                    rep.progress('lift', 'plugins_compile', force=True)
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
-                                         parse_compile)
+                                         args + ['--patches', lift_patches] + listed + extra_args, parse)
+                    if not code:
+                        linked[0] = False
+                        rep.progress('lift', 'plugins_compile', force=True)
+                        code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
+                                             parse_compile)
+                    if not code or not pre_init:
+                        break
+                    # A stale block can parse successfully but fail to link.
+                    # Retry once without it, before deciding to skip plugins.
+                    pre_init, seed_base, lift_patches, found = False, patches, patches, []
                 if not code:
                     rep.progress('lift', 'plugins_run', force=True)
                     # the service run's totk.exe loads its DLLs from its own folder, as the installed one does
@@ -2909,5 +3025,5 @@ def romfs_problem(romfs, expected):
 
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), GroundBands(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]

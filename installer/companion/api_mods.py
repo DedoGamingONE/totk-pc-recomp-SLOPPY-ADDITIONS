@@ -37,11 +37,12 @@ def _install(app):
 
 
 def _profiles(app):
-    # Both launches share the same totk.ini, even when --profile points elsewhere.
-    default = profiles.profile_of(app.install).resolve()
-    yield default
-    if app.profile and app.profile.resolve() != default:
-        yield app.profile.resolve()
+    # Every profile of the install shares its totk.ini and mods folder, and so does one --profile names elsewhere.
+    from . import play
+    seen = [p.resolve() for p in play.folders(app.install)]
+    if app.profile and app.profile.resolve() not in seen:
+        seen.append(app.profile.resolve())
+    yield from seen
 
 
 def _guard(fn):
@@ -57,6 +58,8 @@ def _guard(fn):
 
 @contextmanager
 def _locked(app):
+    from . import play
+    play.refuse_while_building(app.install)
     with ExitStack() as stack:
         for profile in _profiles(app):
             profile.mkdir(parents=True, exist_ok=True)

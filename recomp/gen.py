@@ -1454,16 +1454,7 @@ def main():
                          'replaced)')
     if args.pre_init_plugins:
         table.for_pre_init_plugins(files)
-    house = ''
-    if args.patches and not args.limit and 'main' in args.modules.split(','):
-        import dream_home
-        house = dream_home.generate(sys.modules[__name__], ROOT / 'build/dream-home/houselimit.wxlm',
-                                    args.exefs, mods, table)
-    header_text = patches.header_text(table, GENERATED_MARKER)
-    if house:
-        write_if_changed(args.out / 'dream_home.h', house)
-        header_text += '\n#define RT_DREAM_HOME 1\n'
-    write_if_changed(args.out / 'patches.h', header_text)
+    write_if_changed(args.out / 'patches.h', patches.header_text(table, GENERATED_MARKER))
     want = args.modules.split(',') + list(files)
     unknown = set(want) - {n for n, _, _ in mods}
     if unknown:

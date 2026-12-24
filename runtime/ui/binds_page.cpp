@@ -304,6 +304,11 @@ void binds_rows(float scale, const char *layout_note) {
 }
 
 void binds_after_page(void) {
+    // The search index runs the page in a window of its own, and the menu may draw it in several passes: the capture
+    // window belongs to the first pass on screen.
+    static int frame = -1;
+    if (opt_capturing() || frame == ImGui::GetFrameCount()) return;
+    frame = ImGui::GetFrameCount();
     if (g_reset_asked && g_cap.action < 0) reset_binds();
     g_reset_asked = false;
     capture_window();

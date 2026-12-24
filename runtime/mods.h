@@ -1,6 +1,7 @@
 // Player mods (mods.c): one folder per mod under mods/ next to totk.exe (TOTK_MODS_DIR), unpacked as emulators take
 // them: <mod>/romfs, <mod>/exefs and <mod>/cheats, the Atmosphere layout (atmosphere/contents/<title id>/romfs,
-// atmosphere/exefs_patches/<name>/*.ips) or TKMM's merged output (romfs or romfslite, exefs, cheats). ExeFS patch
+// atmosphere/exefs_patches/<name>/*.ips) or TKMM's merged output (romfs, romfslite or RomfsLiteEX, exefs, cheats; the
+// setup joins RomfsLiteEX's parts into romfs first, installer/romfslite.py). ExeFS patch
 // files (.ips, .pchtxt) for the game's main are patch sets the setup builds into the game (tools/exefs_patches.py),
 // switched with their mod (mods_exefs_switch), and data writes stored into main before the game runs (mods_exefs_data).
 // The list is scanned once at start (romfs.c overlay_init);
@@ -29,6 +30,8 @@ typedef enum {
     MOD_BAD_NAME,       // its folder name holds '|', the separator of the order keys
     MOD_MERGE_LATER,    // .tkcl archive not prepared yet, or the merge of the enabled archives (build-cache/mods-merged)
                         // is missing or for another mod list or order
+    MOD_PARTS_LATER,    // TKMM's split export (RomfsLiteEX/TKMM001, ...): the setup joins the parts into romfs at the next
+                        // start (installer/romfslite.py); the whole mod stays off until then
     MOD_PACKED,         // a .zip, .7z or .rar file: the port reads only unpacked folders and .tkcl files, so it is
                         // listed only to tell the player to unpack it
 } ModProblem;
@@ -112,6 +115,7 @@ void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx),
 uint64_t mods_patch_tex_kib(void);
 const char *mods_dir(void);        // the folder scanned (default: <dir of totk.exe>/mods)
 int mods_count(void);
+int mods_zgw_name(const char *name);   // whether a mod folder or archive name is ZGW's ("ZGW", "ZGW-1.0.8.tkcl")
 int mods_zgw_on(void);             // 1 when this run plays with ZGW: its folder switched on at start, or its heap policy built in
 ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 // Menu edits (present path). They change the list mods_at shows and write TOTK_MODS_ORDER / TOTK_MODS_DISABLED with
@@ -154,7 +158,8 @@ void mods_rescan(void);
 // The ExeFS patch files of the enabled mods that the build lacks, their FNV-1a mixed into *key (cheats.c starts the
 // rebuild for them).
 int mods_exefs_pending(uint32_t *key);
-// Enabled .tkcl archives whose merged cache (build-cache/mods-merged) is missing or stale; mixes their key into *key.
+// Enabled .tkcl archives whose merged cache (build-cache/mods-merged) is missing or stale, and enabled folder mods whose
+// RomfsLiteEX parts are not joined yet; mixes their key into *key.
 int mods_merge_pending(uint32_t *key);
 // Path to <exe_dir>/build-cache/mods-merged/romfs (the files two enabled .tkcl archives write differently, merged)
 // when the merge is valid for the current enabled archives, else "". Each archive's own files are in its ModInfo.romfs.

@@ -60,6 +60,8 @@ const char *romfs_image_path(void);                        // the romfs.bin path
 size_t romfs_overlay_count(void);
 int romfs_patches_loaded(void);                            // a romfs-patches manifest gave at least one file
 void *romfs_read_plain(const char *rel, size_t *n);        // a RomFS file as served, unpacked from .zs; malloc'd, NULL missing
+void *romfs_read_plain_file(const char *path, size_t *n);  // the same for a file on disk (a mod's own copy)
+const char *romfs_find(const char *prefix, const char *suffix);   // the first game file of that start and end, or NULL
 int romfs_file_exists(const char *rel);                    // rel is in the RomFS as served (mods' added files too)
 // The button prompts (input_prompts_folder): the folder loaded at start, NULL for the game's own prompts; whether a
 // folder had a manifest at start; and why the folder the settings asked for at start was not loaded (ROMFS_PROMPTS_OK

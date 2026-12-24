@@ -1,13 +1,13 @@
 # Settings gallery
 
-**Playing 1.7.1?** [Open the gallery for your release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.1/docs/settings-gallery.md).
+**Playing an older version?** Add its number to open its own gallery, such as [1.7.3](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.3/docs/settings-gallery.md).
 
-The pictures below show the current `main` branch on Windows with game **1.2.1** and ZGW.
+The pictures show **1.8.0** on Windows with game **1.2.1** and ZGW.
 
 Press **F1** to open settings. Move between pages with **Q / E** or **L / R**. Select any picture to open
 it at full resolution. Hardware and installed files can change which rows appear.
 
-[Find a setting](#find-a-setting) · [Armor sets](#armor-sets) · [Faster quick menus](#faster-quick-menus) · [First person](#first-person-camera) · [Time and weather](#time-and-weather) · [1440p copy](#make-a-1440p-copy) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
+[Find a setting](#find-a-setting) · [Actor spawner](#actor-spawner) · [Try on armor](#try-on-armor) · [Inventory layout](#inventory-layout) · [Quick fast travel](#quick-fast-travel) · [Photos](#take-photos) · [Armor sets](#armor-sets) · [Faster quick menus](#faster-quick-menus) · [First person](#first-person-camera) · [Time and weather](#time-and-weather) · [1440p copy](#make-a-1440p-copy) · [Ray tracing](#hardware-ray-tracing) · [Place a light](#placed-lights) · [Hide the HUD](#hide-the-hud)
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
@@ -29,7 +29,7 @@ results. You can also search by a shortcut or a phrase like `photo mode`. On lon
 
 ## TotK Companion
 
-[![General showing Open the Companion and Report a problem](images/focus/companion.png)](images/focus/companion.png)
+[![The Companion page showing its tools and Report a problem](images/focus/companion.png)](images/focus/companion.png)
 
 Choose **F1 → Companion → Open the Companion** (or **Open map**), then open [Compendium](companion.md#compendium).
 Pick a save and select **Hide done** to see which chests and Koroks remain. Use **Settings** to resize markers,
@@ -44,19 +44,27 @@ follows your regional quest progress. [Map walkthrough](companion.md#story-progr
 
 [![Display page](images/tabs/display.png)](images/tabs/display.png)
 
-Choose **Recommended for this PC** to apply the tested resolution, upscaler, shadow and frame-rate preset for this computer; its description lists every value it sets, with the current one in brackets. Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. The rows under **Related** show the frame rate, HDR and upscaler and open the page that sets them. [Rows and defaults](settings-menu/display.md)
+Choose **Recommended for this PC** to apply the tested resolution, upscaler, shadow and frame-rate preset for this computer; its description lists every value it sets, with the current one in brackets. Set **Custom game resolution** to a width and height such as `2560x1440`. The menu accepts 1280×720 through 7680×4320. The rows under **Related** show the frame rate, HDR and upscaler and open the page that sets them. [Rows and defaults](settings-menu/graphics.md#screen)
+
+### Window mode
+
+[![Window mode on the Display page](images/focus/window-mode.png)](images/focus/window-mode.png)
+
+**Windowed** uses the window size below it. **Borderless fullscreen** fills the screen and switches to other windows
+quickly. **Exclusive fullscreen** takes over the screen while the game is in front, which can help if borderless
+stutters; where the driver refuses, the window stays borderless. **F11** switches between the window and fullscreen.
 
 ## Performance
 
 [![Performance page](images/tabs/performance.png)](images/tabs/performance.png)
 
-Set the frame-rate limit, frame generation, frame queue and Low Latency here, and the frame rate while the window is in the background. Turn on the performance overlay to see frame times. [Rows and defaults](settings-menu/performance.md)
+Set the frame-rate limit, frame generation, frame queue and Low Latency here, and the frame rate while the window is in the background. Turn on the performance overlay to see frame times. [Rows and defaults](settings-menu/graphics.md#frame-rate)
 
 ## Image quality
 
 [![Image quality page](images/tabs/image-quality.png)](images/tabs/image-quality.png)
 
-Choose the 3D scene upscaler and render scale, then compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/image-quality.md)
+Choose the 3D scene upscaler and render scale, then compare FXAA, SMAA and hardware MSAA. The cost panel shows why higher MSAA levels can be expensive. [Rows and defaults](settings-menu/graphics.md#image-quality)
 
 ### Type an exact render scale
 
@@ -76,12 +84,6 @@ same memory budget as the shadow map, grass range and texture heap. Off by defau
 
 [![Lighting page](images/tabs/lighting.png)](images/tabs/lighting.png)
 
-## Materials
-
-[![Materials page](images/tabs/materials.png)](images/tabs/materials.png)
-
-Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/materials.md)
-
 Under **Atmosphere**, try **Sun rays** looking toward the sun through trees. Choose **Light beams** to
 see sunlight between shadows even when the sun is out of frame. Turn the camera with **Motion blur**
 at 50% to soften the moving scenery while characters stay sharp. All three default to 0%.
@@ -97,7 +99,7 @@ return to 100% for the usual view or raise it up to 400% for thicker fog. Restar
 [![Cloud speed and cloud layer settings](images/focus/clouds.png)](images/focus/clouds.png)
 
 Change cloud cover, opacity, size or speed, then restart. Set **Cloud speed** to 0% to stop the clouds,
-or enable **Clouds among the sky islands** to move the layer higher.
+or enable **Higher clouds** to move the layer higher.
 
 ### Hardware ray tracing
 
@@ -113,7 +115,7 @@ ray queries. Select a level and restart once to enable it. After that you can ch
 | **High** | Adds bounce light. A sunlit floor can brighten a nearby wall and tint it with the floor’s colour. |
 
 Use the rows below the level to fine-tune the effects. If the combination no longer matches a preset,
-the level reads **Custom**. [Lighting defaults](settings-menu/lighting.md) · [GPU costs and limitations](graphics-suite.md#hardware-ray-tracing-experimental)
+the level reads **Custom**. [Lighting defaults](settings-menu/graphics.md#lighting) · [GPU costs and limitations](graphics-suite.md#hardware-ray-tracing-experimental)
 
 ### Placed lights
 
@@ -128,6 +130,12 @@ the level reads **Custom**. [Lighting defaults](settings-menu/lighting.md) · [G
 Lights survive restarts. A fifth replaces the oldest. Switch **Placed lights** off to hide them temporarily
 or choose **Remove all placed lights** to clear them. [Change the shortcut](#place-light-shortcut)
 
+## Materials
+
+[![Materials page](images/tabs/materials.png)](images/tabs/materials.png)
+
+Tune per-material shading profiles (skin, hair, cloth, leather, metal, satin, fur and more) live with Cel shading off. [Rows and defaults](settings-menu/graphics.md#cel-shading)
+
 ## Color & HDR
 
 [![Color & HDR page](images/tabs/color--hdr.png)](images/tabs/color--hdr.png)
@@ -136,7 +144,21 @@ or choose **Remove all placed lights** to clear them. [Change the shortcut](#pla
 
 Under **Film look** in SDR, try Vignette, Film grain and Chromatic aberration independently. Each starts at 0% and leaves the HUD clean.
 
-Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. HDR output and its brightness come first on the page. [Rows and defaults](settings-menu/color--hdr.md)
+Set Chroma below 100% for softer colour or above 100% for stronger colour. SDR and HDR have separate sliders. HDR output and its brightness come first on the page. [Rows and defaults](settings-menu/graphics.md#color)
+
+### Change one colour at a time
+
+[![Colour ranges with Green hue moved](images/focus/colour-ranges.png)](images/focus/colour-ranges.png)
+
+Under **Colour ranges** in SDR, turn the hue of red, yellow, green, cyan, blue or magenta and set how strong it is; the
+other colours stay as they are. Most of Hyrule's grass lies between yellow and green, so move both.
+
+### Split toning
+
+[![Split toning with the shadows at 25%](images/focus/split-toning.png)](images/focus/split-toning.png)
+
+Give the shadows and the highlights a colour of their own. Start with a low strength, such as 25%. With **Monochrome**
+on, this tones a black-and-white picture.
 
 ### Save a colour preset
 
@@ -148,39 +170,39 @@ Choose **Save user preset** to store both SDR and HDR settings under the next av
 
 [![Gameplay & saves page](images/tabs/gameplay--saves.png)](images/tabs/gameplay--saves.png)
 
-Walk scale, Quick save and load (game 1.4.3) and save backup counts live here. [Rows and defaults](settings-menu/gameplay--saves.md)
+Walk scale, weapon durability, Quick save and load (game 1.4.3) and save backup counts live here. [Rows and defaults](settings-menu/game.md#saves)
+
+### Weapon durability
+
+[![Weapon durability set to 3×](images/focus/durability.png)](images/focus/durability.png)
+
+Weapons, bows and shields wear out up to **10 times** slower and still break. **1×** is the game's own wear. The change
+counts from the next hit.
 
 ## Quality of life
 
 [![Quality of life page](images/tabs/quality-of-life.png)](images/tabs/quality-of-life.png)
 
-Descend and the higher Ultrahand limit start on. Durability numbers, Hide quest hint in speech bubbles, Hide item sparkle and individual HUD element toggles start off. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/quality-of-life.md)
+Descend and the higher Ultrahand limit start on. Everything else here starts off, among it **Free Autobuild**, which supplies missing parts for no Zonaite, and a switch for each HUD element. [If Link crouches instead](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/game.md#quality-of-life)
 
-## Inventory+
+### Quick fast travel
 
-[![Inventory+ page](images/tabs/inventory.png)](images/tabs/inventory.png)
+[![Quick fast travel turned on under Exploration](images/focus/quick-travel.png)](images/focus/quick-travel.png)
 
-Master switch, 50 saved outfits with nine quick slots, owned armour browser with series/slot views, favourites, fuzzy search and R3 in-game overlay on the Armor tab. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/inventory.md)
+Link leaves and arrives in about a second each instead of about five. The loading in between stays the same. Restart to
+apply it.
+
+### Travel to a map stamp
 
 **Travel to map stamps** is available on game 1.2.1. Turn it on, then hold the left stick
 click or **Left Ctrl** and press **A** on a map stamp or pin. Press **A** alone to open the stamp menu.
 
-### Armor sets
+### Hide pickup popups
 
-[![Gameplay and saves with Armor sets on and the first slot empty](images/focus/armor-sets.png)](images/focus/armor-sets.png)
+[![Pickup popups with the rupee popup hidden](images/focus/pickup-popups.png)](images/focus/pickup-popups.png)
 
-Turn on **Armor sets**, choose one of nine slots under **Set** and select **Save current outfit**.
-Choose a saved outfit to wear it or assign it to the Depths. [Change outfits with F4 and F2](#armor-shortcuts).
-
-**Set bonus needs** is a separate setting. Keep the usual two stars per piece, require one star or
-allow a full matching set with no upgrades. Restart to apply the change.
-
-### Faster quick menus
-
-[![Find a setting showing Faster quick menus](images/focus/fast-quick-menu.png)](images/focus/fast-quick-menu.png)
-
-Turn on **Faster quick menus** and restart. The d-pad menus for weapons, bows, shields and materials open without
-their opening animation, and they and the ability wheel close as soon as you let go of the d-pad.
+Hide the rupee counter, the Poe counter or the item name that pops up when you pick something up, each on its own. You
+still get the items. **HUD elements** above them does the same for the hearts, minimap, clock and more.
 
 ### Descend conflicts
 
@@ -188,27 +210,15 @@ If **Descend** is greyed out, select it to see which mod takes priority. For exa
 can replace built-in Descend.
 To use the built-in version, disable the named mod in **Mods** and restart. [Check bindings and logs](controls.md#descend-with-remapped-controls).
 
-## Camera & photo
+## Inventory+
 
-[![Camera & photo page](images/tabs/camera--photo.png)](images/tabs/camera--photo.png)
+[![Inventory+ page](images/tabs/inventory.png)](images/tabs/inventory.png)
 
-Change the field of view for normal play, the first-person and inventory cameras, and the free camera with its lens, path and depth-of-field rows; the free camera keeps its own lens controls. Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/camera--photo.md)
-
-### First-person camera
-
-Turn on **First-person camera** (game 1.2.1 and 1.4.3). The camera moves to Link's eyes and **Hide Link in first
-person** keeps his body out of the view. **First-person FOV** starts at 75°; **Eye height offset** and **Eye forward
-offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
-dialogue, menus, cutscenes and the free camera.
-
-[![Find a setting showing the first-person rows and their key and button](images/focus/first-person.png)](images/focus/first-person.png)
-
-**View direction** points the view where the camera looks, where Link runs, or locks it to his head. To turn first
-person on and off in play, set **First-person camera key** or **First-person camera button** on **Keybinds**.
+**Inventory+** switches every option on this page on or off together: the inventory camera, your own panel layout, faster quick menus, trying armor on, the armor browser and 50 saved outfits. [Inventory+ guide](inventory-plus.md) · [Rows and defaults](settings-menu/game.md#inventory)
 
 ### Inventory camera
 
-[![The Inventory camera rows on Camera & photo](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
+[![The Inventory camera rows on Inventory+](images/focus/inventory-camera.png)](images/focus/inventory-camera.png)
 
 Turn on **Inventory camera** (game 1.2.1 and 1.4.3) and the inventory's Link is framed by the item under the cursor: the
 camera looks at the middle of the weapon, bow or shield he holds or carries, and at his head, upper body or legs for
@@ -217,17 +227,85 @@ the item's shot and the whole of Link. **Show item after** moves the camera on i
 the cursor that many seconds (10 by default, 0 for L3 only); **Show items at once** skips the wait. **Camera glide
 time** sets how long a change of shot takes (350 ms, 0 cuts at once).
 
+### Try on armor
+
+[![Try on armor turned on on the Inventory+ page](images/focus/try-on.png)](images/focus/try-on.png)
+
+On the inventory's armor tab, Link shows the piece under the cursor before you equip it. **ZL** pins a piece so it stays
+on while you try others, holding **ZL** unpins all, and **ZR** equips everything you pinned. Moving on or closing the
+inventory brings your own outfit back. [More on trying armor on](inventory-plus.md#try-armour-on)
+
+### Inventory layout
+
+[![Edit with the mouse under Inventory layout](images/focus/inventory-layout.png)](images/focus/inventory-layout.png)
+
+Open the inventory, then this menu, and choose **Edit with the mouse**. Drag a panel to move it, pull an edge or corner
+to stretch it and save the result. **Layout** switches between your layouts and the game's own.
+[How to edit a layout](inventory-plus.md#move-and-stretch-the-inventorys-panels)
+
+### Armor sets
+
+[![Armor sets turned on on the Inventory+ page](images/focus/armor-sets.png)](images/focus/armor-sets.png)
+
+Turn on **Armor sets**, then save what Link wears as one of up to **50 sets**. Sets 1 to 9 are the quick sets.
+Choose a saved outfit to wear it or assign it to the Depths. [Change outfits with F4 and F2](#armor-shortcuts).
+
+**Set bonus needs** is a separate setting. Keep the usual two stars per piece, require one star or
+allow a full matching set with no upgrades. Restart to apply the change.
+
+### Faster quick menus
+
+[![Faster quick menus on the Inventory+ page](images/focus/fast-quick-menu.png)](images/focus/fast-quick-menu.png)
+
+Turn on **Faster quick menus** and restart. The d-pad menus for weapons, bows, shields and materials open without
+their opening animation, and they and the ability wheel close as soon as you let go of the d-pad.
+
+## Camera & photo
+
+[![Camera & photo page](images/tabs/camera--photo.png)](images/tabs/camera--photo.png)
+
+Change the field of view for normal play, the first-person camera, and the free camera with its lens, photo, path and depth-of-field rows; the free camera keeps its own lens controls. Choose the camera state, then frame the shot with roll and field of view. Hide the HUD for a clean capture. [Rows and defaults](settings-menu/camera.md)
+
+### First-person camera
+
+Turn on **First-person camera** (game 1.2.1 and 1.4.3). The camera moves to Link's eyes and **Hide Link in first
+person** keeps his body out of the view. **First-person FOV** starts at 75°; **Eye height offset** and **Eye forward
+offset** move the eye in centimetres if the view clips. The normal camera returns for bow aim, the Purah Pad scope,
+dialogue, menus, cutscenes and the free camera.
+
+[![First-person camera on the Camera & photo page](images/focus/first-person.png)](images/focus/first-person.png)
+
+**View direction** points the view where the camera looks, where Link runs, or locks it to his head. To turn first
+person on and off in play, set **First-person camera key** or **First-person camera button** on **Keybinds**.
+
+### Take photos
+
+[![The Photos rows on Camera & photo](images/focus/photos.png)](images/focus/photos.png)
+
+While the free camera flies, **A** takes a photo, **Y** steps through your colour looks and **X** through the framing
+guides. **Photo size** can save the game's own resolution when that is above your window's, **Photo shape** cuts to square,
+4:5, 9:16, 4:3 or 21:9, and **Self-timer** waits up to 10 seconds. **Clean photos** leaves out the port's own overlays,
+such as the FPS counter. To place the camera exactly, press **L** to halve its speed (**R** doubles it), or hold the left
+stick's click or **Left Shift** for slow, fine movement.
+
+### Let the camera follow Link
+
+[![Travel with Link turned on under Flight](images/focus/camera-follow.png)](images/focus/camera-follow.png)
+
+**Travel with Link** moves the free camera along with him. **Keep aiming at Link** turns it towards him, **Look at the camera** has the player look at it with the eyes or the head and eyes, and **Orbit mode**
+with a **Turntable speed** circles him by itself. **Saved views** keeps five camera positions to return to.
+
 ### Record a camera path
 
 [![Record a camera path](images/focus/path.png)](images/focus/path.png)
 
-Move to each position and choose **Add spline keyframe**. Preview the move with **Play / Stop spline path**, set the duration and save the path.
+Move to each position and choose **Add spline keyframe**, or press `K` (hold both triggers and press D-pad up). Preview the move with **Play / Stop spline path**, or press `P` (both triggers and the top face button). Set the duration and save the path. **Even speed** keeps the camera at one speed however far apart the keyframes are.
 
 ### Set depth of field
 
 [![Set depth of field](images/focus/depth.png)](images/focus/depth.png)
 
-Choose Free Camera for photo-only blur.
+Choose **In Free Camera** for photo-only blur, then one of five blur styles.
 
 [![Measure focus distance on Camera & photo](images/focus/measure-focus.png)](images/focus/measure-focus.png)
 
@@ -277,7 +355,7 @@ when you use the keyboard or click in the window.
 
 [![Keybinds page](images/tabs/keybinds.png)](images/tabs/keybinds.png)
 
-Set the screenshot and HUD shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/keybinds.md)
+Set the screenshot, HUD, free camera, armor, ragdoll and spawn shortcuts here. F12 hides the HUD by default, at any game resolution; the inventory and map menus stay whole. Change **Button layout** on Controls. Remapped face buttons follow the new layout. [Check remapped Descend controls](controls.md#descend-with-remapped-controls). [Rows and defaults](settings-menu/controls.md#keybinds)
 
 ### Teleport to the camera
 
@@ -301,6 +379,13 @@ outfit. Press it again to swap back. Both controller shortcuts start off.
 Change **Place light key** to rebind **F3**. **Place light button** starts off. Assign a controller shortcut
 here to [place or remove lights](#placed-lights) without a keyboard.
 
+### Ragdoll button
+
+[![Ragdoll button and key on Keybinds](images/focus/ragdoll.png)](images/focus/ragdoll.png)
+
+Pick a key or controller button that makes Link go limp and tumble the way he was moving. It does no damage by itself,
+though a fall still hurts, and he gets up on his own. No button is set until you choose one.
+
 ### Hide the HUD
 
 [![Hide and show HUD shortcut on Keybinds](images/focus/hide-hud.png)](images/focus/hide-hud.png)
@@ -319,7 +404,7 @@ Enable or disable a mod, then restart. Higher entries win when two mods replace 
 
 [![Texture packs page](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
 
-Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/texture-packs.md)
+Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** for a ZIP, 7z or RAR. Restart to apply it. Leave **Extra texture heap** at 0 for HDPacks, including with ZGW. Other mods take priority over packs, and the page counts the files they supply; open **Mods** to see which ones. In this example no pack is installed yet. [Mod guide](mods.md) · [Rows and defaults](settings-menu/mods.md#texture-packs)
 
 ### Make a 1440p copy
 
@@ -333,7 +418,15 @@ Restart to load the smaller textures. Keep only one version enabled under **Inst
 
 [![Cheats page](images/tabs/cheats.png)](images/tabs/cheats.png)
 
-Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/cheats.md)
+Native switches start off: 37 on game 1.2.1 and 1.4.3. Mod cheats follow them. Available cheats depend on your game update and installed files. [Rows and defaults](settings-menu/game.md#cheats)
+
+### Actor spawner
+
+[![The Spawn group on the Cheats page](images/focus/spawner.png)](images/focus/spawner.png)
+
+Pick a **Category** and an **Actor**, set how many and how far away, and choose **Spawn now**: enemies, weapons, food,
+Zonai devices, animals and more appear in front of Link. Enemies can get a weapon, shield and bow. **Insert** repeats the
+last spawn, and **Take away spawned actors** removes them. [Spawner guide](spawner.md)
 
 ### Time and weather
 
@@ -345,7 +438,7 @@ a Blood Moon.
 
 ### Zero shield-surf friction
 
-[![Find a setting showing Zero shield-surf friction under Native cheats](images/focus/shield-surf.png)](images/focus/shield-surf.png)
+[![Zero shield-surf friction under Native cheats](images/focus/shield-surf.png)](images/focus/shield-surf.png)
 
 Under **Native cheats**, **Zero shield-surf friction** keeps your speed while shield surfing, with every shield.
 Slopes, collisions and other forces still act on you.
@@ -354,19 +447,19 @@ Slopes, collisions and other forces still act on you.
 
 [![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
 
-Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/amiibo.md)
+Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/game.md#amiibo)
 
 ## Autobuild
 
 [![Autobuild page](images/tabs/autobuild.png)](images/tabs/autobuild.png)
 
-Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and the build becomes the newest card in Autobuild's History. *Read history* lists your own builds so you can copy one as a share code or save it as a `.cai` file. [Rows and defaults](settings-menu/autobuild.md)
+Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and the build becomes the newest card in Autobuild's History. *Read history* lists your own builds so you can copy one as a share code or save it as a `.cai` file. [Rows and defaults](settings-menu/game.md#autobuild)
 
 ## Sound
 
 [![Sound page](images/tabs/sound.png)](images/tabs/sound.png)
 
-Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/sound.md)
+Master volume ranges from 0 to 200% and starts at 100%. Keep music and voices while muting specific cues such as the pickup chime. Restart after changing a mute. [Rows and defaults](settings-menu/system.md#sound)
 
 ### Master volume
 
@@ -378,13 +471,7 @@ The screenshot shows the maximum, **200%**. The default is **100%**. Loud sounds
 
 [![General page](images/tabs/general.png)](images/tabs/general.png)
 
-On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, Discord Rich Presence and the update check are here too. [Rows and defaults](settings-menu/general.md)
-
-## Companion
-
-[![Companion page](images/tabs/companion.png)](images/tabs/companion.png)
-
-Open the TotK Companion or jump straight to its map, saves, mods, ZGW wiki or problem report page, see whether the Companion is running, toggle live coordinates for the map and open the game's log folder. [Rows and defaults](settings-menu/companion.md)
+On Windows, automatic updates are optional. [Linux updates](../README.md#updating) use the AppImage. The menu language, theme and background, Discord Rich Presence and the update check are here too. [Rows and defaults](settings-menu/system.md#general)
 
 ### Menu themes
 
@@ -414,8 +501,14 @@ Choose **Off** to return to the game view.
 
 After an update check, select **What's new** to see changes since the installed release. This example shows the 1.6.0 release notes.
 
+## Companion
+
+[![Companion page](images/tabs/companion.png)](images/tabs/companion.png)
+
+Open the TotK Companion or jump straight to its map, saves, mods, ZGW wiki or problem report page, see whether the Companion is running, toggle live coordinates for the map and open the game's log folder. [Rows and defaults](settings-menu/companion.md)
+
 ## Advanced
 
 [![Advanced page](images/tabs/advanced.png)](images/tabs/advanced.png)
 
-These controls are for testing and troubleshooting. Record the original value before changing one. [Rows and defaults](settings-menu/advanced.md)
+These controls are for testing and troubleshooting. Record the original value before changing one. [Rows and defaults](settings-menu/system.md#advanced)

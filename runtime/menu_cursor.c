@@ -805,6 +805,12 @@ static uint64_t find_open_screen(uint64_t sm, const char *layout) {
     return first;
 }
 
+uint64_t menu_ui_open_screen(const char *layout) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? find_open_screen(sm, layout) : 0;
+}
+
 unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
     if (!n || n >= 32) return 0;
     init_main_bounds();
@@ -995,6 +1001,12 @@ int menu_ui_panel_place(const char *layout, const char *name, float box[4], floa
 
 int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
+}
+
+uint64_t menu_ui_screen(const char *layout) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? find_open_screen(sm, layout) : 0;
 }
 
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {
