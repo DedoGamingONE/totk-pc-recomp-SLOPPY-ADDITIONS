@@ -298,6 +298,8 @@ static struct {
     uint32_t scene_w;      // the width of the scene the open change was made for
     VkExecTarget at_cube;  // what is changed now: the cube (no img: not) and the block (0: not)
     uint64_t at_c13;
+    int check;             // a change was just planned and is still to be compared with what the lighting binds
+    unsigned changes, missed;
 } N;
 enum { ENV_APPLY = 1, ENV_RESTORE = 2 };   // VkExecJob.phase
 
@@ -315,7 +317,14 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     int env = settings(ENV, &r), clouds = settings(CLOUDS, &cl), open = N.at_cube.img || N.at_c13;
     if (!pass || (!env && !clouds && !open)) return 0;
     const p_bind_buf *e = &ex->ubo[1][10];
-    if (e->addr && (e->size == VK_C13_BYTES || e->size == VK_C13_BYTES_143)) N.c13 = e->addr;
+    // The size of this game version only: a block of the other version's size in this slot is something else
+    int c13 = e->addr && e->size == (RT_V143 ? VK_C13_BYTES_143 : VK_C13_BYTES);
+    if (c13) N.c13 = e->addr;
+    if (N.check) {   // the lighting pass has bound its own by now: was it the one that was changed?
+        N.check = 0, N.changes++;
+        if (c13 && e->addr != N.at_c13 && ((++N.missed & (N.missed - 1)) == 0))
+            rt_log("vk: the environment block changed was not the lighting's in %u of %u frames", N.missed, N.changes);
+    }
     if (open) {
         // Back where the bloom chain starts. A frame that ends without one (a menu opens) leaves that to the first pass
         // of the next frame that makes or reads what the environment is made from.
@@ -333,6 +342,7 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     j->phase = ENV_APPLY;
     if (env) j->sky_cube = N.at_cube = N.cube;
     j->at = N.at_c13 = N.c13;
+    N.check = N.c13 != 0;
     N.scene_w = ex->pass_w * 2;
     N.cube = (VkExecTarget){0};   // the next change waits for a cube of its own frame, whose record is alive
     return j->sky_cube.img || j->at;
