@@ -1,9 +1,7 @@
-// The settings menu with a pad and a keyboard in the same moment: Dear ImGui 1.91.9 stops the game there unless
-// NavWindowingToggleKey is set (runtime/ui/menu.cpp make_context). No window, no graphics card.
+// The settings menu with a pad and a keyboard in the same moment: Dear ImGui 1.91.9 stops the game there without the two
+// lines from ocornut/imgui#8525 in our copy (imgui.cpp, NavUpdateWindowing). No window, no graphics card.
 // clang++ -std=c++20 -Iruntime/third_party/imgui tests/menu_pad_keyboard_test.cpp runtime/third_party/imgui/imgui{,_draw,_tables,_widgets}.cpp
-// With an argument it leaves the key unset and has to stop.
 #include "imgui.h"
-#include "imgui_internal.h"
 #include <stdio.h>
 
 static void frame() {
@@ -13,7 +11,7 @@ static void frame() {
     ImGui::End();
     ImGui::EndFrame();
 }
-int main(int argc, char **) {
+int main() {
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
@@ -23,7 +21,6 @@ int main(int argc, char **) {
     unsigned char *pixels;
     int w, h;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &w, &h);
-    if (argc < 2) ImGui::GetCurrentContext()->NavWindowingToggleKey = ImGuiKey_LeftAlt;
     static const ImGuiKey keys[] = {ImGuiKey_DownArrow, ImGuiKey_LeftAlt, ImGuiKey_Tab, ImGuiKey_Enter, ImGuiKey_A};
     for (ImGuiKey key : keys)
         for (int gap = 0; gap < 4; gap++) {   // frames between the pad's button and the key

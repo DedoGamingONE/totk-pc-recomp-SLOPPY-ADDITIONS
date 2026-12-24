@@ -88,6 +88,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fixes from TotK Recomp 0.5.4:** new inventory pictures no longer miss parts of the item (`pipe_icon_wait`, on by
+  default; pictures already saved stay as they are), and reverb in 5.1 sound goes to the right speakers. Pressing a
+  key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
+  graphics card is full, and a mod's plugin gets another try when Windows has taken its memory address. Setup tries
+  again after a compiler crash and recovers a build kit left half upgraded. Thanks to the TotK Recomp team.
+- **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
+  messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
+  inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
@@ -101,9 +109,9 @@ The latest setup includes the features below. Each dated entry records what chan
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
+  It replaces the old menu. ([guide](docs/menu.md))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
   mouse camera) and *Ray-traced shadow distance* (`hwrt_shadow_dist`), which were only in totk.ini.
-  It replaces the old menu. ([guide](docs/menu.md))
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
   next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
