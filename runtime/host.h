@@ -368,9 +368,10 @@ uint64_t res_tex_heap_pool_bytes(void);                    // what that growth a
                                                            // cap (mem_init), ZGW's share included, 2 MiB steps; 0 = none
 // Why the texture heap got less than it asked for (res_tex_heap_status): the setting held to the heap budget left by
 // the resolution, shadow map and grass range; that cap cutting an enabled pack's own larger request too; the 4 GiB
-// pool of game 1.1.0 and 1.2.1's texture loader.
-enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32, RES_TEX_LIMIT };
+// pool of game 1.1.0 and 1.2.1's texture loader; the largest growth the game takes; the PC's memory (heap_guard.c).
+enum { RES_TEX_FULL, RES_TEX_BUDGET, RES_TEX_SLIDER, RES_TEX_POOL32, RES_TEX_LIMIT, RES_TEX_MEMORY };
 int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib);   // RES_TEX_*; KiB this start asked and got
+int res_tex_heap_low_memory(void);                         // 1: packs and patches need more than this PC can spare
 int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table (.byml.zs) grows TextureHeap over the
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not

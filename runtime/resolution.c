@@ -39,6 +39,7 @@
 #include <zstd.h>
 
 #include "cfg.h"
+#include "heap_guard.h"
 #include "host.h"
 #include "ui_text.h"
 #include "host.h"
@@ -477,7 +478,9 @@ static int tex_set_on(const char *set, const char *env) {
 }
 
 // What this start asked of the texture heap and what it got (res_tex_heap_status), kept by tex_heap_extra_kib.
-static struct { uint64_t asked, given; int why; } TS;
+static struct { uint64_t asked, given; int why, low; } TS;
+
+static unsigned zgw_heap_share(void);
 
 // The larger of TOTK_TEX_HEAP_EXTRA_MB and what an enabled mod's own HeapDef adds to the texture heap (mod_tex_heap_kib),
 // plus the room the mod patches' larger textures take (mods.c mods_patch_tex_kib: ZGW's Zelda with cel shading off,
@@ -520,6 +523,10 @@ static uint64_t tex_heap_extra_kib(void) {
             why = RES_TEX_LIMIT;
         }
     }
+    // Last, what this PC can spare: the player's own extra is held to it, a pack's and the patches' room is not.
+    uint64_t need = m + mods_patch_tex_kib();
+    uint64_t fit = heap_guard_tex_kib(kib, need, zgw_heap_share(), &TS.low);
+    if (fit < kib) kib = fit, why = RES_TEX_MEMORY;
     TS.given = kib;
     TS.why = why;
     if (kib < TS.asked) {
@@ -548,6 +555,12 @@ int res_tex_heap_status(uint64_t *asked_kib, uint64_t *given_kib) {
     return TS.why;
 }
 
+// 1: even the room packs and mod patches need is more than this PC could spare at this start (heap_guard.c).
+int res_tex_heap_low_memory(void) {
+    tex_heap_extra_kib();
+    return TS.low;
+}
+
 uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) + 0x1fffff) & ~0x1fffffull; }
 
 // The memory the grown texture heap takes from the game's pool. The HeapDef grows TextureHeap inside its parent
@@ -557,10 +570,11 @@ uint64_t res_tex_heap_extra_bytes(void) { return ((tex_heap_extra_kib() << 10) +
 // port once reserved the growth without that share, and the main heap ran out (lifted main+0x1188650 wrote through
 // a null block), then twice the growth, which left up to 87 % of it unused. A plugin the port does not know that
 // writes the HeapDef may be another ZGW, so it gets the share too.
+static unsigned zgw_heap_share(void) { return plugins_has_zgw_heap() || !plugins_heap_known() ? 13 : 0; }   // percent
 uint64_t res_tex_heap_pool_bytes(void) {
     uint64_t kib = tex_heap_extra_kib();
     if (!kib) return 0;
-    if (plugins_has_zgw_heap() || !plugins_heap_known()) kib += kib * 13 / 100 + 1;
+    if (zgw_heap_share()) kib += kib * zgw_heap_share() / 100 + 1;
     if (texplace_on()) kib += TEXPLACE_PAD_KIB;
     return ((kib << 10) + 0x1fffff) & ~0x1fffffull;
 }
