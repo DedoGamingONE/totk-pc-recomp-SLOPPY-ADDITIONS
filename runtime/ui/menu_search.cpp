@@ -233,6 +233,7 @@ const char *search_aliases(const char *key) {
         {"##zgw_chests_off", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},
         {"TOTK_FUSE_HIDE_WEAPON", "fuse fused fusion invisible hide material weapon sword spear look appearance transmog cosmetic"},
         {"TOTK_FUSE_HIDE_SHIELD", "fuse fused fusion invisible hide material shield look appearance transmog cosmetic"},
+        {"TOTK_DAMAGE_METER", "dps damage per second counter meter combat fight hit numbers total ultracam"},
         {"TOTK_ENEMY_HEALTH", "enemy health bar hp life hit points numbers boss display hud ultracam"},
         {"TOTK_ACTOR_WATCHER", "actor watcher actors list enemies npc animals objects entity entities spawned loaded freeze hide delete move teleport focus"},
         {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},

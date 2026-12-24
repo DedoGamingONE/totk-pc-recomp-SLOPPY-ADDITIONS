@@ -18,6 +18,7 @@
 
 extern "C" {
 #include "cfg.h"
+#include "damage_meter.h"
 #include "gfx.h"
 #include "host.h"
 #include "input.h"
@@ -54,7 +55,7 @@ static int looks(const char *key) {   // "0", "bar", "number" or "both"
 struct Wants { int health, stamina; bool damage, gear, mark; };
 static Wants wants(void) {
     if (!actors_supported()) return {};
-    return {looks("TOTK_ENEMY_HEALTH"), 0, false,
+    return {looks("TOTK_ENEMY_HEALTH"), 0, cfg_bool("TOTK_DAMAGE_METER") != 0,
             false, cfg_bool("TOTK_ACTOR_WATCHER") && g_mark.id != ACTOR_NO_ID};
 }
 
@@ -145,6 +146,20 @@ static void health_draw(const Pen &p, int look, const ActorInfo *e, int n) {
     }
 }
 
+static void damage_draw(const Pen &p) {
+    DamageMeter d;
+    if (!damage_meter_get(&d)) return;
+    char big[48], small[96];
+    snprintf(big, sizeof big, "%.0f", d.per_second);
+    snprintf(small, sizeof small, menu_text(UI_HUD_DAMAGE_TOTAL), d.total, d.last_hit);
+    float right = p.x + p.w - 48 * p.s, y = p.y + 300 * p.s, fs = 44 * p.s, ls = 22 * p.s;
+    const char *unit = menu_text(UI_HUD_DAMAGE_UNIT);
+    float uw = p.width(ls, unit);
+    p.text(right - uw, y + fs - ls * 1.25f, ls, IM_COL32(230, 230, 220, 235), unit);
+    p.text(right - uw - 8 * p.s - p.width(fs, big), y, fs, IM_COL32(255, 222, 120, 245), big);
+    p.text(right - p.width(ls, small), y + fs + 2 * p.s, ls, IM_COL32(230, 230, 220, 225), small);
+}
+
 static void mark_draw(const Pen &p) {
     ActorInfo e;
     if (!actors_find(g_mark, &e)) return;
@@ -179,9 +194,12 @@ void game_hud_draw(const MenuTarget *t, float scale) {
     p.s = p.h / 1080.f;
     if (w.health || w.damage) {
         static ActorInfo near_by[ACTORS_NEAR];
+        static double read_at = -1;
         double now = 0;
         int n = actors_enemies(near_by, &now);
+        if (now != read_at) damage_meter_step(near_by, n, now), read_at = now;
         if (w.health) health_draw(p, w.health, near_by, n);
+        if (w.damage) damage_draw(p);
     }
     if (w.mark) mark_draw(p);
 }

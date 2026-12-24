@@ -1541,6 +1541,10 @@
 # Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # enemy_health = 0
 # enemy_health_range = 40
+# Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit.
+# It counts from the first hit to the last and goes away five seconds of game time after that. Health lost to anything
+# counts (fire, a fall, a sage). Off by default. Game versions 1.2.1 and 1.4.3. Changes take effect at once.
+# damage_meter = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

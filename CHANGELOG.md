@@ -157,6 +157,8 @@ The latest setup includes the features below. Each dated entry records what chan
   default (`actor_watcher`).
 - **Enemy health on the screen:** *F1 › Game › HUD › Enemy health* shows a bar, numbers or both above the enemies near
   Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
+- **Damage per second:** *F1 › Game › HUD › Damage per second* counts what the enemies near Link lose in a fight, with the
+  total and the last hit. Off by default (`damage_meter`).
 
 ## 1.8.0 — 2026-12-23
 
