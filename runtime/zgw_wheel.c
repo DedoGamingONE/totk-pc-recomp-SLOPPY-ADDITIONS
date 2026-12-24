@@ -25,14 +25,19 @@
 #include "input.h"
 #include "input_map.h"
 #include "mods.h"
+#include "nvn_api.h"
 #include "platform/platform.h"
 #include "zgw_wheel.h"
 
 #define WHEEL_LAYOUT "ShortCutMainItem_00"   // the ability wheel's screen; ZGW shows its pose menu in the same one
 #define MAP_ICON "UI/Tex/Icon/Obj_Warp.bntx"
 // ZGW takes the button only about 0.25 s after another menu closed: a press before that whistles. A second try covers a
-// slower close.
+// slower close. Each wait also lasts the frames it takes at 60 fps: at 15 fps the time alone is over before the game has
+// seen the button for long enough.
 enum { SETTLE_MS = 350, HOLD_MS = 700, TRIES = 2 };
+
+static int waited(uint64_t ms, uint64_t frames, uint64_t want_ms) { return ms >= want_ms && frames >= want_ms * 60 / 1000; }
+
 enum { SCREEN_SLOTS = 0x270, SLOTS = 8, SLOT_MAP = 1 };
 
 static const char pose_icon[] = "UI/Tex/Icon/ZGW_PoseWheel_Body_001.bntx";
@@ -164,11 +169,11 @@ void zgw_wheel_input(uint64_t *b, int play) {
     // CLOSING: the ability wheel leaves the screen, or the button rests before the next try. HOLD: the button is down,
     // ZGW's menu not up yet. OPEN: it is up. DONE: over; A is kept from the game until it is let go, so picking a pose does nothing else.
     static enum { IDLE, CLOSING, HOLD, OPEN, DONE } step;
-    static uint64_t since, asked_at;
+    static uint64_t since, asked_at, since_frame;
     static int tries;
     static int a_free;   // A was up since the menu opened: the next press picks
-    uint64_t now = plat_now_ms(), a = 1ull << B_A;
-    if (atomic_exchange(&asked, 0) && want && play && step == IDLE) step = CLOSING, since = asked_at = now, tries = 0;
+    uint64_t now = plat_now_ms(), frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), a = 1ull << B_A;
+    if (atomic_exchange(&asked, 0) && want && play && step == IDLE) step = CLOSING, since = asked_at = now, since_frame = frame, tries = 0;
     if (step == IDLE) return;
     if (!play && step != DONE) {
         step = DONE;
@@ -179,15 +184,19 @@ void zgw_wheel_input(uint64_t *b, int play) {
     case CLOSING:
         if (up) {
             if (now - asked_at > 3000) step = DONE;
-            since = now;
-        } else if (now - since >= SETTLE_MS) step = HOLD, since = now, *b |= 1ull << B_DOWN;
+            since = now, since_frame = frame;
+        } else if (waited(now - since, frame - since_frame, SETTLE_MS)) step = HOLD, since = now, since_frame = frame, *b |= 1ull << B_DOWN;
         break;
     case HOLD:
-        if (up) step = OPEN, a_free = 0;
-        else if (now - since > HOLD_MS) {
+        if (up) {
+            step = OPEN, a_free = 0;
+            rt_log("zgw wheel: the pose menu opened after %llu ms, %llu frames, try %d", (unsigned long long)(now - since), (unsigned long long)(frame - since_frame), tries + 1);
+        }
+        else if (waited(now - since, frame - since_frame, HOLD_MS)) {
             step = ++tries < TRIES ? CLOSING : DONE;   // not at all where Link cannot whistle (swimming, ...)
-            since = now;
-            if (step == DONE) rt_log("zgw wheel: the pose menu did not open");
+            uint64_t held_ms = now - since, held_frames = frame - since_frame;
+            since = now, since_frame = frame;
+            if (step == DONE) rt_log("zgw wheel: the pose menu did not open, button held %llu ms, %llu frames", (unsigned long long)held_ms, (unsigned long long)held_frames);
             break;
         }
         *b |= 1ull << B_DOWN;
