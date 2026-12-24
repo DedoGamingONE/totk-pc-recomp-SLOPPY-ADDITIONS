@@ -1869,3 +1869,9 @@ site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
 # "head". Appended last so every set above keeps its number.
 set photolook TOTK_PHOTO_LOOK_SITES 0
 site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+
+# The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
+# of clips to the function that puts them on the skeleton. x19 is the controller. The runtime switches the set on when an animation is first
+# played. Appended last so every set above keeps its number.
+set anim_player TOTK_ANIM_SITES 0
+site anim_player main 643d34 f9407e75 @call:main+472bdc0 f9407e75   # ldr x21, [x19, #0xf8]
