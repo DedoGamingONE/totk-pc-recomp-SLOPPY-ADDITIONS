@@ -157,6 +157,7 @@ static const char *const known[] = {
     "CHEAT_ZONAI_DURATION",
     "CHEAT_ZONAI_LIMIT",
     "CLIMB_FIX",
+    "CLOTH_LOOSE",
     "COLOR_AUTO_BLACK",
     "COLOR_AUTO_MID",
     "COLOR_AUTO_TIME",
@@ -853,6 +854,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FRAME_GEN", "frame rate"},
     {"REALTIME", "frame rate"},
     {"GARMENT_MOTION", "frame rate"},
+    {"CLOTH_LOOSE", "frame rate"},
     {"AI_TURN_FIX", "frame rate"},
     {"HIGHFPS_FIX", "frame rate"},
     {"CLIMB_FIX", "frame rate"},
@@ -1438,6 +1440,7 @@ static const CfgMeta metas[] = {
     {"FRAME_GEN", "off", "off|fsr3", LIVE},   // the generator; vk_fg.cpp vk_fg_engine maps it
     {"REALTIME", "1", "0|1", RESTART},
     {"GARMENT_MOTION", "0", "0|1", LIVE},
+    {"CLOTH_LOOSE", "0", "0..100", LIVE},   // garments.c, cloth_fixed.c
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_MERGE", "auto", "auto|off", RESTART},   // off: the game ignores build-cache/mods-merged (mods.c)
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},
