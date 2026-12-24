@@ -88,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
+  look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
+  head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
+  by default (`freecam_player_look`).
 - **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
   Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
   still attack. Off by default; game 1.2.1 and 1.4.3.

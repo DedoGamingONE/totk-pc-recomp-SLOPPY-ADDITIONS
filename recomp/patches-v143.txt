@@ -1861,3 +1861,12 @@ site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: room
 site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
 site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
 site dream_home main 218e008 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook): the skeleton world-matrix
+# pass of patches-v121.txt. 1.4.3 has two copies of it, the methods at main+0x2840688 and main+0x28408a0 (vtable slots
+# data 0x3909e10 and 0x3909e20); a trace of the Head matrix shows the player's skeleton going through the second. Both
+# save registers first, so each hook sits on the pass's first load, where x0 is still the skeleton. Page +0xd70.
+# Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp

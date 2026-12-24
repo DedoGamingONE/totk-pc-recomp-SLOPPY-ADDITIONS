@@ -355,6 +355,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
     [UI_MENU_CAM_LOOK_AT_DESC] =
         "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_PLAYER_LOOK] = "Look at the camera",
+    [UI_MENU_CAM_PLAYER_LOOK_DESC] =
+        "The player looks at the free camera: with the eyes, or by turning the head as well, and looks ahead again "
+        "when the camera goes behind. The eyes move on characters with movable eyes, such as ZGW's Zelda; Link's own "
+        "eyes are painted on and stay as they are.",
+    [UI_MENU_CAM_PLAYER_LOOK_EYES] = "Eyes",
+    [UI_MENU_CAM_PLAYER_LOOK_HEAD] = "Head and eyes",
     [UI_MENU_CAM_LEVEL] = "Level flight",
     [UI_MENU_CAM_LEVEL_DESC] =
         "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
