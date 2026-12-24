@@ -365,7 +365,7 @@ def table_text(name, addrs, extra=None, plt=None, stand_ins=()):
         lines.append(',\n'.join(f'{hx(g)}, {hx(t)}' for g, t in plt))
         lines.append(f'\n}};\nconst uint64_t {name}_plt_bound_count = {len(plt)};\n')
     for a in sorted(stand_ins):
-        lines.append(f'\n{fn_head(fname(a))}\n    c->pc = {hx(a)};\n    rt_dispatch(c);\n}}\n')
+        lines.append(f'\n{fn_head(fname(a))}\n    c->pc = {hx(a)};\n    rt_dispatch(CPUB(c));\n}}\n')
     return ''.join(lines)
 
 
