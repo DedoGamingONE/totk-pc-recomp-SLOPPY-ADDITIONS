@@ -48,7 +48,8 @@ static struct {
 
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
-    int depth_new;                     // the linear depth was written since the last composite (vk_scene_plan)
+    int depth_new;                     // the linear depth was written for the scene being drawn (vk_scene_plan)
+    int composited;                    // a composite pass ran since the last G-buffer pass
     int logged_old_depth;
     VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
     VkExecTarget interior;             // VkExecJob.interior of this frame
@@ -346,6 +347,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             S.scene = *g.scene;
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
+            // The first G-buffer pass after a composite starts another scene, which has no linear depth yet
+            if (S.composited) S.composited = S.depth_new = 0;
             if (g.lin_depth) {
                 S.depth = *g.lin_depth, S.depth_new = 1;
                 vk_hwrt_note_depth(ex->pass_w, ex->pass_h, (uint64_t)(uintptr_t)S.depth.image);
@@ -398,14 +401,16 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // then lights and composites it, every menu frame, over the world frame the menu froze. The depth kept
             // here is still that frame's: ambient occlusion multiplied the frozen frame's occlusion into the image
             // once per menu frame, darkening and banding the backdrop around the player (issue #388). A world frame
-            // writes its linear depth before every composite.
+            // writes its linear depth before its first composite pass. More composite passes can follow without a
+            // G-buffer pass in between (13 in a frame at night in Hateno Village, with many lamps); they belong to
+            // the same scene and keep its depth, or the last of them would turn the frame's effects off.
             int own_depth = S.depth.image != VK_NULL_HANDLE && S.depth_new;
             if (!own_depth && S.depth.image && !S.logged_old_depth) {
                 S.logged_old_depth = 1;
                 rt_log("vk_scene: a %ux%u scene without a linear depth of its own (a menu's character view): no scene "
                        "effects on it", S.scene.width, S.scene.height);
             }
-            S.depth_new = 0;
+            S.composited = 1;
             // Motion blur and the enemy health display need the camera the plan below keeps, so they ask for that plan too
             S.pending = (S.c4 != 0 && own_depth &&
                          (vk_scene_any_fx_active() || vk_mblur_wanted() || camera_shared()));
