@@ -235,6 +235,10 @@ tab and live.
 favorite on the Poses page (Camera tab), or stops the one that plays ([poses.md](poses.md)). Both are on the Keybinds
 tab and live.
 
+`hood_key` or `hood_pad` (`none`, `l+r+east` or `zl+zr+east`), both `none` by default, lowers or raises
+the Hylian Hood in play, on game 1.2.1 and 1.4.3, at every upgrade level and without a visit to Cece in Hateno Village.
+Other headgear gets a short message. The change is part of your save, as when Cece does it. Both are on the Keybinds tab and live.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus

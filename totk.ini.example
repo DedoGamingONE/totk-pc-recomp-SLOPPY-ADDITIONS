@@ -1397,10 +1397,10 @@
 # Default: every cheat off.
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
-# Infinite health: the health update writes the stored maximum into the current health (1.2.1 main+0x64C008).
+# Infinite health: the health update writes the maximum into the current health (1.2.1 main+0x64C008).
 # cheat_health = 0
-# Infinite durability: an item's wear is not taken; fire still breaks it (1.2.1 main+0x1B73A14, main+0x835F58,
-# main+0x836440).
+# Infinite durability: the equipped weapon, bow and shield are kept at their full uses, a worn one too, and rods that
+# shoot gems use no energy; fire still breaks items (1.2.1 main+0x835F58, main+0x836440, main+0x1B73A14).
 # cheat_durability = 0
 # Infinite stamina: the stamina drain is not added to the bar (1.2.1 main+0x9F1DC4).
 # cheat_stamina = 0
@@ -1625,6 +1625,13 @@
 # 1: Link stands still instead of yawning, stretching or shaking his hand when left alone. 0: the game's idle
 # animations. Default: 0.
 # anim_no_idle = 0
+
+# Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as
+# Cece in Hateno Village does. The key is a key name of the bind_ lines; none by default. The combo is none, l+r+east or
+# zl+zr+east; the game does not see its buttons while they are held together. Both change while the game runs; the
+# Keybinds tab sets them.
+# hood_key = none
+# hood_pad = none
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
 # fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
