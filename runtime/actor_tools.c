@@ -3,8 +3,10 @@
 // the spawner's work, after it has looked the handle up again: an actor that is gone by then is left alone.
 //
 //   - Freeze: the actor's table of virtual functions is swapped for a copy in which two of the phases of its frame, the
-//     ones that run its behaviour and its motion, do nothing. The rest goes on, so it is still drawn, stands where it was
-//     and can be hit. The game's own way to stop an actor (BaseProc's pause request) also stops drawing it.
+//     ones that run its behaviour and its motion, do nothing. Those two also advance its animation and its loose parts
+//     (ears, cloth, necklaces), so it holds its pose; the rest goes on, so it is still drawn. Hits
+//     do nothing to it, also not after it is let go. The game's own way to stop an actor (BaseProc's pause request) also
+//     stops drawing it.
 //   - Hide: the model component's "drawn" byte with its "changed" bit, as fuse_hide.c show(). The game sets it again on
 //     its own, so what is hidden is hidden anew at every pad read, with what the actor holds.
 //   - Move: the call the free camera's teleport uses (freecam.c warp_move), with the actor's own rotation.
