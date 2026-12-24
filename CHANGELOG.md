@@ -298,6 +298,8 @@ The latest setup includes the features below. Each dated entry records what chan
   the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
 - **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
   land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
 ## 1.8.0 — 2026-12-23
 
