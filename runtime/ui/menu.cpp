@@ -4913,17 +4913,17 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
-        if (m->patch[0]) {
+        // under a mod the setup made patches for (mods.c, mod patches): each patch's switch, the winning one first
+        for (int k = m->patch_count - 1; k >= 0; k--) {
+            const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d", i);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
-            bool stale = m->patch_state == MOD_PATCH_STALE;
+            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->label);
+            bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
-                !stale) {
-                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
+                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
             }
         }

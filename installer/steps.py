@@ -1511,13 +1511,17 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source, when=None, romfs=None):
+def mod_patch_text(target, label, made, source, when=None, romfs=None, desc=None, order=0, default_off=False):
     """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
     condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
     per file of made/romfs that the target's RomFS (romfs, by default source/romfs) has, with that file's size and SHA-256. The game uses
-    the patch only while every source file is unchanged."""
+    the patch only while every source file is unchanged. desc: the menu's description in place of the general one. order: of
+    two patches of one mod that hold the same file, the higher one's is used. default_off: off until the player
+    switches it on in the Mods tab."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
              f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
+    lines += ([f'desc={desc}'] if desc else []) + ([f'order={order}'] if order else [])
+    lines += ['default=off'] if default_off else []
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()

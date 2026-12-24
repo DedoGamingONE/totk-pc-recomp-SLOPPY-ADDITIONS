@@ -112,6 +112,22 @@ loads a patch directly above its mod, whatever the load order, so reordering mod
 put it below the mod. The Mods tab shows its switch under the mod (`mod_patches_off` in `totk.ini` lists the patches
 switched off).
 
+A mod can have several patches, each with its own switch. A patch can be off by default; `mod_patches_on` lists the
+ones you switched on. Two patches of one mod may change the same file: the game then uses the whole file of the patch
+shown first and logs the clash (`patches ... and ... both change ...`), so the other patch works only in part.
+
+`patch.txt` holds one `key=value` per line:
+
+| Key | Meaning |
+|---|---|
+| `target` | The mod's folder name in `mods`. Needed. |
+| `source` | A file of the mod the patch was made from: path, size and SHA-256, separated by tabs. At least one is needed. |
+| `label` | The name in the Mods tab; the folder's name without it. |
+| `desc` | The description in the Mods tab. |
+| `default` | `off`: the patch is off until you switch it on. |
+| `order` | A whole number, 0 without it. Of two patches with the same file, the higher one's is used; at the same number, the later folder name's. |
+| `when` | `cel_off`: used only when the game starts with Cel shading off. |
+
 A patch records the size and SHA-256 of every file of the mod it was made from (`patch.txt`). When the mod updates and
 one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
 setup run makes it again from the new files.
