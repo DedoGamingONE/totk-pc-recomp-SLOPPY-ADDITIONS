@@ -104,6 +104,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Placed objects finish fading in above 63 fps (1.4.3):** one more place where the game added 2.1 x the frame time, cut to a
   whole number, to an object's opacity. Above about 63 fps that is 0, so the object could stay see-through or invisible until a
   slower frame. The other four places were fixed before.
+- **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
+  textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
+  and HDR is found on displays whose driver lists more than 64 picture formats.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.

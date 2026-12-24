@@ -830,16 +830,6 @@ static void destroy_tex(Tex *e) {
     vk_defer_free(e);
 }
 
-// Released entries with another descriptor at the same address are replaced; past RELEASED_MAX released entries the
-// oldest one goes at each release (it comes back on demand, a mirrored one re-uploaded from its storage). TotK
-// finalizes and initializes transient textures every frame, so a released entry is mostly taken back within frames.
-// Dropping all of them at once when the count passed 4096 destroyed thousands of images in one frame: 333-422 ms
-// frames every 40-50 s on a GTX 1050 Ti, then the textures still in use were created and uploaded again.
-#define RELEASED_MAX 2048
-static void sweep_released(void) {
-    while (nreleased > RELEASED_MAX && rel_head) destroy_tex(rel_head);
-}
-
 // TOTK_TEX_VRAM_PRESSURE (percent of the device-local budget, default 90; 0 = off): above it, each budget query drops up
 // to PRESSURE_STEP released entries, oldest first, until the use is back under the line; a few at a time, for the reason
 // above. Two kinds come back without loss:
@@ -968,6 +958,29 @@ static uint64_t drop_clean(uint64_t need, uint64_t freed, int *dropped, int step
         (*dropped)++, n_pressure_drops++;
     }
     return freed;
+}
+
+// Released entries with another descriptor at the same address are replaced. TotK finalizes and initializes transient
+// textures every frame, so a released entry is mostly taken back within frames; the rest are held to a number. Past
+// RELEASED_MAX the ones that come back without loss go (drop_clean, drop_overwritten), looked for once per
+// RELEASED_STEP releases, as each search walks the list. A render target whose only copy is its image stays, up to
+// RELEASED_HARD: the oldest entry used to go whatever it was, and such a target came back empty. Never all at once:
+// dropping everything when the count passed 4096 destroyed thousands of images in one frame, 333-422 ms frames every
+// 40-50 s on a GTX 1050 Ti, then the textures still in use were created and uploaded again.
+#define RELEASED_MAX 2048
+#define RELEASED_HARD 3072
+#define RELEASED_STEP 64
+static void sweep_released(void) {
+    static int wait;
+    int over = nreleased - RELEASED_MAX;
+    if (over <= 0) return;
+    if (--wait <= 0) {
+        int dropped = 0;
+        wait = RELEASED_STEP;
+        drop_clean(UINT64_MAX, 0, &dropped, over < RELEASED_STEP ? RELEASED_STEP : over);
+        if (dropped < over) drop_overwritten(UINT64_MAX, &dropped, PRESSURE_STEP);
+    }
+    while (nreleased > RELEASED_HARD && rel_head) destroy_tex(rel_head);
 }
 
 static void sweep_pressure(void) {   // tex_lock held
@@ -1830,7 +1843,7 @@ static int small_pending;
 static uint64_t wb_limit = WB_SMALL_DEFAULT;
 static int wb_trace;
 static int wb_cfg_read;
-static uint32_t grass_cut_px;   // res_grass_cut_px, read with the rest (grass_cut_map)
+static uint32_t grass_cut_px = 128;   // res_grass_cut_px, read with the rest (grass_cut_map)
 
 static void wb_cfg_init(void) {
     if (wb_cfg_read) return;
@@ -1853,12 +1866,11 @@ static void wb_cfg_init(void) {
 // linear RGBA8 render targets of exactly that square. At 188 to 212 it also takes the game's other linear 256x256
 // RGBA8 target (one more 256 KiB copy a frame); that one does not change size with grass_range.
 static int grass_cut_map(const Tex *e) {
-    uint32_t side = grass_cut_px ? grass_cut_px : 128;
-    return e->t.d.width == side && e->t.d.height == side &&
+    return e->t.d.width == grass_cut_px && e->t.d.height == grass_cut_px &&
            e->t.d.format == NVN_FORMAT_RGBA8 && (e->t.d.flags & NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET);
 }
 static int wb_wanted(const Tex *e) {
-    return e->t.L.size <= wb_limit || e->run < WB_RUN || (grass_cut_px && grass_cut_map(e));
+    return e->t.L.size <= wb_limit || e->run < WB_RUN || (grass_cut_px > 128 && grass_cut_map(e));
 }
 
 // TOTK_WB_EAGER (wb_eager; 0, 1 or check, default 1). The fence write-back (write_back_n) read a target's image through
