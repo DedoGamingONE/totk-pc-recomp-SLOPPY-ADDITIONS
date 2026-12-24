@@ -15,7 +15,8 @@ profiler row is the name under *Base game* in the pipeline profiler (`perf_overl
 
 | # | Pass | Targets | Recogniser | Profiler row |
 |---|---|---|---|---|
-| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` | Pre-Pass / Cubemaps |
+| 0 | Sky lookup | one draw into a 256x256 RGBA16F target of one level, from a 256x32x16 table of scattered light. Its uniforms (vertex and fragment slot 1, 0x80 bytes) are the scattering colour, the sun's direction and the sun's intensity. The sky dome, the sky haze of the lighting shader, the fog on forward-drawn things and the probe below all read it later in the frame | `vk_pass_is_sky_lookup` | Pre-Pass / Cubemaps |
+| 1 | Environment cube | two faces a frame of a 64x64x6 B10G11R11 cube whose mip chain ends at 4x4 (5 levels). The game's other small cubes are not it: the probe it is filtered from (4 levels), the filter's scratch cubes (1 level), the inventory's cube (7 levels) | `vk_pass_is_sky_cube` (level 0), `vk_pass_is_env_cube_level` (any level) | Pre-Pass / Cubemaps |
 | 2 | Enclosure cube | a 16x16 R16F face of a six-layer image | `vk_pass_is_enclosure` | Pre-Pass / Cubemaps |
 | 3 | G-buffer | six or eight colour targets at the scene's size and a D32F depth | `vk_pass_gbuffer` | G-Buffer Opaque |
 | 4 | Linear depth | a full-size R32F target without depth (after a six-slot G-buffer) | `vk_pass_is_linear_depth` | Depth Linearize / Downsample |
@@ -43,7 +44,7 @@ world's tonemap from those.
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
 | Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility |
 | Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
-| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light |
+| Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light. It was black in the night frames read at Hateno and in a cave, where the lamps came with the draws in "The game's lamps, one draw each" below |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
@@ -78,9 +79,23 @@ layout change, between barriers.
 | 16 to 18 | a distance fog layer: `[16]` rgb colour and w opacity; ramp `pow(clamp(d * [18].x + [17].w), [18].y)` with d the view distance | `VK_C9_FOG_FAR` |
 | 19 to 21 | the other distance fog layer, same shape: `[19]` colour and opacity, ramp from `[21].x`, `[20].w`, `[21].y` | `VK_C9_FOG_NEAR` |
 | 26, 27 | the sky haze, which fades the land into the sky's colour (a texture looked up by view direction): `[27].z * (1 - pow(1 - clamp(d * [26].x - [26].y), [27].x))`; `[27].y` and `[27].w` shape the texture lookup | `VK_C9_FOG_SKY` |
+| 10 | rgb: the height fog's colour once more | `VK_C9_FOG_HEIGHT_COPY` |
 | 28 to 30 | the height fog: `[30]` colour and opacity, `[29]` its ramp over world height, `[28]` its fade-in over distance | `VK_C9_FOG_HEIGHT` |
 | 68, 69 | a second height layer: `[68]` colour and opacity, `[69]` its ramp | `VK_C9_FOG_LOW` |
-| 44, 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
+| 44 to 46 | the place in a 500x400 RG16 map of the whole world (fragment texture slot 15): x / 10000 + 0.5, z / 8000 + 0.5. Not cloud shadows | not named yet |
+| 48, 50, 52, 56, 57 | shadow fade and bias parameters of the game's lighting shader (`[50].y` is its compare bias) | not named yet |
+
+The environment block (fragment slot 10, `VK_C13_BYTES`), read on 1.2.1. On 1.4.3 it is 0x370 bytes
+(`VK_C13_BYTES_143`): the lighting shaders read rows 1 to 39 alike, and what is at rows 49 and 57 here is at 46 and 54:
+
+| Rows | Content | Name |
+|---|---|---|
+| 1 | `[1].z` is added to the cloud shadow map (fragment texture slot 13, a 1024x1024 BC4 that repeats every 700 m or so, laid along the sun's direction by camera rows 35 to 37, whose w carries the drift) and the sum, held in 0..1, multiplies the sun's visibility. 0 in clear weather, so the clouds' shadows drift over the land; 1 under a closed sky, so they are gone. `[1].y` does the same for the cascades' shadow | `VK_C13_CLOUDS` |
+| 28 | `[28].z` strength and `[28].w` offset of a second map (slot 14) that also shades the sun | not named yet |
+| 37 | `[37].x` scales the environment cube's level 3 as the ambient light near the camera | not named yet |
+| 38, 39 | rgb: the ambient light far from the camera, blended by the surface normal | `VK_C13_FAR_AMBIENT` |
+| 36 to 57 | written by the GPU in the middle of the frame, measured from the environment cube | |
+| 49 | the curve of the baked occlusion | `VK_C13_OCC_CURVE` |
 
 A fragment uniform slot N of the composite's draws is the translated shaders' `c(N + 3)`. The fog rows also carry the
 cave fog and the murk under water: scaling them changes all three. The game binds the light block at slot 6 of every
@@ -99,18 +114,56 @@ To find a row: dump a frame (`TOTK_DUMP=w<ms>`, [agents/running.md](agents/runni
 shader from the shader cache, and read it with `spirv-cross --hlsl --shader-model 50` (the GLSL back end refuses the
 game's shadow sampling).
 
+## The game's lamps, one draw each
+
+After the half-size lighting pass the game adds its lamps to lighting target 2: a pass with three targets at half the
+scene's size (layers 0 and 1 of that image, B10G11R11, diffuse and reflected light; an RGBA8) and the D32F depth, one
+sphere for each light in view. Hateno's campfire at night has 17, the first cave with a torch 3. The pass before it, with
+the same targets and as many draws or fewer, was not looked at further.
+
+What each draw binds in uniform slot 1 (`c4` in the shaders) is `cGamePointLight` of the game's `AglLightShader` file, which
+is byte-identical in 1.2.1 and 1.4.3:
+
+| Row | Holds |
+|---|---|
+| 0 | x: the sphere's radius, 1.05 x the reach; y: 1 / reach²; z: metres that a wall cube value of 1 stands for (20, less indoors); w: how dark the place behind a wall is, 0 without a wall cube |
+| 1, 2 | two corners of a box in the world around a light with a wall cube |
+| 3 | rgb: colour times strength; w: the light's size (m), nearer than which it grows no further |
+| 4 | xyz: the world position |
+| 5 | xyz: the position in view space; w: how far past a wall the light goes on (4 m) |
+| 6 | w: the width of the soft edge there (2 m) |
+
+The light at distance d is `rgb * min(size / d, 1)² * (1 - (d / reach)⁴)²`; `rgb * size²` is the light one metre off: 7 for
+a wall lamp, 32 for a street lamp, 27 for a campfire, 100 for a torch (red channel). The nearer lamps have a wall cube, an
+R8 cube of 3x3 a side: for a direction in the world, divided by its longest axis, how far it is to a wall; 1 is no wall.
+Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to world with the camera's position in w).
+
+`vk_gamelights.c` reads these blocks at the draws and hands out the nearest lights with a fade; the volumetric fog uses
+them. The file also holds spot, line, circle and search lights with blocks of their own, which it leaves alone.
+
 ## Changing what the game itself computes
 
 An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from
-a copy taken when a submission starts (`vk_usnap.c` `vk_usnap_begin`), and `vk_frame_edit` edits the light block in
-that copy by the rows of `edits[]` in `runtime/vk_frame.c`: a float of the block times a setting's factor. Guest memory
-stays the game's, every pass that binds the block sees the change (the lighting passes and the forward passes alike),
-there is no GPU cost, and the setting is live. The *Fog* setting (`fog`) works this way.
+a copy taken when a submission starts (`vk_usnap.c` `vk_usnap_begin`), and `vk_frame_edit` (`runtime/vk_frame.c`)
+edits the light block (`edit_light`) in that copy. Guest memory stays the game's, every pass that binds the block sees
+the change (the lighting passes and the forward passes alike), there is no GPU cost, and the setting is live. *Fog*
+(`fog`) works this way, and so do the sunlight and the fog's colours of the sky and environment colour settings.
 
-A new control of this kind is a row in `edits[]` once the row of the block is known. What to check: the block is found
-by the address bound at slot 6, so a pass that binds another block with its own copy of the numbers is not reached;
-every term the shaders add is in the table (a 0 % that leaves something behind means a term is missing: the sky haze
-was found that way); and the rows hold on both game versions (the fog rows read the same on 1.2.1 and 1.4.3).
+A picture the game makes and reads again can be changed as soon as it is made: a draw hook that recognises the pass
+returns `VK_FX_DRAW_PASS_END` and works in `pass_end`. `vk_skycolor.c` recolours the sky lookup so, and every reader
+agrees.
+
+The environment block does not work this way. After the G-buffer the game measures the environment cube on the GPU (a
+compute shader and a quarter-size pass that write a storage buffer) and copies rows 36 to 57 from there into the
+block, which drops the uniform copy of it; the lighting then reads guest memory. And the next frame's probe, which the
+cube is filtered from, is lit by those rows, so a cube that stays changed feeds back into itself. `vk_envcolor_plan`
+therefore changes the block and the cube as the first lighting pass starts and puts both back where the bloom chain
+starts.
+
+A new control of this kind is a line in `edit_light` once the row of the block is known. What to check: the block is
+found by the address bound at slot 6, so a pass that binds another block with its own copy of the numbers is not
+reached; every term the shaders add is in the table (a 0 % that leaves something behind means a term is missing: the
+sky haze was found that way); and the rows hold on both game versions (the fog rows read the same on 1.2.1 and 1.4.3).
 
 ## Where our effects run
 
@@ -121,7 +174,7 @@ chunked replay's scan and the job runner.
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
-| Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: particles, light beams, sun rays, motion blur |
+| Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
 | Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only) |
