@@ -45,6 +45,7 @@ static int g_font_bad;
 #include "ui/amiibo_page.h"
 #include "ui/autobuild_page.h"
 #include "ui/actor_page.h"
+#include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
@@ -67,6 +68,7 @@ extern "C" {
 #include "ragdoll.h"
 #include "teleport.h"
 #include "true_pause.h"
+#include "anim_player.h"
 #include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
@@ -74,6 +76,8 @@ extern "C" {
 #include "ptbr_import.h"
 #include "ui_text_user.h"
 #include "input_map.h"
+#include "coop_core.h"
+#include "coop_chat.h"
 #include "map_chests.h"
 #include "menu_cam.h"
 #include "mods.h"
@@ -132,6 +136,9 @@ int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
 void vk_wlight_hotkey(void);       // vk_wlight.c: set down a light above the player or take away the one at hand
 void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
+void vk_emitters_hotkey(void);     // vk_emitters.c: set down a particle emitter or take away the one at hand
+void vk_emitters_clear(void);      // vk_emitters.c: take all of them away
+int vk_emitters_count(void);       // vk_emitters.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 extern "C" void autobuild_tick(void);   // autobuild.c
@@ -171,6 +178,7 @@ static void set_open(int open) { change_open(open); }
 
 static int g_failed_flag();
 extern "C" int menu_is_open(void) { return g_open.load(std::memory_order_relaxed); }
+extern "C" int menu_takes_text(void) { return menu_is_open() || coop_chat_typing(); }
 extern "C" void menu_toggle(void) {
     if (!g_failed_flag()) change_open(-1);
 }
@@ -183,7 +191,7 @@ static Ev ev_q[EV_MAX];
 static int ev_n;
 
 static void push(Ev e) {
-    if (!menu_is_open()) return;
+    if (!menu_is_open() && coop_chat_typing() < 2) return;
     plat_mutex_lock(&ev_lock);
     if (e.type == EV_POS && ev_n && ev_q[ev_n - 1].type == EV_POS) ev_q[ev_n - 1] = e;   // only the newest position
     else if (ev_n < EV_MAX) ev_q[ev_n++] = e;
@@ -595,7 +603,10 @@ static void menu_colors_apply(const uint32_t pal[MENU_PALETTE_SLOTS]) {
     opt_save_soon();
 }
 
+static void dock_fit(void);   // ui/menu_dock.inc: the tabs this game offers
+
 static void make_context(void) {
+    dock_fit();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
@@ -821,7 +832,7 @@ extern "C" void menu_vk_release(void) {
 // The row functions (draw_page): each draws a set of related rows. Where a row stands in the menu is the plan's to say
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR,
-       TAB_GAMEPLAY, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
+       TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
        TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 64 };
@@ -1731,6 +1742,61 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_vfog.c: our own fog, walked through and lit
+    opt_group(UI_MENU_GRP_VFOG);
+    opt_slider("TOTK_VFOG", UI_MENU_VFOG, 0, 100, UI_MENU_VFOG_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_VFOG") > 0) {
+        opt_slider("TOTK_VFOG_HEIGHT", UI_MENU_VFOG_HEIGHT, 2, 300, UI_MENU_VFOG_HEIGHT_DESC, 2, "%.0f m");
+        opt_slider("TOTK_VFOG_START", UI_MENU_VFOG_START, 0, 200, UI_MENU_VFOG_START_DESC, 5, "%.0f m");
+        opt_slider("TOTK_VFOG_SUN", UI_MENU_VFOG_SUN, 0, 300, UI_MENU_VFOG_SUN_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_LAMPS", UI_MENU_VFOG_LAMPS, 0, 300, UI_MENU_VFOG_LAMPS_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
+        opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
+    }
+
+    // vk_skycolor.c: the sky and its haze
+    opt_group(UI_MENU_GRP_SKYCOLOR);
+    opt_slider("TOTK_SKY_BRIGHTNESS", UI_MENU_SKY_BRIGHT, 0, 400, UI_MENU_SKY_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_SATURATION", UI_MENU_SKY_SAT, 0, 300, UI_MENU_SKY_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_SKY_TINT", UI_MENU_SKY_TINT, 0, 100, UI_MENU_SKY_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_SKY_TINT") > 0)
+        opt_slider("TOTK_SKY_HUE", UI_MENU_SKY_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
+
+    // vk_skycolor.c: sunlight and the light in the shade
+    opt_group(UI_MENU_GRP_ENVCOLOR);
+    opt_slider("TOTK_ENV_BRIGHTNESS", UI_MENU_ENV_BRIGHT, 0, 400, UI_MENU_ENV_BRIGHT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_SATURATION", UI_MENU_ENV_SAT, 0, 300, UI_MENU_ENV_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_ENV_TINT", UI_MENU_ENV_TINT, 0, 100, UI_MENU_ENV_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_ENV_TINT") > 0)
+        opt_slider("TOTK_ENV_HUE", UI_MENU_ENV_HUE, 0, 360, UI_MENU_ENV_HUE_DESC, 10, "%.0f");
+
+    // vk_particles.c, vk_rain_lens.c: what drifts in the air and the water of the rain; 0 = that one is off
+    opt_group(UI_MENU_GRP_PARTICLES);
+    static const UiTextId part_when[] = {UI_MENU_PART_AUTO, UI_MENU_PART_ALWAYS};
+    opt_choice("TOTK_PARTICLES_WHEN", UI_MENU_PART_WHEN, part_when, 2, UI_MENU_PART_WHEN_DESC);
+    opt_slider("TOTK_PARTICLES_FIREFLIES", UI_MENU_PART_FIREFLIES, 0, 200, UI_MENU_PART_FIREFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_BUTTERFLIES", UI_MENU_PART_BUTTERFLIES, 0, 200, UI_MENU_PART_BUTTERFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_LEAVES", UI_MENU_PART_LEAVES, 0, 200, UI_MENU_PART_LEAVES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_ASH", UI_MENU_PART_ASH, 0, 200, UI_MENU_PART_ASH_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_SNOW", UI_MENU_PART_SNOW, 0, 200, UI_MENU_PART_SNOW_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_LENS", UI_MENU_RAIN_LENS, 0, 200, UI_MENU_RAIN_LENS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_DRIPS", UI_MENU_RAIN_DRIPS, 0, 200, UI_MENU_RAIN_DRIPS_DESC, 10, "%.0f %%");
+
+    // vk_emitters.c: the spots the player sets down. The "new spot" rows are what the next one placed gets
+    opt_group(UI_MENU_GRP_EMITTER);
+    opt_toggle("TOTK_EMITTERS", UI_MENU_EMITTER, UI_MENU_EMITTER_DESC);
+    if (strcmp(cfg_value("TOTK_EMITTERS"), "0")) {
+        static const UiTextId em_kind[] = {UI_MENU_PART_FIREFLIES, UI_MENU_PART_BUTTERFLIES, UI_MENU_PART_LEAVES,
+                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES};
+        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 6, UI_MENU_EMITTER_KIND_DESC);
+        opt_slider("TOTK_EMITTER_AMOUNT", UI_MENU_EMITTER_AMOUNT, 10, 300, UI_MENU_EMITTER_AMOUNT_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_EMITTER_RADIUS", UI_MENU_EMITTER_RADIUS, 1, 20, UI_MENU_EMITTER_RADIUS_DESC, 1, "%.0f m");
+        static char em_count[48];
+        snprintf(em_count, sizeof em_count, menu_text(UI_MENU_EMITTER_COUNT), vk_emitters_count());
+        if (opt_button("##emitter_place", UI_MENU_EMITTER_PLACE, UI_MENU_EMITTER_PLACE_DESC, em_count)) vk_emitters_hotkey();
+        if (opt_button("##emitter_clear", UI_MENU_EMITTER_CLEAR, UI_MENU_EMITTER_CLEAR_DESC)) vk_emitters_clear();
+    }
+
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
     // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
@@ -1749,6 +1815,8 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_SCENERY_GLOW_REACH", UI_MENU_SCENERY_GLOW_REACH, 50, 400, UI_MENU_SCENERY_GLOW_REACH_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_CLOUDS);
+    // vk_skycolor.c: the environment block's number for the game's cloud map; live
+    opt_slider("TOTK_CLOUD_SHADOWS", UI_MENU_CLOUD_SHADOWS, 0, 150, UI_MENU_CLOUD_SHADOWS_DESC, 5, "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_DENSITY", UI_MENU_SCENERY_CLOUD_DENSITY, 25, 400, UI_MENU_SCENERY_CLOUD_DENSITY_DESC, 5,
                "%.0f %%");
     opt_slider("TOTK_SCENERY_CLOUD_OPACITY", UI_MENU_SCENERY_CLOUD_OPACITY, 0, 350, UI_MENU_SCENERY_CLOUD_OPACITY_DESC, 5,
@@ -2285,6 +2353,7 @@ static void rows_freecam(void);
 #include "menu_paths.inc"
 #include "menu_freecam.inc"
 
+void rows_poses(void);   // ui/pose_rows.cpp
 static void tab_camera(float scale) {
     opt_begin("##camera", scale);
 
@@ -2321,6 +2390,7 @@ static void tab_camera(float scale) {
     }
 
     rows_freecam();
+    rows_poses();
     opt_end();
 }
 
@@ -2990,6 +3060,9 @@ static int key_action(const InputMap *m, int key) {
 
 // "also <action>" when another port hotkey or Switch binding also uses the key the setting names, else NULL; note holds
 // the text.
+// Online chat's keys and combos where online co-op is not offered: they do nothing, so nothing clashes with them
+static bool setting_hidden(const char *setting) { return !strncmp(setting, "TOTK_COOP_", 10) && !cfg_online(); }
+
 static const char *key_taken(const char *setting, char *note, size_t size) {
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -3016,15 +3089,21 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_KEY", UI_MENU_HUD_TOGGLE_KEY},
         {"TOTK_FIRST_PERSON_KEY", UI_MENU_FIRST_PERSON_KEY},
         {"TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY},
+        {"TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY},
+        {"TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY},
+        {"TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY},
+        {"TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY},
         {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
+        {"TOTK_ANIM_KEY", UI_MENU_ANIM_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
+        {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
     for (const auto &hk : kHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         const char *other = cfg_value(hk.setting);
         int ok = !*other || !strcasecmp(other, "none") ? KEY_NONE : input_key_id(other);
         if (ok == key) {
@@ -3050,13 +3129,16 @@ static int port_key_taken(const char *setting) {
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_PAUSE_KEY",
+        "TOTK_EMITTER_KEY",
+        "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
+        "TOTK_COOP_TEAM_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
     if (key == KEY_NONE) return 0;
     for (const char *other : kHotkeys) {
-        if (!strcmp(other, setting)) continue;
+        if (!strcmp(other, setting) || setting_hidden(other)) continue;
         const char *v = cfg_value(other);
         if ((!*v || !strcasecmp(v, "none") ? KEY_NONE : input_key_id(v)) == key) return 1;
     }
@@ -3108,15 +3190,21 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HUD_TOGGLE_PAD", UI_MENU_HUD_TOGGLE_PAD},
         {"TOTK_FIRST_PERSON_PAD", UI_MENU_FIRST_PERSON_PAD},
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
+        {"TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD},
+        {"TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD},
+        {"TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD},
+        {"TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD},
         {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
+        {"TOTK_ANIM_PAD", UI_MENU_ANIM_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
+        {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
     for (const auto &hk : kPadHotkeys) {
-        if (!strcmp(hk.setting, setting)) continue;
+        if (!strcmp(hk.setting, setting) || setting_hidden(hk.setting)) continue;
         if (parse_pad_mask_quiet(cfg_value(hk.setting)) == mask) {
             snprintf(note, size, menu_text(UI_MENU_WALK_KEY_TAKEN), menu_text(hk.label));
             return note;
@@ -3346,6 +3434,12 @@ static void row_world_light_key(void) {
                   key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
 }
 
+static void row_emitter_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY, UI_MENU_EMITTER_KEY_DESC,
+                  key_taken("TOTK_EMITTER_KEY", note, sizeof note));
+}
+
 // The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
 static void rows_armor_keys(void) {
     if (rt_patch_set("armor_sets") < 0) return;
@@ -3401,6 +3495,36 @@ static void rows_ragdoll_keys(void) {
                   key_taken("TOTK_RAGDOLL_KEY", note, sizeof note));
 }
 
+// One of online chat's combos: L + R or ZL + ZR with a direction of its own, so that the four can be on together
+static void row_chat_pad(const char *setting, UiTextId label, UiTextId desc, const char *way, int pad) {
+    char lr[32], zlzr[32], name[2][128], note[64];
+    snprintf(lr, sizeof lr, "l+r+%s", way);
+    snprintf(zlzr, sizeof zlzr, "zl+zr+%s", way);
+    snprintf(name[0], sizeof name[0], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(pad));
+    snprintf(name[1], sizeof name[1], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(pad));
+    const char *const combos[] = {"none", lr, zlzr};
+    const char *names[] = {menu_text(UI_MENU_OFF), name[0], name[1]};
+    opt_choice_list(setting, label, combos, names, 3, desc, -1, pad_taken(setting, note, sizeof note));
+}
+
+// Online chat's keys and combos (coop_chat.c coop_chat_keys), shown where online play exists
+static void rows_chat_keys(void) {
+    if (!cfg_online()) return;
+    static char note[4][64];
+    binds_key_row("TOTK_COOP_CHAT_KEY", UI_MENU_COOP_CHAT_KEY, UI_MENU_COOP_CHAT_KEY_DESC,
+                  key_taken("TOTK_COOP_CHAT_KEY", note[0], sizeof note[0]));
+    binds_key_row("TOTK_COOP_LOCAL_KEY", UI_MENU_COOP_LOCAL_KEY, UI_MENU_COOP_LOCAL_KEY_DESC,
+                  key_taken("TOTK_COOP_LOCAL_KEY", note[1], sizeof note[1]));
+    binds_key_row("TOTK_COOP_PRIVATE_KEY", UI_MENU_COOP_PRIVATE_KEY, UI_MENU_COOP_PRIVATE_KEY_DESC,
+                  key_taken("TOTK_COOP_PRIVATE_KEY", note[2], sizeof note[2]));
+    binds_key_row("TOTK_COOP_TEAM_KEY", UI_MENU_COOP_TEAM_KEY, UI_MENU_COOP_TEAM_KEY_DESC,
+                  key_taken("TOTK_COOP_TEAM_KEY", note[3], sizeof note[3]));
+    row_chat_pad("TOTK_COOP_QUICK_PAD", UI_MENU_COOP_QUICK_PAD, UI_MENU_COOP_QUICK_PAD_DESC, "dpad_up", PAD_DPAD_UP);
+    row_chat_pad("TOTK_COOP_LOCAL_PAD", UI_MENU_COOP_LOCAL_PAD, UI_MENU_COOP_LOCAL_KEY_DESC, "dpad_left", PAD_DPAD_LEFT);
+    row_chat_pad("TOTK_COOP_PRIVATE_PAD", UI_MENU_COOP_PRIVATE_PAD, UI_MENU_COOP_PRIVATE_KEY_DESC, "dpad_right", PAD_DPAD_RIGHT);
+    row_chat_pad("TOTK_COOP_TEAM_PAD", UI_MENU_COOP_TEAM_PAD, UI_MENU_COOP_TEAM_KEY_DESC, "dpad_down", PAD_DPAD_DOWN);
+}
+
 // The pause's key and combo (true_pause.c true_pause_toggle), shown while this build has it
 static void rows_pause_keys(void) {
     if (!true_pause_supported()) return;
@@ -3413,6 +3537,19 @@ static void rows_pause_keys(void) {
                     -1, pad_taken("TOTK_PAUSE_PAD", pad_note, sizeof pad_note));
     binds_key_row("TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY, UI_MENU_PAUSE_KEY_DESC,
                   key_taken("TOTK_PAUSE_KEY", note, sizeof note));
+}
+
+// The favorite animation's key and combo (anim_player.c anim_hotkey), shown while this build has it
+static void rows_anim_keys(void) {
+    if (!anim_available()) return;
+    static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_NORTH));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(PAD_NORTH));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_ANIM_PAD", UI_MENU_ANIM_PAD, combos, names, 3, UI_MENU_ANIM_PAD_DESC, -1,
+                    pad_taken("TOTK_ANIM_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_ANIM_KEY", UI_MENU_ANIM_KEY, UI_MENU_ANIM_KEY_DESC, key_taken("TOTK_ANIM_KEY", note, sizeof note));
 }
 
 static void row_spawn_again_key(void) {
@@ -3746,10 +3883,24 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
     }
     row_world_light_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD, combos, names, 4, UI_MENU_EMITTER_PAD_DESC,
+                        -1, pad_taken("TOTK_EMITTER_PAD", note, sizeof note));
+    }
+    row_emitter_key();
     rows_armor_keys();
     rows_first_person_keys();
     rows_ragdoll_keys();
+    rows_chat_keys();
     rows_pause_keys();
+    rows_anim_keys();
     {
         static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
         static char lr[128], zlzr[128], note[64];
@@ -3795,9 +3946,11 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
-            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
+            "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "ANIM_KEY", "ANIM_PAD",
+            "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
+            "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
             "PAUSE_KEY", "PAUSE_PAD",
-            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
+            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD", "EMITTER_KEY", "EMITTER_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();
@@ -4696,7 +4849,8 @@ static void tab_inventory(float scale) {
 static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_DISPLAY,  UI_MENU_TAB_PERFORMANCE, UI_MENU_TAB_IMAGE,     UI_MENU_TAB_LIGHTING,  UI_MENU_TAB_MATERIALS,
     UI_MENU_TAB_COLOR_HDR,
-    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_QOL,         UI_MENU_TAB_INVENTORY, UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
+    UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, UI_MENU_COOP_PAGE_TRADING, UI_MENU_COOP_PAGE_CONNECTION,
+    UI_MENU_TAB_QOL,      UI_MENU_TAB_INVENTORY,   UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_CHEATS,
@@ -4918,17 +5072,17 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made a patch for (mods.c, mod patches): the patch's switch
-        if (m->patch[0]) {
+        // under a mod the setup made patches for (mods.c, mod patches): each patch's switch, the winning one first
+        for (int k = m->patch_count - 1; k >= 0; k--) {
+            const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d", i);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), m->patch_label);
-            bool stale = m->patch_state == MOD_PATCH_STALE;
+            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->label);
+            bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = menu_text(m->patch_cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, m->patch_state == MOD_PATCH_ON) &&
-                !stale) {
-                mods_set_patch(i, m->patch_state != MOD_PATCH_ON);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
+                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
             }
         }
@@ -5111,6 +5265,10 @@ static void draw_page(int tab, float scale) {
     case TAB_MATERIALS: tab_materials(scale); break;
     case TAB_COLOR: tab_color(scale); break;
     case TAB_GAMEPLAY: tab_gameplay(scale); break;
+    case TAB_ONLINE: coop_menu_tab(scale); break;   // ui/coop_menu.cpp, as the next three
+    case TAB_PLAYERS: coop_menu_players(scale); break;
+    case TAB_TRADE: coop_menu_trade(scale); break;
+    case TAB_CONNECTION: coop_menu_connection(scale); break;
     case TAB_QOL: tab_qol(scale); break;
     case TAB_INVENTORY: tab_inventory(scale); break;
     case TAB_CONTROLS: tab_controls(scale); break;
@@ -6232,7 +6390,7 @@ static void armor_tab_draw(const MenuTarget *t) {
         return;
     }
     int height = (int)icon_pixels.size() / (icon_width * 4);
-    VkDescriptorSet atlas = menu_icon_texture(t, icon_pixels.data(), icon_width, height, icons_changed);
+    VkDescriptorSet atlas = menu_texture(MENU_TEX_ARMOR, t, icon_pixels.data(), icon_width, height, icons_changed);
     icons_changed = false;
     auto draw_icon = [&](int k, float left, float top, float size) {
         if (!atlas || k < 0 || !icon_present[k]) return;
@@ -6646,6 +6804,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     actor_page_tick();
     qol_apply();
     bool open = g_open.load(std::memory_order_relaxed);
+    int coop_shown = coop_menu_overlay_begin();   // ui/coop_overlay.cpp: names, messages or a panel to draw
     if (!open) {
         // closed: the last change goes to totk.ini now, and the folders it needs start being made
         if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
@@ -6656,8 +6815,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() &&
+        } else if (!g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+                   !inv_armor_tab() && !inv_armor_pins() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live()) {
             layout_edit_stop();
             return 0;
@@ -6715,7 +6874,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     double dt = g_last_ns ? (t0 - g_last_ns) / 1e9 : 1 / 60.0;
     io.DeltaTime = (float)(dt < 1e-4 ? 1e-4 : dt > 0.1 ? 0.1 : dt);
     g_last_ns = t0;
-    if (!open) {   // the overlay alone: no input reaches ImGui
+    static bool typed;   // a chat message is typed over the game: the keyboard is its own
+    bool typing = !open && coop_chat_typing();
+    if (typing != typed) typed = typing, io.ClearInputKeys();
+    if (typing) {
+        drain_events(io);
+    } else if (!open) {   // the overlay alone: no input reaches ImGui
     } else if (g_test.page < 0) {
         drain_events(io);
         pad_events(io, reset);
@@ -6740,10 +6904,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     flight_overlay_draw(t, scale);
     game_hud_draw(t, scale);   // behind the menu: enemy health, stamina and the like
     guides_draw(t, scale);   // under the other overlays
+    coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
+    if (!open) armor_effects_draw(t);
     if (!open && inv_armor_tab()) armor_tab_draw(t);
     else armor_overlay_draw(t, scale);
     if (!open && inv_armor_pins()) armor_pins_draw(t);

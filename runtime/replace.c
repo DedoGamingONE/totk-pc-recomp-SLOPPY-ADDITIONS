@@ -18,7 +18,7 @@ __attribute__((weak)) const RtReplace *rt_replace_table(int *n, uint8_t **on) { 
 __attribute__((weak)) const char *rt_replace_unseen(int i) { (void)i; return NULL; }
 
 void (*rt_replace_check)(Cpu *c, int n);
-void (*rt_replace_call)(Cpu *c) = rt_dispatch;
+LiftedFn rt_replace_call = rt_dispatch;
 void (*rt_replace_check_start)(void);
 
 static const RtReplace *R;
@@ -93,7 +93,7 @@ void rt_replace_init(void) {
 // rt_replace_lifted is below on the stack).
 void rt_replace_other(Cpu *c, int n) {
     if (!RT_REPLACE_DEPTH(c) && on[n] == RT_REPLACE_BOTH) rt_replace_check(c, n);
-    else R[n].lifted(c);   // R is set: no byte of rt_replace_on was before rt_replace_init
+    else R[n].lifted(CPUB(c));   // R is set: no byte of rt_replace_on was before rt_replace_init
 }
 
 // Guest code from our C function: as rt_call (hostfn.c), but for the checker, which keeps such calls inside the check.
@@ -101,7 +101,7 @@ static void enter(Cpu *c, uint64_t fn) {
     uint64_t lr = c->x[30], pc = c->pc;
     c->x[30] = RT_RET_HOST;
     c->pc = fn;
-    rt_replace_call(c);
+    rt_replace_call(CPUB(c));
     c->x[30] = lr;
     c->pc = pc;
 }
@@ -128,7 +128,7 @@ void rt_replace_lifted(Cpu *c, uint64_t fn) {
     c->x[30] = RT_RET_HOST;
     c->pc = fn;
     RT_REPLACE_DEPTH(c)++;
-    rt_replace_call(c);   // f_<addr> may send it to the bridge, which sees the depth
+    rt_replace_call(CPUB(c));   // f_<addr> may send it to the bridge, which sees the depth
     RT_REPLACE_DEPTH(c)--;
     c->x[30] = lr;
     c->pc = pc;

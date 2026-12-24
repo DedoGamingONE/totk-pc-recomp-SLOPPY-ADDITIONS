@@ -166,7 +166,7 @@ def bridge(r, n, addr):
             out.append(f'    {call}')
         else:
             out += [f'    {TYPES[r.ret][0]} r = {call}', f'    {write_result(r.ret)}']
-    return '\n'.join(out + ['}', f'void rb_{addr:x}(Cpu *c) {{',
+    return '\n'.join(out + ['}', f'void RT_LIFTED rb_{addr:x}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb);',
                             f'    if (__builtin_expect(RT_REPLACE_OTHER(c, {n}), 0)) rt_replace_other(c, {n});',
                             f'    else rc_{addr:x}(c);', '}'])
 
@@ -357,7 +357,7 @@ def span(addrs, lo, hi):
 
 # ------------------------------------------------------------------------------------------------ files
 
-CALL = re.compile(r'(?P<ret>__attribute__\(\(musttail\)\) return )?f_(?P<a>[0-9a-f]+)\(c\);')
+CALL = re.compile(r'(?P<ret>__attribute__\(\(musttail\)\) return )?f_(?P<a>[0-9a-f]+)\((?:CPUB\(c\)|c)\);')
 PLT = re.compile(r'RT_PLT_DIRECT\(c, f_([0-9a-f]+), (\w+)\);')
 
 
@@ -367,9 +367,9 @@ def checked_copy(text, entry, copied):
     def call(m):
         a, ret = int(m.group('a'), 16), m.group('ret') or ''
         if a in copied:
-            return f'{ret}fk_{a:x}(c);'
+            return f'{ret}fk_{a:x}(CPUB(c));'
         # one statement for a tail call: the V register syncs of recomp/vlocals.py may stand before it in a block
-        return f'c->pc = {a:#x}ull; {ret}rt_replace_dispatch(c);'
+        return f'c->pc = {a:#x}ull; {ret}rt_replace_dispatch(CPUB(c));'
 
     def stub(m):
         a = int(m.group(1), 16)
@@ -377,9 +377,9 @@ def checked_copy(text, entry, copied):
 
     text = PLT.sub(stub, text)
     text = CALL.sub(call, text)
-    text = text.replace(f'void f_{entry:x}(Cpu *c_)', f'void fk_{entry:x}(Cpu *c_)')
+    text = text.replace(f'void RT_LIFTED f_{entry:x}(CpuB *cb)', f'void RT_LIFTED fk_{entry:x}(CpuB *cb)')
     text = re.sub(r'\bfb_', 'fbk_', text)
-    return re.sub(r'\brt_dispatch\(c\)', 'rt_replace_dispatch(c)', text)
+    return re.sub(r'\brt_dispatch\(CPUB\(c\)\)', 'rt_replace_dispatch(CPUB(c))', text)
 
 
 def header_text(table, header):
@@ -399,7 +399,7 @@ def source_text(table, results, copies, missing, check, header):
     out = [header('bridges to our own functions'), '#include "replace.h"', '#include "replaced.h"', '']
     n = len(table.replaces)
     for i, (r, d) in enumerate(zip(table.replaces, results)):
-        out += [f'void fr_{d["addr"]:x}(Cpu *c);', bridge(r, i, d['addr']), '']
+        out += [f'void RT_LIFTED fr_{d["addr"]:x}(CpuB *cb);', bridge(r, i, d['addr']), '']
         if d['conflicts']:
             out += [f'static const int16_t conflicts_{i}[] = {{{", ".join(map(str, d["conflicts"]))}}};', '']
     out.append('static const RtReplace replaces[] = {')
@@ -412,7 +412,7 @@ def source_text(table, results, copies, missing, check, header):
     out += ['};', f'uint8_t rt_replace_on[{n}];',
             f'const RtReplace *rt_replace_table(int *n, uint8_t **on) {{ *n = {n}; *on = rt_replace_on; return replaces; }}', '']
     if check:
-        out += [f'void fk_{c.entry:x}(Cpu *c);' for c in copies]
+        out += [f'void RT_LIFTED fk_{c.entry:x}(CpuB *cb);' for c in copies]
         out += ['static const RtReplaceCopy copies[] = {']
         out += [f'    {{{c.entry:#x}ull, fk_{c.entry:x}}},' for c in copies] + ['    {0, NULL}', '};']
         out += ['static const RtReplaceMissing missing[] = {']

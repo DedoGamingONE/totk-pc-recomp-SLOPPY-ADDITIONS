@@ -10,7 +10,8 @@ extern "C" {
 #endif
 
 #define RT_MAT_SLOTS     4096u
-#define RT_MAT_META_RING 4u        // frames in flight the material table must survive, as the slice/instance rings do
+#define RT_MAT_META_RING 8u        // traces in flight the material table must survive, as the slice/instance rings do: a
+                                   // frame has two when the game lights it twice (vk_hwrt.c capture_resume)
 #define RT_MAT_META_MAX  16384u    // draws per frame (one record each)
 
 // One per G-buffer draw, indexed by the material id the compactor stores for the draw's triangles.

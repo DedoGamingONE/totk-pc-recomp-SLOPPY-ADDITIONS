@@ -967,10 +967,10 @@ class Generator(unittest.TestCase):
         c = self.emit(t, 'main', m, m + 12)
         stub = self.bases['plugin0'] + 0x4000
         on = c[c.index('if (rt_patch_on[0])'):]
-        self.assertLess(on.index(f'f_{stub:x}(c);'), on.index('} else {'))   # the hook, then the original, when on
-        head = on[:on.index(f'f_{stub:x}(c);')]
+        self.assertLess(on.index(f'f_{stub:x}(CPUB(c));'), on.index('} else {'))   # the hook, then the original, when on
+        head = on[:on.index(f'f_{stub:x}(CPUB(c));')]
         self.assertNotIn('c->x[30] =', head)                                  # no x30 written for the call
-        self.assertIn(f'void f_{stub:x}(Cpu *c);', c)
+        self.assertIn(f'void RT_LIFTED f_{stub:x}(CpuB *cb);', c)
         h = patches.header_text(t, 'MARK')
         self.assertIn('#define RT_PLUGIN_COUNT 1', h)
         self.assertIn(f'X(0, "main", {FN:#x}, 0xaa0003f3u, 0x14000000u, 0)', h)
@@ -1009,7 +1009,7 @@ class Generator(unittest.TestCase):
         stub = self.bases['plugin0'] + 0x4000
         on = c[c.index('if (rt_patch_on[0])'):]
         on, off = on[:on.index('} else {')], on[on.index('} else {'):]
-        call = on.index(f'f_{stub:x}(c);')
+        call = on.index(f'f_{stub:x}(CPUB(c));')
         self.assertIn('c->nzcv = fnz_', on[:call])             # the callback sees the cmp's flags
         self.assertIn('F.nz = c->nzcv;', on[call:])            # the b.eq reads what the callback left
         self.assertIn('fc_nz(&F, CC_EQ)', on[call:])
@@ -1033,8 +1033,8 @@ class Generator(unittest.TestCase):
         t = self.table(f'site mod_x main {FN:x} aa0003f3 @call:plugin0+4000 aa0003f3',
                        ['stub plugin0 4000', 'seed plugin0 4100 4200'])
         c = self.emit(t, 'plugin0', pb + 0x4100, pb + 0x4110)
-        body = c[c.index(f'void f_{pb + 0x4100:x}(Cpu *c_) {{'):]
-        self.assertLess(body.index(f'c->pc = {pb + 0x4200:#x}ull; rt_dispatch(c);'), body.index('F.nz = c->nzcv;'))
+        body = c[c.index(f'void RT_LIFTED f_{pb + 0x4100:x}(CpuB *cb) {{'):]
+        self.assertLess(body.index(f'c->pc = {pb + 0x4200:#x}ull; rt_dispatch(CPUB(c));'), body.index('F.nz = c->nzcv;'))
         self.assertIn('fc_nz(&F, CC_EQ)', body)
         self.assertEqual(body.count('c->nzcv = fnz_nz(&F); return;'), 2)   # both returns leave the flags
 
@@ -1042,7 +1042,7 @@ class Generator(unittest.TestCase):
         t = self.table(f'site mod_x main {FN:x} aa0003f3 @call:plugin0+4000 aa0003f3', ['stub plugin0 4000'])
         stub = self.bases['plugin0'] + 0x4000
         c = self.emit(t, 'plugin0', stub, stub + 16)
-        body = c[c.index(f'void f_{stub:x}(Cpu *c_) {{'):]
+        body = c[c.index(f'void RT_LIFTED f_{stub:x}(CpuB *cb) {{'):]
         self.assertIn('return;', body)
         self.assertNotIn(f'{self.bases["plugin0"] + 0x2000:#x}', body)   # the trampoline is not reached
 
@@ -1055,11 +1055,11 @@ class Generator(unittest.TestCase):
         self.assertEqual(t.origs_for('main', self.bases['main']), {m})
         self.assertEqual(t.orig_entries('plugin0', self.bases), {pb + 0x2000: m})
         c = self.emit(t, 'main', m, m + 12, origs=[m])
-        copy = c[c.index(f'void fo_{m:x}(Cpu *c_) {{'):]
+        copy = c[c.index(f'void RT_LIFTED fo_{m:x}(CpuB *cb) {{'):]
         self.assertNotIn('rt_patch_on', copy)
-        self.assertIn('rt_patch_on[0]', c[:c.index(f'void fo_{m:x}')])
+        self.assertIn('rt_patch_on[0]', c[:c.index(f'void RT_LIFTED fo_{m:x}')])
         tab = gen.table_text('plugin0', [pb + 0x4200, pb + 0x2000], {pb + 0x2000: gen.orig_name(m)})
-        self.assertIn(f'void fo_{m:x}(Cpu *c);', tab)
+        self.assertIn(f'void RT_LIFTED fo_{m:x}(CpuB *cb);', tab)
         self.assertIn(f'fo_{m:x}', tab[tab.index('_fn_ptrs'):])
 
     def test_replace_hook_copy_keeps_other_sites(self):
@@ -1072,7 +1072,7 @@ class Generator(unittest.TestCase):
                        [f'orig mod_x plugin0 2000 main {FN:x}', 'seed plugin0 4200', 'set cheat TOTK_CHEAT 0',
                         f'site cheat main {FN + 4:x} aa1303e0 aa1f03e0'])
         c = self.emit(t, 'main', m, m + 12, origs=[m])
-        copy = c[c.index(f'void fo_{m:x}(Cpu *c_) {{'):]
+        copy = c[c.index(f'void RT_LIFTED fo_{m:x}(CpuB *cb) {{'):]
         self.assertNotIn('rt_patch_on[0]', copy)    # the hook on the first word: the copy runs the original there
         self.assertIn('rt_patch_on[1]', copy)       # the other set's site further in stays
 
@@ -1093,13 +1093,13 @@ class Generator(unittest.TestCase):
         def body(head):
             i = c.index(head + ' {')
             return c[i:c.index('\n}', i)]
-        own, orig = body(f'void f_{m:x}(Cpu *c_)'), body(f'void fo_{m:x}(Cpu *c_)')
-        copy, orig_copy = body(f'static void fw0_{m:x}(Cpu *c_)'), body(f'static void fwo0_{m:x}(Cpu *c_)')
-        self.assertIn(f'return fw0_{m:x}(c);', own)
-        self.assertIn(f'return fwo0_{m:x}(c);', orig)          # not fw0_, whose first word calls the hook again
+        own, orig = body(f'void RT_LIFTED f_{m:x}(CpuB *cb)'), body(f'void RT_LIFTED fo_{m:x}(CpuB *cb)')
+        copy, orig_copy = body(f'static void RT_LIFTED fw0_{m:x}(CpuB *cb)'), body(f'static void RT_LIFTED fwo0_{m:x}(CpuB *cb)')
+        self.assertIn(f'return fw0_{m:x}(CPUB(c));', own)
+        self.assertIn(f'return fwo0_{m:x}(CPUB(c));', orig)          # not fw0_, whose first word calls the hook again
         self.assertIn('rt_patch_on[0]', copy)                  # the plugin's own code copy keeps its hook
         self.assertNotIn('rt_patch_on', orig_copy)
-        self.assertIn(f'static void fwo0_{m:x}(Cpu *c);', c[:c.index(f'void f_{m:x}(Cpu *c_) {{')])
+        self.assertIn(f'static void RT_LIFTED fwo0_{m:x}(CpuB *cb);', c[:c.index(f'void RT_LIFTED f_{m:x}(CpuB *cb) {{')])
 
     def test_branch_hook_on_a_flag_write_leaves_with_the_flags_before_it(self):
         # cmp x0, x1; cmp x2, x3 (b to the plugin's trampoline, which runs the cmp); b.eq +8; ret; ret
@@ -1122,8 +1122,8 @@ class Generator(unittest.TestCase):
         stub = self.bases['plugin0'] + 0x4000
         on = c[c.index('if (rt_patch_on[0])'):]
         on = on[:on.index('} else {')]
-        self.assertLess(on.index(f'f_{stub:x}(c);'), on.index('rt_dispatch(c);'))   # the hook, then the blr
-        self.assertIn(f'x30 = {m + 4:#x}ull; c->x[30] = x30; rt_dispatch(c);', on)
+        self.assertLess(on.index(f'f_{stub:x}(CPUB(c));'), on.index('rt_dispatch(CPUB(c));'))   # the hook, then the blr
+        self.assertIn(f'x30 = {m + 4:#x}ull; c->x[30] = x30; rt_dispatch(CPUB(c));', on)
 
     def test_orig_trampoline_counts_as_a_seed(self):
         # a veneer slot names a replace hook's trampoline: dispatch serves it with the function's unpatched copy
@@ -1174,6 +1174,12 @@ class Generator(unittest.TestCase):
         with self.assertRaises(patches.PatchError):
             gen.open_module('plugin0', self.plugin_file, self.bases['plugin0'], t)
 
+    def test_stand_ins_pass_the_cpu_as_lifted_functions_take_it(self):
+        tab = gen.table_text('plugin0', [0x7005204200], stand_ins=[0x7005204100])
+        body = tab[tab.index('f_7005204100(CpuB *cb) {'):]
+        self.assertIn('rt_dispatch(CPUB(c));', body)
+        self.assertNotIn('rt_dispatch(c)', body)
+
     def test_chunk_key_takes_the_unpatched_copy(self):
         # the lift cache (recomp/gen.py chunk_key): a chunk whose function gets an unpatched copy is keyed apart, and a
         # chunk without one keeps the key it had before plugins
@@ -1209,21 +1215,21 @@ class Generator(unittest.TestCase):
         words = dict(zip((FN, FN + 4, FN + 8), far_jump(FN, target)))
         t = self.code_table(words)
         c = self.emit_code(t)
-        own, copy = c[c.index(f'void f_{m:x}(Cpu *c_) {{'):c.index(f'static void fw0_{m:x}(Cpu *c_) {{')], \
-            c[c.index(f'static void fw0_{m:x}(Cpu *c_) {{'):]
-        self.assertIn(f'static void fw0_{m:x}(Cpu *c);', c[:c.index(f'void f_{m:x}(Cpu *c_) {{')])
-        self.assertIn(f'if (rt_patch_on[0]) {{ __attribute__((musttail)) return fw0_{m:x}(c); }}', own)
+        own, copy = c[c.index(f'void RT_LIFTED f_{m:x}(CpuB *cb) {{'):c.index(f'static void RT_LIFTED fw0_{m:x}(CpuB *cb) {{')], \
+            c[c.index(f'static void RT_LIFTED fw0_{m:x}(CpuB *cb) {{'):]
+        self.assertIn(f'static void RT_LIFTED fw0_{m:x}(CpuB *cb);', c[:c.index(f'void RT_LIFTED f_{m:x}(CpuB *cb) {{')])
+        self.assertIn(f'if (rt_patch_on[0]) {{ __attribute__((musttail)) return fw0_{m:x}(CPUB(c)); }}', own)
         self.assertIn('return;', own)                                       # the game's own body stays
         self.assertNotIn('rt_patch_on', copy)
         # br x17 as a branch to its constant: through the dispatch table, where plugin_trace counts the hook
-        self.assertIn(f'c->pc = {target:#x}ull; __attribute__((musttail)) return rt_dispatch(c);', copy)
+        self.assertIn(f'c->pc = {target:#x}ull; __attribute__((musttail)) return rt_dispatch(CPUB(c));', copy)
         self.assertNotIn('c->pc = x17', copy)
 
     def test_code_copy_keeps_other_sets_sites(self):
         # a cheat on the function's last word stays in the copy; the plugin's nop over the first word is in it
         t = self.code_table({FN: xp.NOP}, ['set cheat TOTK_CHEAT 0', f'site cheat main {FN + 4:x} aa1303e0 aa1f03e0'])
         c = self.emit_code(t)
-        copy = c[c.index('static void fw0_'):]
+        copy = c[c.index('static void RT_LIFTED fw0_'):]
         self.assertIn('rt_patch_on[1]', copy)
         self.assertNotIn('x19 = x0', copy.split('rt_patch_on[1]')[0])     # the mov the nop replaced is gone
 
@@ -1236,12 +1242,12 @@ class Generator(unittest.TestCase):
         t = self.code_table(words, ['set zf TOTK_ZF 0 ordered', f'site zf main {FN:x} aa0003f3 {other:08x}'])
         self.assertEqual(t.picks(), [('main', FN, [1, 0])])
         c = self.emit_code(t)
-        copy = c[c.index('static void fw0_'):]
+        copy = c[c.index('static void RT_LIFTED fw0_'):]
         self.assertIn('if (rt_patch_pick[0] == 1)', copy)
         self.assertIn(f'c->pc = {pb + 0x4100:#x}ull;', copy)                 # the other mod's hook when it wins
         self.assertIn(f'{(pb + 0x4200) & ~0xFFF:#x}ull', copy)               # else SageWheel's adrp
         self.assertIn('c->pc = x17;', copy)   # its br is not folded: the adrp before it may not have run
-        own = c[c.index(f'void f_{m:x}(Cpu *c_) {{'):c.index(f'static void fw0_{m:x}(Cpu *c_) {{')]
+        own = c[c.index(f'void RT_LIFTED f_{m:x}(CpuB *cb) {{'):c.index(f'static void RT_LIFTED fw0_{m:x}(CpuB *cb) {{')]
         self.assertIn('if (rt_patch_pick[0] == 1)', own)
 
     def test_code_copy_branch_needs_a_start(self):
@@ -1249,7 +1255,7 @@ class Generator(unittest.TestCase):
         t = self.code_table({FN: b(m, m + 0x400)})
         with self.assertRaises(patches.PatchError):
             self.emit_code(t)
-        self.assertIn(f'__attribute__((musttail)) return f_{m + 0x400:x}(c);', self.emit_code(t, {m + 0x400}))
+        self.assertIn(f'__attribute__((musttail)) return f_{m + 0x400:x}(CPUB(c));', self.emit_code(t, {m + 0x400}))
 
     def test_code_line_checks_the_original(self):
         t = self.code_table({FN: xp.NOP})

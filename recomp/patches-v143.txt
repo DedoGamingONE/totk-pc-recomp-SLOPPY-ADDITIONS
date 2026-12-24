@@ -93,10 +93,11 @@ site bounce main 562a64 bd402920 bd402920 bd403921 1e210800   # ldr s0, [x9, #0x
 # (ratio below 1 / 2.1), where a fade stops and its object stays translucent or invisible until a slower frame moves
 # it on. Each site floors the increment at 1 without the flags: clz is 32 only for 0, so increment += clz >> 5. The
 # scratch register is one the next instruction writes (w10 at 0x0a7ac4: ldrb w10; w11 at the pre-actor sites: add
-# w11), or at 0x95dd24 a temporary the function no longer reads (add, strb, return).
+# w11), or at 0x95dd24 and 0x5a5dfc a temporary the function no longer reads (every path from there writes w10 first).
 set fade     TOTK_HIGHFPS_FIX    1
 site fade main 0a7ac4 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # fcvtzs w8, s0; clz w10, w8; lsr w10, w10, #5; add w8, w8, w10
 site fade main 95dd24 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # the same, second mesh fade
+site fade main 5a5dfc 1e380008 1e380008 5ac0110a 53057d4a 0b0a0108   # the same, fade of placed objects in the thread that updates their distances
 site fade main 6155e4 1e38000a 1e38000a 5ac0114b 53057d6b 0b0b014a   # fcvtzs w10, s0; clz w11, w10; lsr w11, w11, #5; add w10, w10, w11
 site fade main 615660 1e38000a 1e38000a 5ac0114b 53057d6b 0b0b014a   # the same, second pre-actor fade path
 
@@ -1467,18 +1468,6 @@ site native_fall_damage main 313f20 34000e68 d503201f   # cbz w8, 0x3140ec (the 
 set native_stealth TOTK_CHEAT_STEALTH 0
 site native_stealth main 4c4d14 1e204100 1e2703e0   # the noise factor -> 0.0
 site native_stealth main 4cb9bc 1e200c20 1e2703e0   # the same, its other place
-set native_damage_2 TOTK_CHEAT_DAMAGE_2 0
-site native_damage_2 main 335c40 1e2e1008 1e201008   # the damage scale -> 2.0
-site native_damage_2 main 335ca0 bd400008 1e201008   # the same, its other branch
-set native_damage_4 TOTK_CHEAT_DAMAGE_4 0
-site native_damage_4 main 335c40 1e2e1008 1e221008
-site native_damage_4 main 335ca0 bd400008 1e221008
-set native_damage_10 TOTK_CHEAT_DAMAGE_10 0
-site native_damage_10 main 335c40 1e2e1008 1e249008
-site native_damage_10 main 335ca0 bd400008 1e249008
-set native_damage_30 TOTK_CHEAT_DAMAGE_30 0
-site native_damage_30 main 335c40 1e2e1008 1e27d008
-site native_damage_30 main 335ca0 bd400008 1e27d008
 set native_glider_1_5 TOTK_CHEAT_GLIDER_1_5 0
 site native_glider_1_5 main 23f9fa0 37080128 d503201f   # the game's own value select -> nop
 site native_glider_1_5 main 23f9fa4 396c1aa8 1e2f1002   # the glider's step -> 1.5
@@ -1870,3 +1859,196 @@ site dream_home main 218e008 528001e1 52801001   # the room counter's limit
 set photolook TOTK_PHOTO_LOOK_SITES 0
 site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
 site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp
+
+# ---- Online co-op (runtime/coop*.c). The sites call runtime/coop_hooks.c, which has the reasons, through the patch page: +0x1400 to
+# +0x1900, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
+set coop     TOTK_COOP_PATCH     1
+# Whom enemies see, and where he is (coop_target.c).
+site coop     main 43ae48 940099ae 94da97d6   # bl 0x461500 -> +0x1da0: a target record is brought up to date
+site coop     main a70c20 97e7c238 94c1c060   # bl 0x461500 -> +0x1da0: a target record is brought up to date
+site coop     main 461e88 aa0003f4 94d9f962   # mov x20, x0 -> +0x1410: asks for an actor's place
+site coop     main 92a378 94000225 94c6d822   # bl 0x92ac0c -> +0x1400: the point an enemy looks at
+site coop     main 45c0b0 f9401816 94da1340   # ldr x22, [x0, #0x30] -> +0x1db0: what a sensor picked up
+site coop     main 45bb40 b9806268 94da1238   # ldrsw x8, [x19, #0x60] -> +0x1420: after the sensors
+# Dying (coop_death.c).
+site coop     main 440424 4b08014d 94da8003   # sub w13, w10, w8 -> +0x1430: the life after a blow
+site coop     main 4c7b18 94996dad 94d8624a   # bl 0x2b231cc -> +0x1440: Link's update asks for an event: the Game Over
+site coop     main 2587aa8 979edaf2 9455632a   # bl 0xd3e670 -> +0x1750: which button of the Game Over screen
+site coop     main eb5ac8 97e47a12 94b0ab26   # bl 0x7d4310 -> +0x1760: the pause it asks for
+site coop     main 22e146c 97e2491e 945ffcd9   # bl 0x1b738e4 -> +0x17d0: the dying Link drops what he holds
+site coop     main 22e14cc 97e24906 945ffcc1   # bl 0x1b738e4 -> +0x17d0: the dying Link drops what he holds
+site coop     main 22e152c 97e248ee 945ffca9   # bl 0x1b738e4 -> +0x17d0: the dying Link drops what he holds
+# Things picked up, let go, dropped, thrown, fused (coop_items.c), and what boulders held (coop_breaks.c).
+site coop     main 1b2837c 9402c6ea 947ee045   # bl 0x1bd9f24 -> +0x1490: Link's button picks it up
+site coop     main 1d33c7c 97fa98aa 9476b205   # bl 0x1bd9f24 -> +0x1490: Link's button picks it up
+site coop     main 42afb0 945eb442 94dad53c   # bl 0x1bd80b8 -> +0x14a0: it flies to him, or into a basket
+site coop     main 1bda188 97fff7cc 947c18c6   # bl 0x1bd80b8 -> +0x14a0: it flies to him, or into a basket
+site coop     main 1b59624 940000e2 947e1ba3   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b597f0 9400006f 947e1b30   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b5a56c 97fffd10 947e17d1   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b5cdc8 97fff2f9 947e0dba   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b61470 97ffe14f 947dfc10   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b61624 97ffe0e2 947dfba3   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 1b61df4 97ffdeee 947df9af   # bl 0x1b599ac -> +0x14b0: out of his hands
+site coop     main 89aa90 945ff6c0 94c91710   # bl 0x2098590 -> +0x16d0: made for something dropped out of the pouch
+site coop     main 89b370 945ff488 94c914d8   # bl 0x2098590 -> +0x16d0: made for something dropped out of the pouch
+site coop     main 89d3d4 945fec6f 94c90cbf   # bl 0x2098590 -> +0x16d0: made for something dropped out of the pouch
+site coop     main 45aa80 945c3a95 94da1718   # bl 0x1b694d4 -> +0x16e0: a held piece goes to the ground
+site coop     main 1c2c4c0 97fcf405 947ad088   # bl 0x1b694d4 -> +0x16e0: a held piece goes to the ground
+site coop     main 1b6a1d4 97fffcc0 947dd943   # bl 0x1b694d4 -> +0x16e0: a held piece goes to the ground
+site coop     main 1b6a300 97a7f514 947dd880   # bl 0x567750 -> +0x1500: a held piece is thrown
+site coop     main 1ba9da4 910143e1 947cd9c7   # add x1, sp, #0x50 -> +0x14c0: before the light of a Bright Bloom is placed
+site coop     main 1b4b978 94001089 947e52d6   # bl 0x1b4fb9c -> +0x14d0: a death is accepted
+site coop     main 3d4484 d63f0100 94dc3023   # blr x8 -> +0x1510: an actor was made, of any kind
+site coop     main 1b28320 97ffeeec 947ee0f8   # bl 0x1b23ed0 -> +0x1700: a thing is asked to fuse
+site coop     main 475c78 94021d51 94d9aaa6   # bl 0x4fd1bc -> +0x1710: and does
+site coop     main 1c77bf8 97fffef0 9479a2d2   # bl 0x1c777b8 -> +0x1740: drops made ahead are let go
+site coop     main 1fa4468 97f34cd4 946cf0b6   # bl 0x1c777b8 -> +0x1740: drops made ahead are let go
+site coop     main 245654 9400472f 94e26b87   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
+site coop     main 28b5fc 97ff2f45 94e1539d   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
+site coop     main 2afaa54 975d722f 943f9687   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
+site coop     main 752910 94000320 94ce37ec   # bl 0x753590 -> +0x18c0: the list of awaited actors (coop_actors.c)
+# Shots (coop_shots.c) and hits.
+site coop     main 1bfbb20 94000049 947b9280   # bl 0x1bfbc44 -> +0x1520: something is shot
+site coop     main 1bf8ffc 94000b12 947b9d49   # bl 0x1bfbc44 -> +0x1520: something is shot
+site coop     main 1bfbc10 9400000d 947b9244   # bl 0x1bfbc44 -> +0x1520: something is shot
+site coop     main 1bf68ac 97ace7cf 947ba721   # bl 0x7307e8 -> +0x1530: a shot is over
+site coop     main 21ea2fc 978878a5 9463d891   # bl 0x408590 -> +0x1540: why: the line for the log
+site coop     main 21ea420 9788785c 9463d848   # bl 0x408590 -> +0x1540: why: the line for the log
+site coop     main 21ea974 97887707 9463d6f3   # bl 0x408590 -> +0x1540: why: the line for the log
+site coop     main 21eae88 978875c2 9463d5ae   # bl 0x408590 -> +0x1540: why: the line for the log
+site coop     main 1b769bc 9400087d 947da781   # bl 0x1b78bb0 -> +0x17c0: the archer's arrows are counted
+site coop     main 1a57148 97ffed00 94822596   # bl 0x1a52548 -> +0x17a0: may this touch count?
+# The other players' figures (coop_puppet.c, coop_figures.c, coop_mounts.c).
+site coop     main 43642c 94006bd9 94daa82d   # bl 0x451390 -> +0x14e0: a model's bones are final
+site coop     main 245964 94001cb3 94e26ae3   # bl 0x24cc30 -> +0x14f0: the same, for actors in the world
+site coop     main 340bd8 f9400028 94de7f32   # ldr x8, [x1] -> +0x18a0: an effect or a sound starts (coop_effects.c)
+site coop     main 7c4d10 9400015a 94cc6ee8   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
+site coop     main 2b4f034 9771d891 943e461f   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
+site coop     main 67a370 bd4033e9 94d19878   # ldr s9, [sp, #0x30] -> +0x1550: the battery on a belt
+site coop     main 23f96fc 978b0c87 945b9c41   # bl 0x6bc918 -> +0x1800: a glider opens
+site coop     main 23fa500 978b0906 945b98c4   # bl 0x6bc918 -> +0x1810: and closes
+site coop     main 2791910 94000174 944d3b78   # bl 0x2791ee0 -> +0x16f0: an AI that wears what is in the pouch
+site coop     main a09bec 94000181 94c35a61   # bl 0xa0a1f0 -> +0x1570: the animations of an actor are joined (char_model.c)
+# ZGW's look and sheathed weapons, for each player as they set it: ZGW's two animation nodes, and where a weapon on a back sits.
+site coop     main 2228f24 97914ad5 9462de4f   # bl 0x67ba78 -> +0x1860: ExecuteASSetAndSetFrame
+site coop     main 222901c 97914a97 9462de11   # bl 0x67ba78 -> +0x1860: ExecuteASSetAndSetFrame
+site coop     main 25a4194 d63f0100 9454f1b7   # blr x8 -> +0x1870: OneshotTrySetF32ToASBlackboard
+site coop     main 2587d74 f9402008 945562d7   # ldr x8, [x0, #0x40] -> +0x18d0: OneShotSetNonStructGameDataString64: what it writes
+site coop     main 2587dc0 f9402009 945562c8   # ldr x9, [x0, #0x40] -> +0x18e0: the same, for one of several
+site coop     main 26167cc 2a0003f4 94532849   # mov w20, w0 -> +0x18f0: QueryControllerGetMask: is there a controller?
+site coop     main 1bd8200 940006eb 947c21c0   # bl 0x1bd9dac -> +0x1900: picked up: has he had one like it before?
+site coop     main 6032d8 94000055 94d3756a   # bl 0x60342c -> +0x1880: its place
+site coop     main 72e85c 97fb52f4 94cec809   # bl 0x60342c -> +0x1880: its place
+site coop     main 751df4 97fac58e 94ce3aa3   # bl 0x60342c -> +0x1880: its place
+site coop     main 1b9bd78 97a99dad 947d12c2   # bl 0x60342c -> +0x1880: its place
+site coop     main 6021c4 94000055 94d379b3   # bl 0x602318 -> +0x1890: its turn
+site coop     main 72e228 97fb503c 94cec99a   # bl 0x602318 -> +0x1890: its turn
+site coop     main 747adc 97faea0f 94ce636d   # bl 0x602318 -> +0x1890: its turn
+site coop     main 1b9bd28 97a9997c 947d12da   # bl 0x602318 -> +0x1890: its turn
+# Glue (coop_glue.c).
+site coop     main 1d677a4 97eebc23 9475e377   # bl 0x1916830 -> +0x1580: a joint is made
+site coop     main 1c05ce4 97f442d3 947b6a27   # bl 0x1916830 -> +0x1580: a joint is made
+site coop     main 1d67750 9430d8e7 9475e390   # bl 0x299daec -> +0x1590: where on the two bodies
+site coop     main 1d67a78 9430d81d 9475e2c6   # bl 0x299daec -> +0x1590: where on the two bodies
+site coop     main 1d67ac8 9430d809 9475e2b2   # bl 0x299daec -> +0x1590: where on the two bodies
+site coop     main 4702c8 9452995a 94d9c0a6   # bl 0x1916830 -> +0x1560: Autobuild's
+site coop     main 455f98 94627d4f 94da2982   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main 1b8d164 9405a0dc 947d4d0f   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main 1c0b00c 9403a932 947b5565   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main 1c0b31c 9403a86e 947b54a1   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main 1c0b808 9403a733 947b5366   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main 25116ac 97df8f8a 94573bbd   # bl 0x1cf54d4 -> +0x15a0: a joint is removed
+site coop     main a14354 aa0003f4 94c33097   # mov x20, x0 -> +0x15b0: a joint or body is destroyed
+# Devices (coop_devices.c).
+site coop     main 4a3598 b9004668 94d8f40a   # str w8, [x19, #0x44] -> +0x15c0: who pays its energy
+site coop     main 4a458c f9001660 94d8f011   # str x0, [x19, #0x28] -> +0x15d0: the same for a build
+site coop     main 245c174 f941154a 945a111f   # ldr x10, [x10, #0x228] -> +0x15f0: it is told to switch
+site coop     main 9fa91c 940003c4 94c39739   # bl 0x9fb82c -> +0x1600: it switches
+# The world (coop_ground.c, coop_triggers.c, coop_travelers.c, coop_weather.c, coop_clock.c, coop_minimap.c).
+site coop     main 65a3f0 940004c8 94d21888   # bl 0x65b710 -> +0x1610: the map is loaded
+site coop     main 4b90c 940012f2 94ea53b5   # bl 0x504d4 -> +0x17e0: a logic group is made
+site coop     main 4b968 940012db 94ea539e   # bl 0x504d4 -> +0x17e0: a logic group is made
+site coop     main 2aeac44 f9401000 943fd6eb   # ldr x0, [x0, #0x20] -> +0x17f0: and taken down
+site coop     main 894020 f9403c08 94c93200   # ldr x8, [x0, #0x78] -> +0x1820: road travelers
+site coop     main 5eaaf8 39410408 94d3d74e   # ldrb w8, [x0, #0x41] -> +0x1830: dragons
+site coop     main 22da14 94000931 94e2cb43   # bl 0x22fed8 -> +0x1720: a climate's next weather
+site coop     main 21cd7a0 17a67a16 14644ba8   # b 0xb6bff8 -> +0x1640: an event sets the time
+site coop     main 68ac90 94000502 94d15670   # bl 0x68c098 -> +0x1650: the clock goes on
+site coop     main 3f8644 f940bbf3 94db9ff7   # ldr x19, [sp, #0x170] -> +0x1620: the icons of the map are made
+site coop     main 731244 f9480809 94cebcfb   # ldr x9, [x0, #0x1010] -> +0x1630: and shown
+# What events give, and quests (coop_rewards.c).
+site coop     main 24f6f7c 97ee85cd 9457a5b9   # bl 0x20986b0 -> +0x1660: into the pouch
+site coop     main 253d658 97f16292 94568c06   # bl 0x21960a0 -> +0x1670: rupees
+site coop     main 2506680 97d4f5c7 94576800   # bl 0x1a43d9c -> +0x1680: a quest's step, from an event
+site coop     main 1f31ee0 97ec47af 946eb9ec   # bl 0x1a43d9c -> +0x1690: from the map
+site coop     main 2506608 97a1b695 94576826   # bl 0xd7405c -> +0x16a0: is the quest done already?
+# Menus that stop nothing (coop_menus.c), and the weapon pictures in them (coop_icons.c).
+site coop     main f24028 f9000115 94aef1c2   # str x21, [x8] -> +0x1730: the buttons Link holds
+site coop     main 278e2c4 97d5d0c7 944d492b   # bl 0x1d025e0 -> +0x1770: can he throw a material?
+site coop     main 278fcf4 97d5ca3b 944d429f   # bl 0x1d025e0 -> +0x1770: can he throw a material?
+site coop     main 278fde0 97d5ca00 944d4264   # bl 0x1d025e0 -> +0x1770: can he throw a material?
+site coop     main 4c8d2c 321e014a 94d85e95   # orr w10, w10, #4 -> +0x1780: an unused one is to be put away
+site coop     main 446040 9400544e 94da69d4   # bl 0x45b178 -> +0x1790: what was chosen in a strip
+site coop     main 2829d8 94000140 94e17736   # bl 0x282ed8 -> +0x16b0: what he holds is written to its slot
+site coop     main 89c888 94021d26 94c90f8e   # bl 0x923d20 -> +0x16c0: a picture counts from now on
+
+# Caves and wells. The game keeps those near a player in a ring of 32 to say where their darkness ends, and forgets what does not fit:
+# such a cave is never let go of, and the next loading screen waits for it for good. One player never meets 32 at once; two players in
+# Hyrule Field do. So there is room for 512, more than the game has, and one that still found none is not marked as waiting.
+site coop     main b79584 52800415 52804015   # mov w21, #0x200: entries of the ring
+site coop     main b79590 52802001 52820001   # mov w1, #0x1000: its bytes
+site coop     main b795c8 52800401 52804001   # mov w1, #0x200: entries of the list it is sorted in
+site coop     main e2122c 540001ca 5400022a   # b.ge 0xe21270: no room: past the marking
+
+# What ore deposits and boulders give (coop_drops.c), on +0x1840.
+set coopdrop TOTK_COOP_DROPS     1
+site coopdrop main 1c77c78 940000fa 9479a2f2   # bl 0x1c78060 -> +0x1840: an object makes its drops
+site coopdrop main 1c77dc0 940000a8 9479a2a0   # bl 0x1c78060 -> +0x1840: an object makes its drops
+
+# Blows between players (coop_strike.c); on in a session only.
+set hithook  TOTK_HIT_HOOK       0
+site hithook  main 2fa954 94006d20 94df97bf   # bl 0x315dd4 -> +0x1850: Link takes this frame's hits
+
+# The inventory shows every effect of an armour piece (runtime/armor_effects.c). The game's lists read one effect per
+# piece (RSDB/PouchActorInfo ArmorEffectType) while a piece may have several (ArmorEffect in its ArmorParam). list: the
+# rows beside Link are collected (x19 the Pouch_00 screen, the collected rows a ring at x29-0x60) and about to be shown;
+# the hook puts in the other effects of the worn pieces. ZGW's plugin hooks the instruction before, so this one sees the
+# rows after it. frame: the screen's update, once a frame; the hook reads where the armour grid's cells are for the
+# icons drawn over them (runtime/ui/armor_effects_ui.cpp). Both run the original after the call. Appended last so every
+# set above keeps its number.
+set armor_effects TOTK_ARMOR_EFFECTS_SITES 1
+site armor_effects main 2170a88 9108e27b @call:main+3adfd80 9108e27b   # list: add x27, x19, #0x238
+site armor_effects main 216fdf0 f9435e61 @call:main+3adfd90 f9435e61   # frame: ldr x1, [x19, #0x6b8]
+
+# The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
+# of clips to the function that puts them on the skeleton. x2 is the controller. The runtime switches the set on when an animation is first
+# played. Appended last so every set above keeps its number.
+set anim_player TOTK_ANIM_SITES 0
+site anim_player main 441998 f9400028 @call:main+3adfdc0 f9400028   # ldr x8, [x1]
+
+# Fairies and arrow materials (native_cheats.c). A fairy that helps Link stays in the pouch; a fairy never helps him; a
+# material put on an arrow is not taken from the pouch, nor given back when the bow is lowered without a shot.
+# Appended last so every set above keeps its number.
+set native_fairies TOTK_CHEAT_FAIRIES 0
+site native_fairies main 1cd7fd0 940f0de1 d503201f   # the call that takes the used fairy out of the pouch
+set native_no_fairy TOTK_CHEAT_NO_FAIRY 0
+site native_no_fairy main 1d0bf34 36000200 14000010   # "a fairy can help": no
+set native_arrow_materials TOTK_CHEAT_ARROW_MATERIALS 0
+site native_arrow_materials main 1d1fa58 940def3f @call:main+3adf2c0 d503201f   # one less in the pouch as it goes on the arrow
+site native_arrow_materials main 1d1ffd4 940de1b7 @call:main+3adf2d0 d503201f   # one more as it comes off unused
+site native_arrow_materials main 1c95a2c 94100b21 @call:main+3adf2d0 d503201f   # one more as the bow is put away
+
+# Link and enemies (runtime/player_cheats.c, the Cheats tab's group). Each set is on only while something needs it; the
+# hidden settings here are only the generator's.
+set player_life TOTK_PLAYER_LIFE_SITE 0
+site player_life main 4403a0 b918ea69 @call:main+3adf280 b918ea69   # str w9, [x19, #0x18e8]: the frame's damage
+set player_stamina TOTK_PLAYER_STAMINA_SITE 0
+site player_stamina main 318b28 aa1403e0 @call:main+3adf290 aa1403e0   # mov x0, x20: before the stamina update
+set damage_dealt TOTK_DAMAGE_DEALT_SITE 0
+site damage_dealt main 335ca4 bd009a68 @page:x8 bd42f101 1e210901 bd009a61   # str s8, [x19, #0x98]: times the float at page+0x2f0
+set player_drop TOTK_PLAYER_DROP_SITE 0
+site player_drop main 8998dc 9460079e @call:main+3adf2a0 d503201f   # bl removeItem of each material Link lets go of
+site player_drop main 20a57f4 97a1f818 @call:main+3adf2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
+site player_drop main 20a6190 97a1f5b1 @call:main+3adf2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
+site player_drop main 20a69bc 97a1f3a6 @call:main+3adf2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory

@@ -32,9 +32,10 @@ enum {
     RECORD = 0x60, RECORD_ACTOR = 0x40, RECORD_ID = 0x48,
     ACTOR_ID = 0x10, ACTOR_STATE = 0x24, ACTOR_NAME = 0x218, ACTOR_PARTS = 0x228, ACTOR_POS = 0x2b4,
     PART_LIFE = 0x2f8, PART_PLAYER = 0x3a8, PART_EQUIPMENT = 0x230, PART_OWNER = 0x18,
-    LIFE_NOW = 0x1830, LIFE_EXTRA = 0x1840,   // the life component's pointers to its value and to the extra life that
-                                           // damage takes first (a fused weapon's added uses); the latter may be 0
-    VALUE_NOW = 8, VALUE_MAX = 0x18,       // in that value, s32 each
+    // The life component's pointers to its value, to the maximum and to the extra life that damage takes first (a fused
+    // weapon's added uses); the last two may be 0. Each points to an object of VALUE_SIZE bytes with its number, an s32,
+    // at VALUE. The maximum's object usually lies right behind the value's, but nothing promises that.
+    LIFE_NOW = 0x1830, LIFE_MAX = 0x1838, LIFE_EXTRA = 0x1840, VALUE = 8, VALUE_SIZE = 0x10,
     EQUIPMENT_LINKS = 0x20, LINK_SIZE = 0x18, LINK_RECORD = 8, LINK_ID = 0x10,
     STAMINA_NOW = 0x74, STAMINA_EXTRA = 0x78, STAMINA_MAX_HASH = 0x68,
     MAX_RECORDS = 65536,                   // more than that is not a sane count
@@ -125,17 +126,25 @@ static int read_name(uint64_t actor, char out[64]) {
     return n;
 }
 
+// The number in the value object that the pointer at `at` names; 0 without one
+static int read_value(uint64_t at, int32_t *out) {
+    uint64_t v = read_ptr(at);
+    if (!v || !can_read(v, VALUE_SIZE)) return 0;
+    *out = (int32_t)LD32(v + VALUE);
+    return 1;
+}
+
 // extra: what a hit takes first, on top of the life and with no maximum of its own; a fused weapon's added uses
+// Without a maximum of its own, the value counts as the maximum.
 static void read_life(uint64_t actor, int *now, int *max, int *extra) {
     *now = *max = *extra = 0;
-    uint64_t life = actor_part(actor, PART_LIFE), v = life ? read_ptr(life + LIFE_NOW) : 0;
-    if (!v || !can_read(v, 0x20)) return;
-    int32_t a = (int32_t)LD32(v + VALUE_NOW), b = (int32_t)LD32(v + VALUE_MAX);
+    uint64_t life = actor_part(actor, PART_LIFE);
+    int32_t a, b, x;
+    if (!life || !read_value(life + LIFE_NOW, &a)) return;
+    if (!read_value(life + LIFE_MAX, &b)) b = a;
     if (b <= 0 || a > b) return;
     *now = a < 0 ? 0 : a, *max = b;
-    if (!*now || !(v = read_ptr(life + LIFE_EXTRA)) || !can_read(v, 0x10)) return;
-    a = (int32_t)LD32(v + VALUE_NOW);
-    if (a > 0 && a <= 100000) *extra = a;
+    if (*now && read_value(life + LIFE_EXTRA, &x) && x > 0 && x <= 100000) *extra = x;
 }
 
 // The values that change: place, state and life

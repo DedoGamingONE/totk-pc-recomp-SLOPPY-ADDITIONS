@@ -463,7 +463,7 @@ battery and horse stamina, time stop, no fall damage, stealth, faster weapon cha
 gloom, instant Sage abilities, faster bow charge, quickfire bow, the Master Sword beam at full power, no slipping while
 climbing, faster climbing and swimming, dive boost, higher jumps, always run, endless Zonai device time and food
 effects, all shrines and caves on the map, all Korok seeds on the map, no 21-device Zonai limit, an instant Blood Moon,
-free armour and horse upgrades, and the **damage multiplier** (2/4/10/30x), **glider speed** (1.5/2/3x), **item
+free armour and horse upgrades, and the **damage dealt** (0.1 to 100x), **glider speed** (1.5/2/3x), **item
 pickup multiplier** (2/4/8x), **attack speed** (1.5/2x) and **day length** (2/3/4x) selectors.
 
 All are off by default. A mod cheat that does the same thing as a live native switch is hidden on the Cheats tab, so one

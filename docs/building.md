@@ -107,6 +107,8 @@ omfs`): no build step reads it, and
    IEEE add, sub, mul, nmul, div, abd, sqrt and madd (relying on host IEEE NaN bit patterns and round-to-nearest
    `FPCR.RMode`, while keeping `FMINMAX`, `MULX`, `RECPS` and `RSQRTS` exact). `gen.py --no-plt-direct`,
    `build_game.py --no-fpform` and `build_game.py --no-fpnative` turn them off for A/B builds.
+   `build_game.py --lifted-abi 0` compiles the same generated C with the calls between lifted functions as they were
+   before `RT_LIFTED_ABI` (`runtime/cpu.h`), `1` with the new pointer but the platform's calling convention.
 
    `--cpu v2` targets x86-64-v2 (SSE4.2, no AVX2/FMA) for older CPUs; the default `v3` needs AVX2. The v2 build links
    `runtime/fma.c`, a correctly rounded software fma the FP lowering needs, and runs slower. Inline assembly,
@@ -114,7 +116,7 @@ omfs`): no build step reads it, and
    objects before it links: any AVX, BMI or other instruction above x86-64-v2 outside a function listed there as
    dispatched by a runtime CPU check stops the build.
 
-   `gen.py` sizes its emit pool from the CPU count and the free memory; `--jobs N` sets it, and so does the environment variable `TOTK_LIFT_JOBS=N`, which the installer's lift step honours too (it has no `--jobs`). When a worker runs out of memory, the pool restarts with half the workers (`emit: out of memory with N workers, retrying with M`), down to one; only an out-of-memory error with one worker fails the step. A later lift into the same `--out` lifts again only the chunks whose inputs changed (`<mod>/lift_cache.json`, see the top of `recomp/gen.py`); `--no-cache`, or `TOTK_LIFT_CACHE=0` (which the installer's lift step honours too), lifts every chunk.
+   `gen.py` sizes its emit pool from the CPU count and the free memory; `--jobs N` sets it, and so does the environment variable `TOTK_LIFT_JOBS=N`, which the installer's lift step honours too (it has no `--jobs`). When a worker runs out of memory, the lift goes on with half the workers (`emit: out of memory with N workers, retrying with M`), down to one; only an out-of-memory error with one worker fails the step. A worker process that crashes is logged with its exit code and its chunk is written again with half the workers, three times before the lift gives up; a chunk that raises an error is tried once more in a new process (`emit_chunks`). Both usually mean an unstable processor or memory. A later lift into the same `--out` lifts again only the chunks whose inputs changed (`<mod>/lift_cache.json`, see the top of `recomp/gen.py`); `--no-cache`, or `TOTK_LIFT_CACHE=0` (which the installer's lift step honours too), lifts every chunk.
 
    Lifting takes about 15 s, a clean compile about 200 s on 24 threads; later builds recompile only what changed.
    A compiler cache in front of clang shortens it further: with `SCCACHE` set to an sccache executable, `build_game.py`

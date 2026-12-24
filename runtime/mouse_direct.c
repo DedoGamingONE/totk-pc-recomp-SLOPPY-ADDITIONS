@@ -275,6 +275,25 @@ static uint32_t player_state(void) {
     return f;
 }
 
+// For the co-op module's readers of the player (coop_core.h): the Player actor's process object, found as player_state
+// finds it (every pointer checked), 0 when not found; and game_object: p readable for n bytes, its vtable in main's image.
+uint64_t mouse_player_actor(void) {
+    if (!mouse_layout()->player_root_slot) return 0;
+    uint64_t slot = MOD_MAIN_BASE + mouse_layout()->player_root_slot;
+    if (!readable(slot, 8)) return 0;
+    uint64_t var = guest_pointer(slot);
+    if (!readable(var, 8)) return 0;
+    uint64_t root = guest_pointer(var);
+    if (!readable(root, 0x38)) return 0;
+    uint64_t link = root + 0x20, unit = guest_pointer(link + 8);
+    int32_t id = guest_s32(link + 0x10);
+    if (id == -1 || !readable(unit, 0x50) || guest_s32(unit + 0x48) != id) return 0;
+    uint64_t proc = guest_pointer(unit + 0x40);
+    if (!game_object(proc, 0x230) || (uint32_t)(guest_s32(proc + 0x24) - 7) < 5) return 0;
+    return proc;
+}
+int mouse_game_object(uint64_t p, uint64_t n) { return game_object(p, n); }
+
 // The player's state for this camera step, read again every 50 ms (each read costs memory queries), and its changes in
 // the log (the first reads, then each change, 40 lines)
 static uint32_t player_state_logged(void) {

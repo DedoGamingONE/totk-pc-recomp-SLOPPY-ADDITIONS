@@ -23,7 +23,7 @@ struct DockPage {
     int own = -1;                 // a page that lays out its own panes (Amiibo, Autobuild)
 };
 
-static const std::vector<DockPage> kDock = {
+static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
         {UI_MENU_GRP_WINDOW, "FULLSCREEN WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
@@ -53,7 +53,14 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_COLOR_BRIGHTNESS, "SCENERY_DAY_LIGHT SCENERY_NIGHT_LIGHT SCENERY_CAVE_LIGHT", false},
         {UI_MENU_DOCK_GRP_SUN, "SUN_SHAFTS LIGHT_BEAMS", false},
         {UI_MENU_SCENERY_FOG, "FOG SCENERY_SKY_FOG SCENERY_CAVE_FOG SCENERY_INDOOR_FOG", false},
-        {UI_MENU_GRP_CLOUDS, "SCENERY_CLOUD_DENSITY SCENERY_CLOUD_OPACITY SCENERY_CLOUD_SIZE SCENERY_CLOUD_SPEED SCENERY_CLOUD_HIGH SCENERY_SKY_BIOMES", false}}},
+        {UI_MENU_GRP_VFOG, "VFOG VFOG_HEIGHT VFOG_START VFOG_SUN VFOG_LAMPS VFOG_TINT VFOG_HUE", false},
+        {UI_MENU_GRP_SKYCOLOR, "SKY_BRIGHTNESS SKY_SATURATION SKY_TINT SKY_HUE", false},
+        {UI_MENU_GRP_ENVCOLOR, "ENV_BRIGHTNESS ENV_SATURATION ENV_TINT ENV_HUE", false},
+        {UI_MENU_GRP_CLOUDS, "CLOUD_SHADOWS SCENERY_CLOUD_DENSITY SCENERY_CLOUD_OPACITY SCENERY_CLOUD_SIZE SCENERY_CLOUD_SPEED SCENERY_CLOUD_HIGH SCENERY_SKY_BIOMES", false}}},
+    {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_PARTICLES, {
+        {UI_MENU_GRP_PART_AIR, "PARTICLES_WHEN PARTICLES_FIREFLIES PARTICLES_BUTTERFLIES PARTICLES_LEAVES PARTICLES_ASH PARTICLES_SNOW", false},
+        {UI_MENU_GRP_PART_RAIN, "RAIN_LENS RAIN_DRIPS", false},
+        {UI_MENU_GRP_EMITTER, "EMITTERS EMITTER_KIND EMITTER_AMOUNT EMITTER_RADIUS ##emitter_place ##emitter_clear", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_EFFECTS, {
         {UI_MENU_DOCK_GRP_GLOW, "SCENERY_BLOOM COLOR_BLOOM COLOR_BLOOM_THRESHOLD COLOR_BLOOM_WIDTH", false},
         {UI_MENU_DOCK_GRP_LENS_AND_FILM, "HIDE_LENS_FLARE MOTION_BLUR COLOR_VIGNETTE COLOR_GRAIN COLOR_CHROMATIC", false}}},
@@ -97,6 +104,29 @@ static const std::vector<DockPage> kDock = {
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_ROOM, {
+        {kNoText, "##coop_status COOP_MODE COOP_HOST COOP_PORT COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
+        {UI_MENU_COOP_GRP_IN_ROOM, "##coop_who* ##coop_mods", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, {
+        {kNoText, "##ping ##waypoint ##clear_pin", false},
+        {kNoText, "##chat_to ##room_chat", false},
+        {kNoText, "", false, TAB_PLAYERS},
+        {UI_MENU_GRP_COOP_EMOTES, "##emote*", true}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_YOU, {
+        {kNoText, "COOP_NAME COOP_CHARACTER", false},
+        {kNoText, "COOP_NAME_COLOR ##name_field ##name_light ##name_vivid ##name_hue ##coop_auto", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_VOICE, {
+        {kNoText, "COOP_VOICE", false},
+        {UI_MENU_COOP_GRP_SPEAKING, "COOP_MIC COOP_ACTIVATION COOP_THRESHOLD COOP_GATE COOP_MIC_GAIN COOP_AGC COOP_COMPRESSOR ##testmic ##mic_peak", false},
+        {UI_MENU_COOP_GRP_LISTENING, "COOP_OUTPUT COOP_PROXIMITY", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TOGETHER, {
+        {UI_MENU_COOP_GRP_SHARED, "COOP_PROGRESS COOP_RESCUE", false},
+        {UI_MENU_COOP_GRP_BETWEEN, "COOP_TEAM COOP_DUEL COOP_BUMP", false},
+        {UI_MENU_DOCK_GRP_ON_SCREEN, "COOP_PARTY_HUD COOP_ARROWS", false}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TRADING, {{kNoText, "COOP_TRADING", false}, {kNoText, "", false, TAB_TRADE}}},
+    {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_CONNECTION, {
+        {kNoText, "COOP_PING_HUD ##coop_report", false},
+        {kNoText, "", false, TAB_CONNECTION}}, 760},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
         {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
@@ -134,6 +164,10 @@ static const std::vector<DockPage> kDock = {
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
+    {UI_MENU_TAB_CAMERA, UI_MENU_TAB_POSES, {
+        {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite", false},
+        {kNoText, "##anim_face", false},
+        {kNoText, "ANIM_NO_IDLE", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},
@@ -167,6 +201,13 @@ static const std::vector<DockPage> kDock = {
         {kNoText, "##reset", false}}},
 };
 
+// The Online tab is there only where online co-op is offered (cfg.c cfg_online). Before the first use of kDock.
+static void dock_fit(void) {
+    if (cfg_online()) return;
+    for (size_t p = kDock.size(); p--;)
+        if (kDock[p].cat == UI_MENU_TAB_ONLINE) kDock.erase(kDock.begin() + p);
+}
+
 // Shorter names for the pages, where the heading above says the rest; search finds a row's own label too (search_hits). A "Hide ..." switch is named after what it hides and
 // reads Shown / Hidden.
 static const struct { const char *key; UiTextId name; bool hides; } kDockNames[] = {
@@ -188,6 +229,7 @@ static const struct { const char *key; UiTextId name; bool hides; } kDockNames[]
     {"DURABILITY_MULT", UI_MENU_DURABILITY_MULT}, {"HUD_WIDTH", UI_MENU_HUD_WIDTH}, {"DUALSENSE_LED", UI_MENU_DOCK_ROW_LIGHTBAR_COLOR},
     {"FREECAM_PATCH", UI_MENU_TAB_FREECAM}, {"FREECAM_FOV", UI_MENU_FOV}, {"FREECAM_ROLL", UI_MENU_DOCK_ROW_ROLL},
     {"MODS_OVERLAY", UI_MENU_MODS_OVERLAY},
+    {"COOP_PORT", UI_MENU_COOP_PORT}, {"COOP_MIC", UI_MENU_COOP_MIC}, {"COOP_OUTPUT", UI_MENU_COOP_OUTPUT},
     {"HUD_HIDE_HEARTS", UI_MENU_LE_P_HEARTS, true}, {"HUD_HIDE_MINIMAP", UI_MENU_DOCK_ROW_MINIMAP, true}, {"HUD_HIDE_CLOCK", UI_MENU_OV_CLOCK, true},
     {"HUD_HIDE_WEATHER", UI_MENU_WORLD_WEATHER, true}, {"HUD_HIDE_TEMPERATURE", UI_MENU_DOCK_ROW_TEMPERATURE_GAUGE, true},
     {"HUD_HIDE_NOISE", UI_MENU_DOCK_ROW_NOISE_METER, true}, {"HUD_HIDE_SENSOR", UI_MENU_DOCK_ROW_SENSOR, true}, {"HUD_HIDE_GEAR", UI_MENU_DOCK_ROW_GEAR_ICONS, true},
@@ -204,6 +246,7 @@ static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"GTAO_STRENGTH", "GTAO_QUALITY"}, {"GTAO_RADIUS", "GTAO_QUALITY"}, {"SSGI_BOUNCE", "SSGI_QUALITY"},
     {"SSR_STRENGTH", "SSR_QUALITY"}, {"WORLD_LIGHT_COLOR", "WORLD_LIGHTS"}, {"WORLD_LIGHT_BRIGHTNESS", "WORLD_LIGHTS"},
     {"WORLD_LIGHT_RADIUS", "WORLD_LIGHTS"}, {"WORLD_LIGHT_SHADOWS", "WORLD_LIGHTS"},
+    {"EMITTER_KIND", "EMITTERS"}, {"EMITTER_AMOUNT", "EMITTERS"}, {"EMITTER_RADIUS", "EMITTERS"},
     {"COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM"}, {"COLOR_BLOOM_WIDTH", "COLOR_BLOOM"}, {"COLOR_LUT_STRENGTH", "COLOR_LUT"},
     {"INV_CAM_HOVER_DELAY", "INV_CAM"}, {"INV_CAM_AUTO", "INV_CAM"}, {"INV_CAM_TRANSITION_MS", "INV_CAM"},
     {"DUALSENSE_TRIGGER_STRENGTH", "DUALSENSE_TRIGGERS"}, {"FIRST_PERSON_FOV", "FIRST_PERSON"},
@@ -443,7 +486,7 @@ static void dock_draw_page(int page, float scale) {
     for (int g = 0; g < (int)p.groups.size(); g++) {
         const DockGroup &grp = p.groups[g];
         const std::vector<DockRow> rows = dock_group_rows(page, g);
-        if (rows.empty()) continue;
+        if (rows.empty() && (grp.tab < 0 || grp.from || grp.to)) continue;   // a whole function may have only a text to show
         if (grp.fold) {
             int changed = 0;
             for (const DockRow &r : rows) changed += dock_changed(r.key);

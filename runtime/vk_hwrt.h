@@ -25,7 +25,9 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
                         const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid);   // right before vkCmdDraw*
 void vk_hwrt_draw_end(VkExec *ex);                // right after vkCmdDraw* (never active during BindPipeline!)
 void vk_hwrt_pass_end(VkExec *ex);                // before vkCmdEndRendering: clears pass capture flag
-void vk_hwrt_frame_reset(void);                   // marks next G-buffer pass as start of a new frame
+void vk_hwrt_world_frame_end(void);   // at the tonemap of a frame that drew the world
+void vk_hwrt_note_depth(uint32_t w, uint32_t h, uint64_t img);   // the depth image the next trace reads was picked
+void vk_hwrt_frame_reset(uint32_t w, uint32_t h);                   // marks next G-buffer pass as start of a new frame
 // 1 when a job before the lighting composite is due: the sun shadows go into the game's sunlight term
 // (hwrt_sunlight) or the sky visibility into its ambient light (hwrt_sky)
 int  vk_hwrt_sunlight_wanted(void);
