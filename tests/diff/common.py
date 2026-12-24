@@ -196,6 +196,12 @@ def compiler():
     return shutil.which('clang') or 'clang'
 
 
+def abi_flags(cflags):
+    """The lifted functions' calling convention as tools/build_game.py --lifted-abi sets it by default, unless cflags
+    (--cflags) name another RT_LIFTED_ABI."""
+    return [] if 'RT_LIFTED_ABI' in cflags else ['-DRT_LIFTED_ABI=2', '-mno-red-zone']
+
+
 def build_harness(work, bodies, jobs, cflags, prelude=''):
     """Compile one C function per test body plus harness.c into work/harness[.exe]. prelude goes before the tests'
     #include (the RT_VLOCALS define of a --v-locals run)."""
@@ -203,7 +209,8 @@ def build_harness(work, bodies, jobs, cflags, prelude=''):
     env = dict(os.environ)
     if os.name == 'nt' and MSYS_BIN.exists():
         env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
-    flags = ['-O1', '-fno-strict-aliasing', '-Wno-unused-label', '-I', str(ROOT / 'runtime')] + cflags.split()
+    flags = ['-O1', '-fno-strict-aliasing', '-Wno-unused-label', '-I', str(ROOT / 'runtime')] + abi_flags(cflags)
+    flags += cflags.split()
     n = max(1, min(jobs, len(bodies) // 200 + 1))
     per = (len(bodies) + n - 1) // n
     srcs = []
@@ -212,13 +219,13 @@ def build_harness(work, bodies, jobs, cflags, prelude=''):
         with open(path, 'w') as f:
             f.write(prelude + '#include "cpu.h"\n')
             for k in range(j * per, min(len(bodies), (j + 1) * per)):
-                # the head of recomp/gen.py fn_head: the body works with the rebased Cpu pointer
-                f.write(f'void t{k}(Cpu *c_) {{ Cpu *const c = rt_cpu_rebase(c_); {bodies[k]} }}\n')
+                # the head of recomp/gen.py fn_head
+                f.write(f'void RT_LIFTED t{k}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb); {bodies[k]} }}\n')
         srcs.append(path)
     with open(work / 'table.c', 'w') as f:
         f.write('#include "cpu.h"\n')
-        f.write(''.join(f'void t{k}(Cpu *c);\n' for k in range(len(bodies))))
-        f.write('GuestFn tests[] = {' + ','.join(f't{k}' for k in range(len(bodies))) + '};\n')
+        f.write(''.join(f'void RT_LIFTED t{k}(CpuB *cb);\n' for k in range(len(bodies))))
+        f.write('LiftedFn tests[] = {' + ','.join(f't{k}' for k in range(len(bodies))) + '};\n')
         f.write(f'int ntests = {len(bodies)};\n')
     # fma.c: a --cflags=-march=x86-64-v2 run must exercise the software fma the v2 build links, not the C runtime's.
     srcs += [work / 'table.c', ROOT / 'tests' / 'diff' / 'harness.c', ROOT / 'runtime' / 'fma.c']

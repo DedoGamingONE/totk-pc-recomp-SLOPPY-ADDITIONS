@@ -60,6 +60,9 @@ int menu_cursor_menu(void);
 int menu_cursor_strip(void);
 // The Purah Pad's camera is open: its frame and pointer without the map the Scope has. 0 with the menu cursor off.
 int menu_cursor_camera(void);
+// menu_cursor.c (game thread, 1.4.3): the screen of that layout while it is open, else 0; *cache (0 at first) keeps it
+// between calls (coop_menus.c).
+uint64_t menu_ui_screen_kept(const char *layout, uint64_t *cache);
 // menu_cursor.c, the game's menus by name for quicksave.c (game thread, 1.4.3): a screen of that layout is open; the
 // screen with the focus box (its layout name) and the focused node, 0 with none; the focused screen's shown button of
 // parts layout parts with root pane root (usable_out: it can be pressed), 0 none; the load list's first entry with a
@@ -73,6 +76,11 @@ uint64_t menu_ui_pane(const char *layout, const char *name);
 // Where a visible pane of an open screen is, in fractions of the picture from the top left: box x0 y0 x1 y1 around what
 // it and the panes below it show, unit how far one unit of its x and of its y moves it, origin its own origin. 0: not shown.
 int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]);
+// For a hook in a screen's own code (armor_effects.c), scr the screen. Where its layout units are in the picture, in
+// fractions from the top left: x * map[0] + map[1], y * map[2] + map[3]. And a pane of its layout by name, 0 none;
+// part: only in the part of that name (NULL: anywhere).
+int menu_ui_map(uint64_t scr, float map[4]);
+uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name);
 // Bit i is set when names[i] is open. One screen walk for 1 to 31 layout names.
 unsigned menu_ui_open_mask(const char *const *names, unsigned n);
 uint64_t menu_ui_open_screen(const char *layout);   // the first open screen of that layout, 0 when none
@@ -143,6 +151,7 @@ int  freecam_place(const double eye[3], const double target[3]);   // an input s
 int  freecam_hide_hud_active(void);     // 1 when game HUD draws after tonemap should be suppressed
 void vk_dof_measure_hotkey(void);       // vk_dof.c: lock the DoF focus on the frame's centre (TOTK_DOF_MEASURE_KEY / _PAD)
 void vk_wlight_hotkey(void);            // vk_wlight.c: set down or take away a placed light (TOTK_WORLD_LIGHT_KEY / _PAD)
+void vk_emitters_hotkey(void);          // vk_emitters.c: set down or take away a particle emitter (TOTK_EMITTER_KEY / _PAD)
 void freecam_hud_toggle(void);          // flip the manual HUD hide (TOTK_HUD_TOGGLE_KEY / TOTK_HUD_TOGGLE_PAD)
 int  freecam_hud_hidden(void);          // the manual HUD hide's state (the menu's status row)
 void freecam_get_telemetry(FreecamTelemetry *out);
@@ -156,6 +165,33 @@ int  freecam_path_playing(void);
 int  freecam_path_save(const char *name);
 int  freecam_path_load(const char *name);
 int  freecam_path_list(char (*names)[64], int cap);
+// The path as a sequence (freecam_seq.inc). Keys count from 0; a call with a key the path does not have does nothing.
+enum { FREECAM_PATH_KEYS = 64, FREECAM_PATH_FINE = 16, FREECAM_KEY_SECONDS = 120 };
+typedef struct {
+    int keys, selected, playing, paused;
+    int timed;                 // a key has a time or a curve of its own
+    double at, seconds;        // where playback is and how long the whole path takes
+    struct { double at, seconds; int curve; } key[FREECAM_PATH_KEYS];   // when it is passed; seconds 0 = none of its own
+    double root[3], moved[4];  // the root point; the whole path's move (x, y, z) and turn (degrees)
+    int root_set;              // 0: the root is the middle of the keys
+    unsigned edits;
+} FreecamPathInfo;
+void freecam_path_info(FreecamPathInfo *out);
+void freecam_path_select(int key);
+int  freecam_path_play_part(int from, int to);   // to -1: to the end
+void freecam_path_pause(int on);
+void freecam_path_seek(double second);
+void freecam_path_goto(int key);
+void freecam_path_set_seconds(int key, double seconds);
+void freecam_path_set_curve(int key, int curve);
+int  freecam_path_reorder(int key, int by);
+int  freecam_path_take_view(int key, int insert);
+int  freecam_path_drop(int key);
+void freecam_path_move(const double moved[4]);
+int  freecam_path_bring(void);
+int  freecam_path_set_root(int at);              // 0 the middle of the keys, 1 Link, 2 the camera
+void freecam_path_command(const char *line);     // the input script's PATH line
+int  freecam_path_line(float (*out)[3], int cap, unsigned *edits);
 // Saved views (freecam-views.txt), slots 0..FREECAM_VIEWS-1
 enum { FREECAM_VIEWS = 5 };
 int  freecam_view_saved(int slot);      // 1 when the slot holds a view
@@ -163,6 +199,22 @@ int  freecam_view_save(int slot);       // the flying or locked camera's pose; 0
 int  freecam_view_go(int slot);         // the camera there, switched on when off; 0 for an empty slot
 int  freecam_view_next(void);           // the next saved view; its slot, -1 with none saved
 int  freecam_view_save_free(void);      // saves into the first empty slot; the slot, -1 with none empty or a failed write
+// Who the camera follows, aims at, orbits and focuses on besides Link, a recorded flight and the readout (freecam_more.inc)
+struct Cpu;
+int  freecam_subject_toggle(void);       // while flying: lock on to the character in the middle, or back to Link
+int  freecam_subject_locked(void);
+void freecam_subject_guest(struct Cpu *c);   // once per game pad read (ov_input.c npad_states)
+int  freecam_flight_record(int on);      // 0 when the free camera is off
+int  freecam_flight_play(int on);        // 0 when there is no flight
+typedef struct { int recording, playing; double at, seconds; } FreecamFlightInfo;   // seconds 0: none recorded
+void freecam_flight_info(FreecamFlightInfo *out);
+typedef struct {
+    FreecamTelemetry tm;
+    int has_subject;
+    double distance;        // metres to the subject
+    char subject[96];       // its name, "" for Link
+} FreecamReadout;
+void freecam_readout(FreecamReadout *out);   // tm.started 0: the free camera is off
 float freecam_link_depth(void);         // metres to Link along the free camera's view; 0 when that cannot be told
 // How far the open gamepad's left (pct[0]) and right (pct[1]) sticks are from the centre now, in percent of full
 // deflection, before the dead zone: the menu shows it on the dead zone rows, so a drifting stick's resting value can be

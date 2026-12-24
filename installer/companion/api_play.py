@@ -1,7 +1,7 @@
 """The Play page's calls (play.py does the work)."""
 import threading
 
-from . import play
+from . import api_map, play, profiles
 from .api_mods import _guard, _install
 from .server import route
 
@@ -47,8 +47,12 @@ def _select(app, query, body):
 @route('POST', '/api/play/create')
 @_guard
 def _create(app, query, body):
-    return 200, {'id': play.create(_install(app), body.get('name'), copy_saves=body.get('saves') == 'copy',
-                                   with_mods=body.get('mods') != 'none')}
+    install, copy = _install(app), body.get('saves') == 'copy'
+    pid = play.create(install, body.get('name'), copy_saves=copy, with_mods=body.get('mods') != 'none')
+    if copy:   # the copied playthrough keeps its map marks; a new game starts without any
+        with app.lock:
+            api_map.copy_marks(app.state, profiles.profile_of(install), install / play.FOLDER / pid)
+    return 200, {'id': pid}
 
 
 @route('POST', '/api/play/rename')

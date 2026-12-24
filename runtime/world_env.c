@@ -85,6 +85,17 @@ static float want_blood(void) {
     return r > 0 ? (float)(r > 1 ? 1 : r) : 0.f;
 }
 
+// A single atomic snapshot crosses from the network thread to pad reads. The
+// guest clock already follows C messages, so only its hold state travels here.
+static int shared_env = -1;
+int world_env_settings(void) {
+    return (want_weather() + 1) | ((int)(100.f * want_blood() + .5f) << 4) |
+           ((want_time() != TIME_GAME || cfg_bool("TOTK_CHEAT_TIMESTOP")) << 11);
+}
+void world_env_follow(int settings) {
+    __atomic_store_n(&shared_env, settings, __ATOMIC_RELEASE);
+}
+
 static PlatMutex env_lock = PLAT_MUTEX_INIT;   // several threads read the pad; one of them applies at a time
 static int hold_set = -2;                      // rt_patch_set("world_time_hold"), -2 before the first look
 static struct {
@@ -111,9 +122,10 @@ static void call_float(Cpu *c, uint64_t fn, uint64_t world, float f) {
     rt_call(c, MOD_MAIN_BASE + fn, 1, world);
 }
 
-static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh) {
-    int time = want_time(), weather = want_weather();
-    float blood = want_blood();
+static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh, int shared) {
+    int time = shared < 0 ? want_time() : TIME_GAME;
+    int weather = shared < 0 ? want_weather() : (shared & 15) - 1;
+    float blood = shared < 0 ? want_blood() : ((shared >> 4) & 127) * .01f;
     int reapply = st.reads % REAPPLY_READS == 0;
 
     // A new world sets its own time from the save as it starts running, after Link is already there: the hour is
@@ -163,12 +175,12 @@ static void apply(Cpu *c, const struct Game *g, uint64_t world, int fresh) {
 // back. Done again whenever a setting changes and once a second, since the Cheats tab switches its own sets.
 static const char *const SITE_SETS[] = {"native_timestop", "native_day_length_2", "native_day_length_3",
                                         "native_day_length_4"};
-static void hold_switch(int on) {
+static void hold_switch(int on, int following) {
     rt_patch_switch(hold_set, on);
     const char *days = cfg_value("TOTK_CHEAT_DAY_LENGTH");
     for (int i = 0; i < (int)(sizeof SITE_SETS / sizeof *SITE_SETS); i++) {
         int own = i ? days && days[0] == '1' + i && !days[1] : cfg_bool("TOTK_CHEAT_TIMESTOP");
-        rt_patch_switch(rt_patch_set(SITE_SETS[i]), on ? 0 : own);
+        rt_patch_switch(rt_patch_set(SITE_SETS[i]), on || following ? 0 : own);
     }
 }
 
@@ -177,10 +189,13 @@ void world_env_guest(Cpu *c) {
     if (!g || !plat_mutex_trylock(&env_lock)) return;
     if (hold_set == -2) hold_set = rt_patch_set("world_time_hold");
     // The clock's hold follows the setting at once, in or out of the world: the site only runs while the world does.
+    static int previous = -1;
+    int shared = __atomic_load_n(&shared_env, __ATOMIC_ACQUIRE);
     unsigned version = cfg_version();
-    if ((version != st.version || (st.hold && st.reads % REAPPLY_READS == 0)) && hold_set >= 0) {
-        int hold = want_time() != TIME_GAME;
-        if (hold || st.hold) hold_switch(hold);
+    if ((shared != previous || version != st.version || ((st.hold || shared >= 0) && st.reads % REAPPLY_READS == 0)) && hold_set >= 0) {
+        int hold = shared < 0 ? want_time() != TIME_GAME : shared >> 11;
+        if (hold || st.hold || shared >= 0 || previous >= 0) hold_switch(hold, shared >= 0);
+        previous = shared;
         st.hold = hold;
     }
     st.version = version;
@@ -205,7 +220,7 @@ void world_env_guest(Cpu *c) {
         int fresh = st.seen != st.player;
         st.player = st.seen;
         Cpu keep = *c;
-        apply(c, g, world, fresh);
+        apply(c, g, world, fresh, shared);
         *c = keep;
     }
     plat_mutex_unlock(&env_lock);

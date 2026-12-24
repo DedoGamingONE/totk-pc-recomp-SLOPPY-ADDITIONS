@@ -13,8 +13,21 @@
 #include <stdint.h>
 
 enum { MOD_ROMFS = 1, MOD_EXEFS = 2, MOD_SUBSDK = 4, MOD_CHEATS = 8, MOD_ARCHIVE = 16 };   // ModInfo.kind bits
-// ModInfo.patch_state (mods.c, mod patches): no patch, served above the mod, switched off, made from other files
-enum { MOD_PATCH_NONE, MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };
+// One mod patch (mods.c, mod patches): files the setup made from a mod's own, served right above that mod
+enum { MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };   // ModPatch.state: served, switched off, made from other files
+enum { MOD_PATCHES_MAX = 30 };         // per mod; romfs.c MOD_PRIO leaves this many steps between two mods
+typedef struct {
+    char romfs[2048];                  // UTF-8 path of its RomFS root
+    char id[64], label[128];           // its folder name under mod-patches/ and its menu text
+    char desc[512];                    // patch.txt desc=, the menu's description; "" the general one
+    int order;                         // patch.txt order=, 0 without one: the higher is served above the lower
+    int state, start_state;            // MOD_PATCH_*, now and when the game started
+    int want;                          // its switch, kept while the patch is stale
+    int default_off;                   // patch.txt default=off: off until the player switches it on
+    int cel_off;                       // patch.txt when=cel_off: served only when cel shading is off at start
+    int idle;                          // cel_off and cel shading was on at start: not served this run
+    uint32_t served, lost;             // romfs.c: files it serves; files another patch of the same mod serves instead
+} ModPatch;
 typedef enum {
     MOD_OK,
     MOD_EMPTY,          // no RomFS file, no ExeFS patch, no cheat file
@@ -52,6 +65,7 @@ typedef struct {
     int kind, enabled;     // kind: MOD_SUBSDK for any code module
     uint64_t texture_grow_kib;   // pack metadata follows the mod when the menu reorders it
     int hdpack_4k;                // matches the HDPacks 4K v1.0 texture inventory
+    int textures_only;            // it changes textures and nothing else (texpacks_only)
     int id;                // its place in the scan: names it in the conflict table, whatever the menu moves
     int no_code;           // its switch "use without its code" (TOTK_MODS_NO_CODE)
     int without_code;      // the scan's: no_code or TOTK_MODS_WITHOUT_CODE (every mod); the code parts it cannot run
@@ -82,13 +96,8 @@ typedef struct {
     char plugin_note[256];                  // why the build refused a plugin ("" none)
     char plugin_off[256];                   // why its plugin stays off this run: its start differed from the build
     uint64_t archive_size;                  // MOD_ARCHIVE (.tkcl): file size in bytes, for merge.stamp key check
-    // Its mod patch (mods.c, mod patches): a fix the setup made from this mod's own files, served right above it
-    char patch[2048];                       // UTF-8 path of the patch's RomFS root; "" none
-    char patch_id[64], patch_label[128];    // its folder name under mod-patches/ and its menu text
-    int patch_state;                        // MOD_PATCH_*
-    int patch_cel_off;                      // patch.txt when=cel_off: served only when cel shading is off at start
-    int patch_idle;                         // patch_cel_off and cel shading was on at start: not served this run
-    uint32_t patched;                       // romfs.c: this mod's files its patch serves in their place
+    ModPatch *patches;                      // its mod patches, the lowest first; NULL without one
+    int patch_count;
 } ModInfo;
 
 // What two mods both change, the higher one winning: files (romfs.c), bytes of main's data and code sites
@@ -122,7 +131,11 @@ ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 // cfg_set; romfs.c used the start state, so they apply at the next start.
 void mods_set_enabled(int i, int on);
 void mods_set_no_code(int i, int on);   // "use without its code" (TOTK_MODS_NO_CODE)
-void mods_set_patch(int i, int on);     // its mod patch's switch (TOTK_MOD_PATCHES_OFF); a stale patch stays off
+// The switch of its mod patch p (TOTK_MOD_PATCHES_OFF, or TOTK_MOD_PATCHES_ON for one that is off by default); a stale
+// patch stays off.
+void mods_set_patch(int i, int p, int on);
+// 0 when the patch folder at path is off by default and not switched on: its material maps stay out too (matl_list.c).
+int mods_patch_maps_used(const char *path);
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
 int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start

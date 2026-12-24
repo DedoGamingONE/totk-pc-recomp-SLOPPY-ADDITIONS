@@ -270,7 +270,6 @@ as a selector in the Cheats tab:
 
 | setting | values | sets (1.2.1 sites) |
 |---|---|---|
-| `cheat_damage` | `0`, `2`, `4`, `10`, `30` | `native_damage_2`/`_4`/`_10`/`_30`: main+0x9FA138 and 0x9FA174 (the damage scale) |
 | `cheat_pickup` | `0`, `2`, `4`, `8` | `native_pickup_2`/`_4`/`_8`: main+0x162A408 (the pickup count) |
 
 `runtime/native_cheats.c` switches the set the value names and the others off, so two variants cannot be on together;
@@ -285,6 +284,38 @@ the hidden `TOTK_CHEAT_<EFFECT>_<VALUE>` keys exist only for the generated code.
 The climbing, swimming and glider speed cheats (23 to 28 of the 1.2.1 file) were sets with fixed values up to 1.8.0.
 They are free multipliers now, together with running, walking and the stamina costs: `runtime/movement.c`, which
 describes its sites; [settings.md](settings.md), `speed_run` on.
+## Link and enemies (runtime/player_cheats.c)
+
+The top group of the Cheats tab. Its patch sets are on only while a row needs them; the module switches them once a
+frame (`player_cheats_frame`).
+
+| row | setting | set | 1.2.1 | 1.4.3 |
+|---|---|---|---|---|
+| Damage dealt | `cheat_damage`, 0.1-100 | `damage_dealt` | main+0x9FA178 | main+0x335CA4 |
+| Damage taken | `damage_taken`, 0-10 | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Slow healing | `health_regen`, `health_regen_delay` | `player_life` | the same | the same |
+| Copies of dropped items | `drop_copies`, 0-20 | `player_drop` | main+0xCD74E8, 0x1A66454, 0x1A66D4C and 0x1A674E0 | main+0x8998DC, 0x20A57F4, 0x20A6190 and 0x20A69BC |
+| Hearts now, Heart containers, Heal, Defeat Link, Defeat all enemies nearby | none, they act at once | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Stamina now, Stamina wheels, Heal | none | `player_stamina` | main+0x9E6528 | main+0x318B28 |
+
+- **Damage dealt** multiplies the attack multiplier of Link's status effects as the game stores it, so attack meals and
+  set bonuses still count. It took the place of the four fixed sets of the cheat file (2x, 4x, 10x, 30x), which
+  replaced that multiplier; their values in `totk.ini` still work, and `0` still means the game's own damage.
+- **Life** is one component every actor has (on 1.2.1 its update is main+0x64B264, on 1.4.3 main+0x4400B0). The site has
+  the sum of the frame's damage in a register. `Player` gets it multiplied; enemies get a deadly sum while "Defeat all
+  enemies nearby" runs (1.5 s). Hearts are set in the component's values, which the update then stores in the save's
+  data itself.
+- **Limits:** heart containers are whole hearts from 3 to 40, never fewer than the hearts gloom has broken plus one;
+  stamina is 1 to 3 wheels in fifths; both are values the game itself can reach.
+- **Bosses:** the enemies whose names hold `DungeonBoss`, `MiddleBoss`, `Ganon`, `Dragon_` or `Assassin_Boss` are left
+  alone: a story step waits for the stages of their fights.
+
+Three plain switches of the native group came with it: `cheat_fairies` (set `native_fairies`, main+0x1701718; 1.4.3
+main+0x1CD7FD0), `cheat_no_fairy` (`native_no_fairy`, main+0xE48134; main+0x1D0BF34) and `cheat_arrow_materials`
+(`native_arrow_materials`, main+0x1736C68, 0x17370B4, 0x16CE76C and 0x16CE8DC; main+0x1D1FA58, 0x1D1FFD4 and 0x1C95A2C).
+
+Tests: an input script's `CHEAT heal`, `kill`, `enemies`, `life <quarters>`, `max_life <quarters>`, `stamina <n>` and
+`max_stamina <n>` lines ask for the same as the rows, and `TOTK_PLAYER_CHEATS_LOG=1` logs Link's hearts and all damage.
 
 ## Unlimited amiibo (M14)
 
@@ -323,7 +354,7 @@ All 13 sets are verified by `recomp/patches.py` at lift time (the original word 
 ### The second tranche on 1.4.3
 
 The same 13 sets in `recomp/patches-v143.txt` (2026-12-10), every original word read from the 1.4.3 main and matching.
-Time stop, stealth and the damage multipliers are the 1.4.3 cheat file's own sites and words. That file has no fall
+Time stop and stealth are the 1.4.3 cheat file's own sites and words. That file has no fall
 damage or pickup cheat, and its glider cheat rewrites a constant while A is held instead, so those three were found by
 their code:
 
@@ -331,7 +362,6 @@ their code:
 |---|---|---|
 | `cheat_timestop` | main+0x68C15C, `bd403e69` → `d503201f` | cheat 54 of the 1.4.3 file |
 | `cheat_stealth` | main+0x4C4D14 (`1e204100`) and 0x4CB9BC (`1e200c20`) → `1e2703e0` | cheat 6 |
-| `cheat_damage` | main+0x335C40 (`1e2e1008`) and 0x335CA0 (`bd400008`) → `fmov s8, #2/4/10/30` | cheats 13 to 16 |
 | `cheat_pickup` | main+0x209E6FC, `52800021` → `mov w1, #2/4/8` | the same load between the hashes 0x22344481 and 0xe1754905 |
 | `cheat_fall_damage` | main+0x313F20, `34000e68` (`cbz w8, 0x3140ec`) → `d503201f` | the fall state byte +0x56d, stored and compared with 1 as on 1.2.1 |
 
@@ -412,6 +442,39 @@ action hands to the physics step. The patch replaces that store:
 Patching the store instead of the getter keeps it to one site: on 1.4.3 the special shield's path is a separate
 function. Only the friction term is removed. Slopes, collisions, gravity and the physics material table
 (`Phive/Config/PhiveConfig.byml`, whose `Surfing` row stays as it is) still act on the surf.
+
+## Majora's Mask everywhere (`cheat_mask`)
+
+No cheat file carries this one; it comes from a player's request (monsters that see you but leave you alone until you
+start the fight). The game already has that behaviour: Majora's Mask (`Armor_172_Head`, armor effect `MaskAll`) and
+the species masks (`MaskBokoblin`, `MaskMoriblin`, `MaskLizalfos`, `MaskLynel`, `MaskHorablin`). Enemies ask the AI
+condition `game::bsa::ConditionTargetIsMaskTarget` (type hash `0x4ba62329`) whether the player wears a mask they
+honour. Its case in the condition switch returns false for enemy kinds whose table entry says they ignore masks (the
+bosses), and otherwise loops over the masks the kind honours, each an armor effect with a required level: having the
+effect at that level gives 1 (`cset w8, ge`), not having it gives 0 (`mov w8, wzr`), and the answers are ORed. Both
+words become `mov w8, #1` (`52800028`), so every honoured mask counts as worn. What happens after that is the game's own
+mask behaviour: an enemy the player hits fights back, and kinds that ignore masks keep attacking.
+
+| version | condition case | sites |
+|---|---|---|
+| 1.2.1 | main+0xAD99B0 | main+0xAD9AD4 (`1a9fb7e8`) and 0xAD9ADC (`2a1f03e8`) → `52800028` |
+| 1.4.3 | main+0x48CB84 | main+0x48ED64 (`1a9fb7e8`) and 0x48ED6C (`2a1f03e8`) → `52800028` |
+
+That condition alone is not enough: with only those two words patched, a Bokoblin camp still attacks. The enemy AI
+walks the same honoured-mask list in ten more functions (noticing a target, choosing to attack, alert reactions). Each
+walk reads one mask, tests "the player has it" (`tbz w0, #0, next`) and then "its level is high enough"
+(`b.ge honoured`). The cheat turns the first test into `nop` (`d503201f`) and the second into an unconditional `b` to
+the same target, so the first mask on the list counts as worn. The walks start after the enemy kind's own "honours
+masks" test, which stays, so kinds that ignore masks are unchanged.
+
+| version | walks: the `tbz` site, the `b.ge` site 0x14 later (0x18 at 1.4.3 main+0x22D56F8) |
+|---|---|
+| 1.2.1 | main+0x1327C6C, 0x1327DC0, 0x132BDF0, 0x132D450, 0x132E568, 0x13326D0, 0x1C4DD8C, 0x1F6C39C, 0x20AA1A0, 0x20B6210 |
+| 1.4.3 | main+0x185D928, 0x1861758, 0x1862998, 0x1867C14, 0x1879F4C, 0x1C87BB8, 0x22D56F8, 0x25C05B0, 0x26C59B8, 0x26CF598 |
+
+Tested on 1.2.1 and 1.4.3 at the Blue Bokoblin camp in I-7 (`TOTK_MAP_TRAVEL_TEST=3215,2075,190`): with the switch on and no
+mask worn, a Bokoblin walks up beside Link and does not attack, as with the real Majora's Mask; when Link swings at it,
+it is alerted and fights back.
 
 ## Verifying a switch in one run
 

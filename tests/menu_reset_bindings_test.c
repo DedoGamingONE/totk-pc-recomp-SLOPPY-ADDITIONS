@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cfg.h"
+#include "host.h"
+
+const int rt_game_version = 143;
 #include "input_map.h"
 #include "platform/platform.h"
 

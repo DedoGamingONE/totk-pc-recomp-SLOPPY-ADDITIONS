@@ -7,6 +7,7 @@
 #include <strings.h>
 
 #include "host.h"
+#include "mods.h"
 #include "platform/platform.h"
 #include "vk_matlayer.h"
 
@@ -158,12 +159,18 @@ typedef struct {
     void (*add)(uint64_t id, uint8_t mark);
 } PatchMarks;
 
+static int patch_used(const char *base, const char *name) {
+    char path[PLAT_PATH_MAX];
+    return snprintf(path, sizeof path, "%s/%s", base, name) >= (int)sizeof path || mods_patch_maps_used(path);
+}
+
 static int patch_marks(const char *name, int kind, uint64_t size, void *ctx) {
     (void)size;
     PatchMarks *pm = ctx;
     if (kind != PLAT_FS_DIR) return 1;
     char dir[PLAT_PATH_MAX];
-    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir))
+    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir) &&
+        patch_used(pm->base, name))
         mark_lists(dir, pm->add);
     return 1;
 }
@@ -288,7 +295,8 @@ static int patch_maps(const char *name, int kind, uint64_t size, void *ctx) {
     PatchMaps *pm = ctx;
     if (kind != PLAT_FS_DIR) return 1;
     char dir[PLAT_PATH_MAX];
-    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir))
+    if (snprintf(dir, sizeof dir, "%s/%s/material-maps", pm->base, name) < (int)sizeof dir && plat_dir_exists(dir) &&
+        patch_used(pm->base, name))
         map_lists(dir, pm->add_map);
     return 1;
 }

@@ -1419,7 +1419,7 @@ site autobuild_look main aefe04 1e2e1000 1e2703e0   # fmov s0, #1.0 -> fmov s0, 
 # ---- Native cheats, second tranche (M5, docs/cheats-native.md): the M5 effects of the 1.2.1 cheat file. A multi-value
 # switch has one set per value; the runtime (runtime/native_cheats.c) switches the selected one and the others off, so
 # two variants cannot be on together. The TOTK_CHEAT_<EFFECT>_<VALUE> switches are internal to the generated code; the
-# player's setting is the effect's own key (cheat_damage = 0, 2, 4, 10 or 30).
+# player's setting is the effect's own key (cheat_glider = 0, 1.5, 2 or 3).
 set native_timestop TOTK_CHEAT_TIMESTOP 0
 site native_timestop main b3920c bd403e68 d503201f   # the clock's delta read -> nop: time stands still
 set native_fall_damage TOTK_CHEAT_FALL_DAMAGE 0
@@ -1448,18 +1448,6 @@ set native_amiibo_rare_2 TOTK_CHEAT_AMIIBO_DROPS_2 0
 site native_amiibo_rare_2 main 194da64 54000f8c 1400007c   # the same
 site native_amiibo_rare_2 main 194e17c aa0303f4 @page:x8 39018103 aa0303f4   # strb w3, [page, #96]; mov x20, x3
 site native_amiibo_rare_2 main 1950b60 2a1f03f6 @page:x8 39418108 0a480516   # mov w22, wzr -> w22 = (tier == 3)
-set native_damage_2 TOTK_CHEAT_DAMAGE_2 0
-site native_damage_2 main 9fa138 1e2e1008 1e201008   # the damage scale -> 2.0
-site native_damage_2 main 9fa174 bd400000 1e201000   # the same, its other branch
-set native_damage_4 TOTK_CHEAT_DAMAGE_4 0
-site native_damage_4 main 9fa138 1e2e1008 1e221008
-site native_damage_4 main 9fa174 bd400000 1e221000
-set native_damage_10 TOTK_CHEAT_DAMAGE_10 0
-site native_damage_10 main 9fa138 1e2e1008 1e249008
-site native_damage_10 main 9fa174 bd400000 1e249000
-set native_damage_30 TOTK_CHEAT_DAMAGE_30 0
-site native_damage_30 main 9fa138 1e2e1008 1e27d008
-site native_damage_30 main 9fa174 bd400000 1e27d000
 set native_pickup_2 TOTK_CHEAT_PICKUP_2 0
 site native_pickup_2 main 162a408 52800021 52800041   # the pickup count -> 2
 set native_pickup_4 TOTK_CHEAT_PICKUP_4 0
@@ -1652,6 +1640,41 @@ site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0x
 # modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask, docs/cheats-native.md). Enemies ask the AI condition
+# game::bsa::ConditionTargetIsMaskTarget (type hash 0x4ba62329, its case in the condition switch at main+0xad99b0)
+# whether the player wears a mask they honour. The case returns false for enemy kinds whose table entry says they
+# ignore masks, and otherwise loops over the masks that kind honours (armor effect, required level): the player having
+# the effect at that level gives 1 (cset ge), not having it gives 0 (mov w8, wzr), and the answers are ORed. Both
+# become 1, so every honoured mask counts as worn, as Majora's Mask (MaskAll) does; kinds that ignore masks keep
+# attacking, and an enemy the player hits fights back as it does against the real mask.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main ad9ad4 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main ad9adc 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The same list is walked a second time by main+0x132bd04 (its caller main+0x132b9a0 is where an enemy decides what
+# to do about a target it noticed): for each honoured mask, has the effect (main+0x132c190) and level >= required
+# (main+0x132c1d8) returns 1. Both tests are passed, so any honoured mask counts as worn there too.
+site native_mask main 132bdf0 360000c0 d503201f      # tbz w0, #0 (effect missing) -> nop
+site native_mask main 132be04 5400010a 14000008      # b.ge 0x132be24 (level high enough) -> b 0x132be24: return 1
+# The same list is walked in nine more places (enemy AI reactions, docs/cheats-native.md); each walk has the same
+# "mask missing -> next" test and "level >= required -> honoured" branch. Make each one honour the first mask.
+site native_mask main 1327c6c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327c80 540001ea 1400000f      # b.ge 0x1327cbc (level high enough) -> b 0x1327cbc
+site native_mask main 1327dc0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327dd4 5400010a 14000008      # b.ge 0x1327df4 (level high enough) -> b 0x1327df4
+site native_mask main 132d450 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132d464 5400010a 14000008      # b.ge 0x132d484 (level high enough) -> b 0x132d484
+site native_mask main 132e568 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132e57c 5400010a 14000008      # b.ge 0x132e59c (level high enough) -> b 0x132e59c
+site native_mask main 13326d0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 13326e4 5400010a 14000008      # b.ge 0x1332704 (level high enough) -> b 0x1332704
+site native_mask main 1c4dd8c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c4dda0 5400010a 14000008      # b.ge 0x1c4ddc0 (level high enough) -> b 0x1c4ddc0
+site native_mask main 1f6c39c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1f6c3b0 5400010a 14000008      # b.ge 0x1f6c3d0 (level high enough) -> b 0x1f6c3d0
+site native_mask main 20aa1a0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20aa1b4 5400010a 14000008      # b.ge 0x20aa1d4 (level high enough) -> b 0x20aa1d4
+site native_mask main 20b6210 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20b6224 5400010a 14000008      # b.ge 0x20b6244 (level high enough) -> b 0x20b6244
 # Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
 # instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
 # size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):
@@ -1823,3 +1846,59 @@ site dream_home main 1403a80 71003d1f @call:main+472b5c0 71003d1f   # step: room
 site dream_home main 1403c70 39408268 @call:main+472b4c0 140000de   # step: the two rooms of a connection
 site dream_home main 140405c 71003d1f @call:main+472b5b0 71003d1f   # step: connections of the next room
 site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook). The skeleton's world-matrix
+# pass (main+0x80f2c, a virtual method, x0 the skeleton) runs over the bones parent first; at its entry the animation
+# has written the frame's local poses, so the hook turns the Head bone's local rotation there and the pass carries the
+# turn to the face, the eyes, the hair and the armour pieces. The runtime switches the set on while the setting is
+# "head". Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+
+# The inventory shows every effect of an armour piece (runtime/armor_effects.c). The game's lists read one effect per
+# piece (RSDB/PouchActorInfo ArmorEffectType) while a piece may have several (ArmorEffect in its ArmorParam). list: the
+# rows beside Link are collected (x19 the Pouch_00 screen, the collected rows a ring at x29-0x60) and about to be shown;
+# the hook puts in the other effects of the worn pieces. ZGW's plugin hooks the instruction before, so this one sees the
+# rows after it. frame: the screen's update, once a frame; the hook reads where the armour grid's cells are for the
+# icons drawn over them (runtime/ui/armor_effects_ui.cpp). Both run the original after the call. Appended last so every
+# set above keeps its number.
+set armor_effects TOTK_ARMOR_EFFECTS_SITES 1
+site armor_effects main 1b0eb10 a9097fff @call:main+472bd80 a9097fff   # list: stp xzr, xzr, [sp, #0x90]
+site armor_effects main 1b0dbf8 f9435e61 @call:main+472bd90 f9435e61   # frame: ldr x1, [x19, #0x6b8]
+
+# The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
+# of clips to the function that puts them on the skeleton. x19 is the controller. The runtime switches the set on when an animation is first
+# played. Appended last so every set above keeps its number.
+set anim_player TOTK_ANIM_SITES 0
+site anim_player main 643d34 f9407e75 @call:main+472bdc0 f9407e75   # ldr x21, [x19, #0xf8]
+
+# Fairies and arrow materials (native_cheats.c). A fairy that helps Link stays in the pouch; a fairy never helps him; a
+# material put on an arrow is not taken from the pouch, so that same one is not given back either when the bow is lowered
+# without a shot (runtime/player_cheats.c).
+# Appended last so every set above keeps its number.
+set native_fairies TOTK_CHEAT_FAIRIES 0
+site native_fairies main 1701718 97d77078 d503201f   # the call that takes the used fairy out of the pouch
+set native_no_fairy TOTK_CHEAT_NO_FAIRY 0
+site native_no_fairy main e48134 2a0003e8 2a1f03e8   # "a fairy can help": no
+set native_arrow_materials TOTK_CHEAT_ARROW_MATERIALS 0
+site native_arrow_materials main 1736c68 97d69b24 @call:main+472b2c0 d503201f   # one less in the pouch as it goes on the arrow
+site native_arrow_materials main 17370b4 97d6a78e @call:main+472b2d0 d503201f   # one more as it comes off unused
+site native_arrow_materials main 16ce76c 97d849e0 @call:main+472b2d0 d503201f   # one more as the bow is put away: a Zonai capsule
+site native_arrow_materials main 16ce8dc 97d84984 @call:main+472b2d0 d503201f   # and any other material
+
+# Link and enemies (runtime/player_cheats.c, the Cheats tab's group). Each set is on only while something needs it; the
+# hidden settings here are only the generator's.
+set player_life TOTK_PLAYER_LIFE_SITE 0
+site player_life main 64b490 b918ea69 @call:main+472b280 b918ea69   # str w9, [x19, #0x18e8]: the frame's damage
+set player_stamina TOTK_PLAYER_STAMINA_SITE 0
+site player_stamina main 9e6528 aa1403e0 @call:main+472b290 aa1403e0   # mov x0, x20: before the stamina update
+set damage_dealt TOTK_DAMAGE_DEALT_SITE 0
+site damage_dealt main 9fa178 bd009a60 @page:x8 bd42f101 1e210800 bd009a60   # str s0, [x19, #0x98]: times the float at page+0x2f0
+set player_drop TOTK_PLAYER_DROP_SITE 0
+site player_drop main cd74e8 94001904 @call:main+472b2a0 d503201f   # bl removeItem of each material Link lets go of
+site player_drop main 1a66454 97cdc978 @call:main+472b2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
+site player_drop main 1a66d4c 97cdc73a @call:main+472b2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
+site player_drop main 1a674e0 97cdc555 @call:main+472b2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

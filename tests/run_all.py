@@ -81,6 +81,7 @@ TESTS = {
     'directory_enumeration_check': ('.venv', 'cc', ['--cc', '<cc>'], 'checks production directory enumeration and commit failures'),
     'exefs_plugins_test':       ('.venv', None, [], ''),
     'lift_cache_test':          ('.venv', None, [], ''),
+    'replace_test':             ('.venv', 'cc', ['--cc', '<cc>'], 'lifts, builds and runs a made-up ARM64 game with functions of its own replaced'),
     'ab_summary_test':          ('.venv', None, [], ''),
     'steam_hidden_test':        ('.venv', 'cc', ['--cc', '<cc>'], 'checks Steam Input controller lists'),
     'settings_doc_check':       ('.venv', None, [], ''),

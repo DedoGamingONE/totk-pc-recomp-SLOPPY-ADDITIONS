@@ -78,14 +78,16 @@ typedef struct {
 // TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
 // start of the game measures or shows both sides in the same weather: "off" idles ray tracing (no capture, no trace),
 // "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test, "grass" lets ground
-// cover cast again (RT_DRAW_GROUND), "nochars" drops the detailed character shadows. Read once; without TOTK_AB every frame is an A frame.
-enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS, HWRT_AB_NOCHARS };
+// cover cast again (RT_DRAW_GROUND), "nochars" drops the detailed character shadows, "recapture" starts the capture over
+// at a second G-buffer of a frame. Read once; without TOTK_AB every frame is an A frame.
+enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS, HWRT_AB_NOCHARS,
+       HWRT_AB_RECAPTURE };
 
 static int hwrt_test(void) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
     if (m >= 0) return m;
-    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars"};
+    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars", "recapture"};
     const char *v = cfg_get("TOTK_HWRT_AB");
     int want = HWRT_AB_NONE;
     for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
@@ -257,6 +259,20 @@ static struct {
     PlatMutex lock;
     int tried, ok, logged_init, logged_world, logged_cells;
     int frame_started;
+    // The frame has been traced and its triangles are still in the buffer: the game can draw more of its G-buffer after
+    // the lighting pass and light again, and that second trace needs the first part of the scene as well.
+    int cap_kept;
+    // The watch for ray tracing that flickers (vk_hwrt_world_frame_end, watch_counts): traces this frame and what kept one
+    // from being made; world frames with a trace, and without one since; the first such frame; the lines and the total
+    uint32_t w_traces, w_run, w_gap, w_gap_tris, w_gap_draws, w_logs, w_lost;
+    const char *w_why, *w_gap_why;
+    float w_tris;                    // the running mean of the triangles a trace holds
+    uint32_t w_dip, w_dip_tris;      // traces in a row far below it, and the first one's count
+    float w_hits;                    // the same for the pixels its rays found something over
+    uint32_t w_hdip, w_hdip_n, w_hdip_far, w_hdip_tris;
+    struct { uint32_t frame; uint16_t w, h, id; uint32_t n; char k; } trail[64];   // trail_add
+    uint32_t trail_n;
+    uint32_t cap_resumed, cap_resume_logs;   // such frames since the last log line; lines written about single ones
     VkDeviceSize xfb_cursor;
     int xfb_cleared_once;
     // Triangles streamed this frame. Records are 48 or 96 bytes a triangle depending on the draw, so the byte cursor
@@ -384,7 +400,9 @@ static struct {
     // 1 when the image at hist_parity was written by the frame before this one: a frame on which the pass did not run
     // (a debug view, the setting off) leaves a history that belongs to an older camera and must not be read.
     int hist_valid_frame;
-    VkBuffer cam_buf;                 // the temporal pass's camera block: basis, position, previous rows
+    // The temporal pass's camera block, a slice a frame (CAM_RING): the GPU can still be reading the frame before while
+    // this one is recorded, and with one block for all it would carry its history by the wrong camera movement
+    VkBuffer cam_buf;
     VmaAllocation cam_alloc;
     void *cam_ptr;
     float prev_rows[12];              // last frame's view rows, for reprojection
@@ -445,6 +463,9 @@ static void free_raw_img(VkCtx *c) {
     H.raw_view = VK_NULL_HANDLE, H.raw_img = VK_NULL_HANDLE;
     H.hw = H.hh = 0;
 }
+
+#define CAM_RING   8u     // as RT_MAT_META_RING
+#define CAM_STRIDE 256u   // the largest alignment a uniform buffer's offset can ask for
 
 static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
     uint32_t hw = (w + 1) / 2, hh = (h + 1) / 2;
@@ -513,7 +534,7 @@ static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
     H.have_prev_cam = 0;
     H.hist_valid = 0, H.hist_valid_frame = 0;
     if (!H.cam_buf) {
-        VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 128,
+        VkBufferCreateInfo bci = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = CAM_RING * CAM_STRIDE,
                                   .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT};
         VmaAllocationCreateInfo bai = {.usage = VMA_MEMORY_USAGE_AUTO,
                                        .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
@@ -805,8 +826,160 @@ static uint64_t tri_upper_bound(int prim, uint32_t count, uint32_t inst) {
     }
 }
 
-void vk_hwrt_frame_reset(void) {
+// The watch for a flicker: ray tracing that is gone for a frame or a few and then back, between frames that have it.
+// What stays gone is a cut, a loading screen or a dark place and is not reported. Two ways it can go: no trace was made
+// for a frame of the world (told at its tonemap), or a trace found a scene with next to nothing in it (told by the
+// counts of a trace a frame or two back). A few lines a run and a total, so that a player's log names the cause.
+enum { WATCH_BACK = 6, WATCH_LINES = 24 };
+
+// The order of what happened to the capture in the last frames, printed with a report of the watch: g a G-buffer pass,
+// c a shadow cascade, T a trace, t one that found no capture, r a tonemap (it ends the frame's capture). Passes of the
+// same kind in a row are one entry with their number. After # a mark of the depth image: d a pass that wrote the one
+// the trace is to read (vk_scene.c), and T the one it read.
+static void trail_put(char k, uint32_t w, uint32_t h, uint64_t img) {
+    const uint16_t id = (uint16_t)((img >> 4) ^ (img >> 20) ^ (img >> 36));
+    const uint32_t f = (uint32_t)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    if (H.trail_n) {
+        uint32_t l = (H.trail_n - 1u) % 64u;
+        if (H.trail[l].k == k && H.trail[l].frame == f && H.trail[l].w == w && H.trail[l].h == h &&
+            H.trail[l].id == id) {
+            H.trail[l].n++;
+            return;
+        }
+    }
+    uint32_t i = H.trail_n++ % 64u;
+    H.trail[i].frame = f, H.trail[i].w = (uint16_t)w, H.trail[i].h = (uint16_t)h, H.trail[i].n = 1, H.trail[i].k = k;
+    H.trail[i].id = id;
+}
+
+static void trail_add(char k, uint32_t w, uint32_t h) { trail_put(k, w, h, 0); }
+
+void vk_hwrt_note_depth(uint32_t w, uint32_t h, uint64_t img) {
+    if (H.ok) trail_put('d', w, h, img);
+}
+
+static void trail_log(void) {
+    char b[640];
+    int n = 0;
+    uint32_t last = 0;
+    for (uint32_t i = H.trail_n > 40u ? H.trail_n - 40u : 0u; i < H.trail_n && n < (int)sizeof b - 48; i++) {
+        uint32_t e = i % 64u;
+        if (H.trail[e].frame != last || !n) n += snprintf(b + n, sizeof b - (size_t)n, " | %u:", last = H.trail[e].frame);
+        n += snprintf(b + n, sizeof b - (size_t)n, " %c%u", H.trail[e].k, H.trail[e].w);
+        if (H.trail[e].n > 1) n += snprintf(b + n, sizeof b - (size_t)n, "x%u", H.trail[e].n);
+        if (H.trail[e].id) n += snprintf(b + n, sizeof b - (size_t)n, "#%x", H.trail[e].id);
+    }
+    if (n) rt_log("vk_hwrt: the frames before that:%s", b);
+}
+
+void vk_hwrt_world_frame_end(void) {
+    if (!H.ok) return;
+    // The inventory draws Link's figure as a scene of its own, with one G-buffer pass and nothing the capture takes, after
+    // the world of the same frame or without one. It is no frame of the world.
+    if (!H.w_traces && H.cam_pass <= 1u && !H.frame_draws) {
+        H.w_why = NULL;
+        return;
+    }
+    if (H.w_traces) {
+        if (H.w_gap && H.w_gap <= WATCH_BACK && H.w_run >= 30u) {
+            H.w_lost++;
+            if (H.w_logs < WATCH_LINES) {
+                H.w_logs++;
+                rt_log("vk_hwrt: ray tracing was missing for %u frame(s) up to %llu: %s; %u triangles in %u draws captured",
+                       H.w_gap, (unsigned long long)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - 1ull,
+                       H.w_gap_why, H.w_gap_tris, H.w_gap_draws);
+                trail_log();
+            }
+        }
+        if (H.w_gap) H.w_run = H.w_gap <= WATCH_BACK ? H.w_run : 0;
+        H.w_gap = 0;
+        H.w_run++;
+    } else {
+        if (!H.w_gap++) {
+            H.w_gap_why = H.w_why ? H.w_why : "the lighting composite asked for none";
+            H.w_gap_tris = H.tri_cursor, H.w_gap_draws = H.frame_draws;
+        }
+        if (!vk_hwrt_wanted()) H.w_run = 0;
+    }
+    H.w_traces = 0;
+    H.w_why = NULL;
+}
+
+static void watch_counts(uint32_t tris) {
+    const float t = (float)tris;
+    if (H.w_tris > 5000.0f && t < H.w_tris * 0.25f) {
+        if (!H.w_dip++) H.w_dip_tris = tris;
+        if (H.w_dip <= WATCH_BACK) return;   // the mean waits to see whether it comes back
+        H.w_dip = 0;
+        H.w_tris = t;
+        return;
+    }
+    if (H.w_dip && t > H.w_tris * 0.5f) {
+        H.w_lost++;
+        if (H.w_logs < WATCH_LINES) {
+            H.w_logs++;
+            rt_log("vk_hwrt: the traced scene was nearly empty for %u frame(s) just before frame %llu: %u triangles "
+                   "between frames with %.0f and %u", H.w_dip,
+                   (unsigned long long)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), H.w_dip_tris,
+                   (double)H.w_tris, tris);
+        }
+    }
+    H.w_dip = 0;
+    H.w_tris += (t - H.w_tris) * 0.2f;
+}
+
+// The same for what the rays found. A trace of a whole scene that finds nothing over any pixel used a wrong depth image,
+// a wrong camera or a broken acceleration structure; the counts of the temporal pass tell it (hwrt_temporal.comp).
+static void watch_hits(uint32_t hits, uint32_t far, uint32_t tris) {
+    const float t = (float)hits;
+    if (H.w_hits > 2000.0f && t < H.w_hits * 0.3f) {
+        if (!H.w_hdip++) H.w_hdip_n = hits, H.w_hdip_far = far, H.w_hdip_tris = tris;
+        if (H.w_hdip <= WATCH_BACK) return;
+        H.w_hdip = 0;
+        H.w_hits = t;
+        return;
+    }
+    if (H.w_hdip && t > H.w_hits * 0.5f) {
+        H.w_lost++;
+        if (H.w_logs < WATCH_LINES) {
+            H.w_logs++;
+            rt_log("vk_hwrt: the rays found almost nothing for %u frame(s) just before frame %llu: %u pixels between frames "
+                   "with %.0f and %u; %u pixels far or sky (now %u), %u triangles", H.w_hdip,
+                   (unsigned long long)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), H.w_hdip_n,
+                   (double)H.w_hits, hits, H.w_hdip_far, far, H.w_hdip_tris);
+            trail_log();
+        }
+    }
+    H.w_hdip = 0;
+    H.w_hits += (t - H.w_hits) * 0.2f;
+}
+
+void vk_hwrt_frame_reset(uint32_t w, uint32_t h) {
+    trail_add('r', w, h);
     H.frame_started = 0;
+    H.cap_kept = 0;
+}
+
+// Goes on with the capture of a frame that has been traced already (H.cap_kept): what its second G-buffer draws is added
+// behind what the first one left, so the second trace sees the whole scene. Started over, that trace would hold only the
+// few late draws, find nothing over any surface, and take all ray-traced shadow out of the picture for that frame.
+static void capture_resume(VkExec *ex) {
+    // The counters count from nothing in every trace
+    mem_barrier(ex->cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
+                VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vkCmdFillBuffer(ex->cb, H.stats_buf, 0, HWRT_STATS_BYTES, 0);
+    mem_barrier(ex->cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                VK_PIPELINE_STAGE_2_TRANSFORM_FEEDBACK_BIT_EXT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_TRANSFORM_FEEDBACK_WRITE_BIT_EXT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT |
+                    VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    ex->recorded += 3;
+    // The trace moved on to the next set of per-draw records; the first part's go with it
+    const uint8_t *from = vk_rt_mat_meta_ptr((H.frame_idx - 1u) % RT_MAT_META_RING);
+    uint8_t *to = vk_rt_mat_meta_ptr(H.frame_idx % RT_MAT_META_RING);
+    const uint32_t n = H.frame_draws < RT_MAT_META_MAX ? H.frame_draws : RT_MAT_META_MAX;
+    if (from && to) memcpy(to, from, (size_t)n * sizeof(RtDrawMeta));
+    H.cap_resumed++;
+    H.frame_started = 1;
 }
 
 // Inverts a row-major 4x4 in double. 0 when it is singular.
@@ -909,7 +1082,15 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
         plat_mutex_unlock(&H.lock);
     }
     if (!H.ok) return 0;
+    trail_add(cap == 1 ? 'g' : 'c', ex->pass_w, ex->pass_h);
+    if (!H.frame_started && H.cap_kept && !(hwrt_test() == HWRT_AB_RECAPTURE && rt_ab())) {
+        capture_resume(ex);
+        H.traced = H.in_light = H.sky_in = 0;
+        H.ch_ready = 0, H.ch_light = VK_NULL_HANDLE;
+        H.lvis_n = 0;
+    }
     if (!H.frame_started) {
+        if (H.cap_kept) H.cap_resumed++;   // the A/B run's old way
         // First G-buffer pass of the frame (outside render pass): zero XFB capture buffer & stats
         VkProfSpan p_clr = vk_prof_begin(ex->cb, PROF_RT_XFB_CLEAR);
         mem_barrier(ex->cb,
@@ -1004,8 +1185,9 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
 
     // Phase 10B: one RtDrawMeta record per draw, indexed by the material id the compactor stores in the triangle
     // metadata. Only a draw whose material texture could be registered gets a slot; every other draw stays solid.
-    if (vk_rt_mat_meta_ptr(H.frame_idx & 3u)) {
-        RtDrawMeta *m = (RtDrawMeta *)vk_rt_mat_meta_ptr(H.frame_idx & 3u) + (H.frame_draws & (RT_MAT_META_MAX - 1u));
+    RtDrawMeta *recs = (RtDrawMeta *)vk_rt_mat_meta_ptr(H.frame_idx % RT_MAT_META_RING);
+    if (recs) {
+        RtDrawMeta *m = recs + (H.frame_draws & (RT_MAT_META_MAX - 1u));
         m->tex_slot = 0xFFFFFFFFu;
         m->flags = 0;
         m->alpha_cut = 0.5f;
@@ -1093,20 +1275,40 @@ static int sky_traced_for(const HwrtSnap *s) {
 static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     const HwrtSnap s = *sp;
     VkCtx *c = vk_ctx();
-    if (!c || !H.ok || !H.frame_started) return 0;
+    trail_put(H.frame_started ? 'T' : 't', j->scene.width, j->scene.height, (uint64_t)(uintptr_t)j->depth.image);
+    if (!c || !H.ok || !H.frame_started) {
+        if (!H.w_traces) H.w_why = "no G-buffer pass was captured";
+        return 0;
+    }
     H.frame_started = 0;
+    if (H.cap_kept && H.cap_resume_logs < 8u) {
+        H.cap_resume_logs++;
+        rt_log("vk_hwrt: the game lit frame %llu again after drawing more of it: the second trace holds %u triangles in "
+               "%u draws", (unsigned long long)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), H.tri_cursor,
+               H.frame_draws);
+    }
+    H.cap_kept = 0;
 
     uint32_t raw_tris = H.tri_cursor;
     if (raw_tris > HWRT_MAX_XFB_TRIS) raw_tris = HWRT_MAX_XFB_TRIS;
-    if (!raw_tris) return 0;
+    if (!raw_tris) {
+        H.w_why = "nothing was captured";
+        return 0;
+    }
     uint32_t build_tris = raw_tris > HWRT_MAX_BLAS_TRIS ? HWRT_MAX_BLAS_TRIS : raw_tris;
 
     uint32_t W = j->scene.width, Hh = j->scene.height;
-    if (!ensure_raw_img(c, W, Hh)) return 0;
+    if (!ensure_raw_img(c, W, Hh)) {
+        H.w_why = "no image for the signal";
+        return 0;
+    }
 
     VkImageView depth_view = vk_exec_target_view(j->depth.img, VK_FORMAT_R32_SFLOAT, VK_IMAGE_VIEW_TYPE_2D,
                                                  VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
-    if (!depth_view) return 0;
+    if (!depth_view) {
+        H.w_why = "no view of the depth";
+        return 0;
+    }
     VkImageView alb_view = j->albedo.img ? vk_exec_target_view(j->albedo.img, j->albedo.format, VK_IMAGE_VIEW_TYPE_2D,
                                                                VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0) : VK_NULL_HANDLE;
     // Phase 10C: this frame's full-res camera motion vectors, independent of any upscaler.
@@ -1120,6 +1322,10 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     if (H.readback_ptr) {
         vmaInvalidateAllocation(c->vma, H.readback_alloc, 0, HWRT_STATS_BYTES);
         memcpy(prev_stats, H.readback_ptr, HWRT_STATS_BYTES);
+        watch_counts(prev_stats[0]);
+        // The record is copied out twice a frame, before the temporal pass and after it; the first copy has none of its
+        // counts, not even the pixels it reprojected (12)
+        if (H.hist_valid_frame && prev_stats[12]) watch_hits(prev_stats[17], prev_stats[18], prev_stats[0]);
         memcpy(H.probe_stats, prev_stats + RT_PROBE_STATS_OFF / 4, sizeof H.probe_stats);
         // The camera's own share of the sky (hwrt_trace.comp main: slot 16 is 1 + the open rays of 64), smoothed
         // over about a quarter of a second: 64 rays a frame are a coarse count, and the ambient light must not
@@ -1240,10 +1446,10 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     // 3. Update persistent world-space static cell cache (<=1 cell/frame) + build multi-instance world TLAS
     uint32_t active_cells = 0, baked_cells = 0;
     // The cell bake reads the material table and the heap, as the trace does further down
-    vk_rt_mat_meta_flush(H.frame_idx & 3u);
+    vk_rt_mat_meta_flush(H.frame_idx % RT_MAT_META_RING);
     vk_rt_mat_dummy_prime(cb);
     const RtLiveTris live = {H.rt_vert_buf, H.tri_meta_buf, H.rt_uv_buf, build_tris,
-                             (H.frame_idx & 3u) * RT_MAT_META_MAX};
+                             (H.frame_idx % RT_MAT_META_RING) * RT_MAT_META_MAX};
     vk_rt_scene_update_and_build(cb, cam, &live, H.blas_addr, H.scratch_addr, s.static_cache,
                                  &active_cells, &baked_cells);
 
@@ -1278,6 +1484,10 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         }
     }
 
+    if ((H.frame_idx % 600u) == 30u && H.cap_resumed) {
+        rt_log("vk_hwrt: %u frames went on capturing after their first trace", H.cap_resumed);
+        H.cap_resumed = 0;
+    }
     if ((H.frame_idx % 600u) == 30u)
         rt_log("vk_hwrt: casters %s: cascade draws %u/%u/%u/%u, tris %u/%u/%u/%u, half-width %.0f/%.0f/%.0f/%.0f m, "
                "refused %u, table full %u; slices %u; xfb %u of %u tris, asked for %llu/%llu/%llu by the camera passes "
@@ -1365,11 +1575,13 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         // albedo bit is what makes the probe fall back to the primary pixel instead of sampling a depth view as colour.
         // Bit 2 asks for the sky visibility, with its rays' reach in metres above it.
         (float)((s.gi ? 1 : 0) | (alb_view ? 2 : 0) | (sky_trace ? 4 | HWRT_SKY_REACH_M << 3 : 0)),
-        (float)((H.frame_idx & 3u) * RT_MAT_META_MAX),
+        (float)((H.frame_idx % RT_MAT_META_RING) * RT_MAT_META_MAX),
         j->fr.znear, active_cells ? 1.0f : 0.0f, s.cover_casts ? 1.0f : 0.0f, (float)n_lights};
     memcpy(tr_pc + 36, lpos, sizeof lpos);
+    H.cap_kept = 1;
+    H.w_traces++;
     H.tr_tris = build_tris, H.tr_cells = active_cells != 0, H.tr_depth = depth_view, H.tr_alb = alb_view;
-    H.tr_rec_base = (float)((H.frame_idx & 3u) * RT_MAT_META_MAX);
+    H.tr_rec_base = (float)((H.frame_idx % RT_MAT_META_RING) * RT_MAT_META_MAX);
     H.frame_idx++;
     vkCmdPushConstants(cb, H.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tr_pc, tr_pc);
     vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
@@ -1437,7 +1649,8 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         // because the positions are thousands of metres from the origin and the difference between two frames is
         // what matters; the shader then never handles a world position. (An earlier version uploaded the rows of R
         // where the shader expected R^T, which threw every history sample off the screen or onto another surface.)
-        float *cbuf = (float *)H.cam_ptr;
+        const VkDeviceSize cam_off = (VkDeviceSize)(H.frame_idx % CAM_RING) * CAM_STRIDE;
+        float *cbuf = (float *)((uint8_t *)H.cam_ptr + cam_off);
         const float *cv = cam->view, *pv = H.have_prev_cam ? H.prev_rows : cam->view;
         double pos[3];
         for (int r = 0; r < 3; r++)
@@ -1453,7 +1666,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         cbuf[13] = H.have_prev_cam ? H.prev_py : j->pc[1];
         cbuf[14] = j->pc[0];
         cbuf[15] = j->pc[1];
-        vmaFlushAllocation(c->vma, H.cam_alloc, 0, 128);
+        vmaFlushAllocation(c->vma, H.cam_alloc, cam_off, 128);
 
         // The history must SURVIVE between frames. Transitioning from UNDEFINED declares the previous contents
         // irrelevant, discarding everything the pass accumulated - the one thing a temporal filter cannot
@@ -1477,7 +1690,7 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
             {VK_NULL_HANDLE, H.hist_view[wr], VK_IMAGE_LAYOUT_GENERAL}};
         VkDescriptorImageInfo ii_alb = {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL};
         VkDescriptorBufferInfo bi_tstats = {H.stats_buf, 0, HWRT_STATS_BYTES};
-        VkDescriptorBufferInfo bi_cam = {H.cam_buf, 0, 128};
+        VkDescriptorBufferInfo bi_cam = {H.cam_buf, cam_off, 128};
         VkWriteDescriptorSet w_t[8] = {
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
              .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_t[0]},
@@ -1877,6 +2090,7 @@ typedef struct {
     float vrow[12], proj[4], sun[4], size[4], alpha[4], flags[4], fade[4], sm[64];
 } CharUbo;
 typedef char char_ubo_size_check[(sizeof(CharUbo) == 400u) ? 1 : -1];
+#define CHAR_UBO_RING   8u     // as RT_MAT_META_RING
 #define CHAR_UBO_STRIDE 512u   // over every device's alignment of a uniform block's offset (256 at most)
 enum { CHAR_RAW, CHAR_COPY, CHAR_RES, CHAR_IMGS };   // the trace's output, the lighting target's copy, the filtered signal
 
@@ -1938,7 +2152,7 @@ static int char_init(VkCtx *c) {
                                      .pSetLayouts = &H.dsl_ch[1], .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
     if (vkCreatePipelineLayout(c->device, &lt, NULL, &H.l_ch[0]) != VK_SUCCESS ||
         vkCreatePipelineLayout(c->device, &lf, NULL, &H.l_ch[1]) != VK_SUCCESS) return 0;
-    if (!make_buf(c, 4 * CHAR_UBO_STRIDE, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
+    if (!make_buf(c, CHAR_UBO_RING * CHAR_UBO_STRIDE, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
                   VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT, &H.ch_ubo,
                   &H.ch_ubo_alloc, &H.ch_ubo_ptr) || !H.ch_ubo_ptr) return 0;
     // One texel in the place of the game's shadow cascades on a frame that has none
@@ -2013,7 +2227,7 @@ static void char_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int li
                  .fade = {18.0f, 28.0f, s->cover_casts ? 1.0f : 0.0f}};
     memcpy(u.vrow, cam->view, sizeof u.vrow);
     memcpy(u.sm, j->fr.shadow_m, sizeof u.sm);
-    const uint32_t off = (H.frame_idx & 3u) * CHAR_UBO_STRIDE;
+    const uint32_t off = (H.frame_idx % CHAR_UBO_RING) * CHAR_UBO_STRIDE;
     memcpy((uint8_t *)H.ch_ubo_ptr + off, &u, sizeof u);
     vmaFlushAllocation(c->vma, H.ch_ubo_alloc, off, sizeof u);
 

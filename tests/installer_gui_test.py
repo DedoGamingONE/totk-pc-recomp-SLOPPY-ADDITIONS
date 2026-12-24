@@ -645,6 +645,15 @@ class SmallScreenTest(unittest.TestCase):
         app.poll()
         start_game.assert_called_once()
         create.assert_not_called()
+        # but not when a mod's code was left out: the last page says so and has the button that starts the game
+        start_game.reset_mock()
+        app.model.warnings.append(('warn.plugins_skipped', {'log': 'x.log'}))
+        app.process = SimpleNamespace(lines=queue.Queue(), poll=lambda: 0)
+        app.poll()
+        start_game.assert_not_called()
+        create.assert_not_called()
+        self.assertEqual(app.screen, 'finish')
+        self.assertIn('x.log', app.finish_text.cget('text'))
 
     @unittest.skipUnless(os.name == 'nt' or sys.platform == 'linux', 'Windows or Linux shortcuts')
     @unittest.mock.patch('installer.gui.messagebox.showwarning')

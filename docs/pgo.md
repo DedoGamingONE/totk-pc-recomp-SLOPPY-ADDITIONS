@@ -33,6 +33,10 @@ floating-point helpers left a profile with a fifth of its weight and 2% of its g
 - After a change to `runtime/cpu.h`, `runtime/simd.h` or `runtime/simd_fp.h`.
 - Before a release whose `make_release.py` run warns about a profile.
 
+`FN_ENTER_OFF` in `runtime/cpu.h` keeps the 1.2.1 profile valid: that profile was trained with a check at every
+function's entry which the lifted code no longer has. After the next retrain of 1.2.1 the macro may be empty, if it is
+emptied before the instrumented build.
+
 Train both versions from the same commit, from a clean `recomp/`.
 
 ## Train

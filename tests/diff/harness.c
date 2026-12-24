@@ -14,7 +14,7 @@
 
 #include "cpu.h"
 
-extern GuestFn tests[];
+extern LiftedFn tests[];
 extern int ntests;
 
 #define BUF 0x7200000000ull
@@ -58,7 +58,8 @@ static void rt_stub(Cpu *c, uint64_t target) {
     slot[1] = h;
 }
 
-void rt_dispatch(Cpu *c) {
+void RT_LIFTED rt_dispatch(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     if (g_stubs) rt_stub(c, c->pc);
 }
 void rt_stub_call(Cpu *c, uint64_t target) { rt_stub(c, target); }
@@ -144,7 +145,7 @@ int main(int argc, char **argv) {
         c.excl_addr = ~0ull;
         g_stubs = (int)in.stubs;
         g_stub_h = 0;
-        tests[in.k](&c);
+        tests[in.k](CPUB(&c));
         memcpy(out.x, c.x, sizeof out.x);
         out.sp = c.sp;
         out.nzcv = c.nzcv & 0xf0000000ull;

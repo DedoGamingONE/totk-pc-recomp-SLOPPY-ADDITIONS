@@ -24,6 +24,7 @@
 #include "host.h"
 #include "movement.h"
 #include "native_cheats.h"
+#include "player_cheats.h"
 
 typedef struct {
     const char *name;      // the switch as the log names it
@@ -77,6 +78,11 @@ static NativeCheat g_cheats[] = {
     {"no Zonai spawn limit", "TOTK_CHEAT_ZONAI_LIMIT", "native_zonai_limit", "main+0xC6A3CC", "main+0x1C0BA70", "remove 21 zonai device spawn limit"},
     {"instant Blood Moon", "TOTK_CHEAT_BLOOD_MOON", "native_blood_moon", "main+0x280A5D8", "main+0x1FD39CC", "instant bloodmoon"},
     {"zero shield-surf friction", "TOTK_CHEAT_SHIELD_SURF", "native_shield_surf", "main+0x1D81A68", "main+0x240CBF8", NULL},
+    {"Majora's Mask everywhere", "TOTK_CHEAT_MASK", "native_mask", "main+0xAD9AD4, 0xAD9ADC + 10 mask-list walks",
+     "main+0x48ED64, 0x48ED6C + 10 mask-list walks", NULL},
+    {"infinite fairies", "TOTK_CHEAT_FAIRIES", "native_fairies", "main+0x1701718", "main+0x1CD7FD0", NULL},
+    {"no fairy revive", "TOTK_CHEAT_NO_FAIRY", "native_no_fairy", "main+0xE48134", "main+0x1D0BF34", NULL},
+    {"infinite arrow materials", "TOTK_CHEAT_ARROW_MATERIALS", "native_arrow_materials", "main+0x1736C68, 0x17370B4, 0x16CE76C and 0x16CE8DC", "main+0x1D1FA58, 0x1D1FFD4 and 0x1C95A2C", NULL},
 };
 enum { NCHEATS = (int)(sizeof g_cheats / sizeof *g_cheats) };
 static unsigned seen;   // cfg_version of the last frame this table was read
@@ -88,10 +94,6 @@ static const char *where_of(const NativeCheat *c) { return RT_V143 && c->where14
 // ---- the multi-value switches (M5): one setting with a list of values, one patch set per value, none for Off. The
 // Cheats tab draws the row as a selector (option_rows.h opt_choice_text); this module switches the set the value names,
 // so the variants of one effect cannot be on together.
-static const char *const g_damage_values[] = {"0", "2", "4", "10", "30"};
-static const char *const g_damage_names[] = {"Off", "2x", "4x", "10x", "30x"};
-static const char *const g_damage_sets[] = {NULL, "native_damage_2", "native_damage_4", "native_damage_10",
-                                            "native_damage_30"};
 static const char *const g_pickup_values[] = {"0", "2", "4", "8"};
 static const char *const g_pickup_names[] = {"Off", "2x", "4x", "8x"};
 static const char *const g_pickup_sets[] = {NULL, "native_pickup_2", "native_pickup_4", "native_pickup_8"};
@@ -120,9 +122,6 @@ typedef struct {
 } NativeCheatChoice;
 
 static NativeCheatChoice g_choices[] = {
-    {"damage multiplier", "TOTK_CHEAT_DAMAGE", g_damage_values, g_damage_names, g_damage_sets, 5,
-     "main+0x9FA138 and 0x9FA174", "damage multiplier*",
-     .where143 = "main+0x335C40 and 0x335CA0"},
     {"item pickup multiplier", "TOTK_CHEAT_PICKUP", g_pickup_values, g_pickup_names, g_pickup_sets, 4,
      "main+0x162A408", "item pickup multiplier*",
      .where143 = "main+0x209E6FC"},
@@ -208,7 +207,7 @@ int native_cheats_hides(const char *name) {
         if (g_cheats[i].index >= 0 && name_matches(core, g_cheats[i].mod_match)) return 1;
     for (int i = 0; i < NCHOICES; i++)
         if (g_choices[i].on > 0 && name_matches(core, g_choices[i].mod_match)) return 1;
-    return 0;
+    return player_cheats_damage_on() && name_matches(core, "damage multiplier*");   // the damage dealt slider
 }
 
 static void log_switch(const NativeCheat *c, int on) {
@@ -223,6 +222,7 @@ static void log_switch(const NativeCheat *c, int on) {
 
 void native_cheats_init(void) {
     movement_init();   // before the search for duplicate mod cheats below
+    player_cheats_init();
     int live = 0;
     for (int i = 0; i < NCHEATS; i++) {
         NativeCheat *c = &g_cheats[i];
@@ -343,6 +343,7 @@ void native_cheats_set(int i, int on) {
 // A setting changed outside the menu: the frame poll reads the table again when its version moves.
 void native_cheats_frame(void) {
     movement_frame();
+    player_cheats_frame();
     unsigned version = cfg_version();
     if (version == seen) return;
     seen = version;

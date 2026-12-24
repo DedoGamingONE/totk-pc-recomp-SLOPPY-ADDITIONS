@@ -59,6 +59,12 @@ typedef struct VkSceneCam {
 
 // Current frame's world-space camera & sun snapshot (valid during vk_scene_exec / RT passes).
 const VkSceneCam *vk_scene_camera(void);
+// The same for the overlay's thread: a copy, kept up while it is asked for. 0 when the game drew no scene in the last
+// moment (the map, a loading screen).
+#ifdef __cplusplus
+extern "C"   // ui/game_hud.cpp
+#endif
+int vk_scene_camera_share(VkSceneCam *out);
 
 // Shared 5-level R32F Hi-Z depth pyramid built on demand from the G-buffer linear depth target.
 // Returns full-mip sampled view (levels 0..4) or VK_NULL_HANDLE if unavailable.

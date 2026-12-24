@@ -72,7 +72,9 @@ core 15 times a second and about 20 MB of memory, so turn it on while you look f
 zip stays under 10 MB, the upload limit of a Discord message: the video's quality follows the scene, and when a
 detailed scene still runs over, the report keeps the newest seconds that fit.
 
-The text files have your Windows user name and computer name replaced by `<user>` and `<computer>`. A report holds no
+In the text files the game folder, your home folder, user name and computer name, key files, 32-digit hex values (the
+length of a Switch key) and e-mail addresses are replaced by `<install>`, `<home>`, `<user>`, `<computer>`, `<keys>`,
+`<hex32>` and `<email>`, as in the Companion's report. A report holds no
 keys, saves or game files; the video and the screenshot show the game as you saw it.
 
 ## Choosing the GPU
