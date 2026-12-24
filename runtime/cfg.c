@@ -46,6 +46,7 @@ static const char *const known[] = {
     "ADDR_REPORT",
     "AI_TURN_FIX",
     "AMIIBO_DIR",
+    "ANIM_SITES",
     "ANISO",
     "ANV_VS_BARRIER",
     "APP_POOL",
@@ -1895,6 +1896,7 @@ static const CfgMeta metas[] = {
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
     {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
+    {"ANIM_SITES", "0", "0|1", LIVE},        // switched by actor_walk.c when an actor first walks along a path
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
     {"INV_CAM_TRANSITION_MS", "350", "0..2000", LIVE},

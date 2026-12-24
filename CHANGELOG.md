@@ -132,7 +132,8 @@ The latest setup includes the features below. Each dated entry records what chan
   turn a whole path about its root point, bring a saved one to where you stand, and keep the camera on that point or on
   Link. A line in the world and a time bar show the path; both start off. Your saved paths load and play as before.
 - **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
-  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
+  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. They walk
+  or run in step with it and go back to their own animation at the end; kinds without a walking animation glide. Up to
   eight at once (*F1 › Camera › Camera paths › Actors on a path*).
 - **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as

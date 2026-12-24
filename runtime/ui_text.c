@@ -1682,6 +1682,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ACTOR_CENTRE] = "In the middle of the picture",
     [UI_MENU_ACTOR_GROUND] = "Stay on the ground",
     [UI_MENU_ACTOR_GROUND_DESC] = "On: the actor travels on the floor below the path. Off: at the path's own height.",
+    [UI_MENU_ACTOR_WALK] = "Walk along",
+    [UI_MENU_ACTOR_WALK_DESC] = "On: the actor walks or runs in step with the path's speed. Off: they glide in the pose they have. "
+        "Actors without a walking animation always glide.",
     [UI_MENU_ACTOR_GIVE] = "Give this path to the actor",
     [UI_MENU_ACTOR_GIVE_DESC] = "The actor keeps a copy of the camera path as it is now and travels along it whenever a "
         "camera path plays. Then clear the path and record the camera's own. Up to 8 actors.",
