@@ -56,6 +56,8 @@ def main():
     defaults = menu_map.defaults()
     labels = menu_map.english_labels()
     for tab, items in menu_map.tabs(menu_map.MENU.read_text(encoding="utf-8")):
+        if tab in menu_map.HIDDEN_TABS:
+            continue
         slug = menu_map.slug(menu_map.menu_label(labels, tab))
         image = f"images/tabs/{slug}.png"
         if not (ROOT / "docs" / image).is_file() or f"]({image})" not in gallery:

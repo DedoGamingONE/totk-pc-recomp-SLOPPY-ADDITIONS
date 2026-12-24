@@ -649,7 +649,7 @@ static void check_modules(const RtModule *mods, int n) {
         uint64_t bad = 0, bad_neg = 0;
         for (uint64_t k = 0; k < m->count; k++) {
             uint64_t a = m->addrs[k];
-            if (rt_dispatch_lookup(a) != m->fns[k] && bad++ < 5)
+            if (rt_dispatch_lookup(a) != (const void *)m->fns[k] && bad++ < 5)
                 printf("  FAIL: %s_fn_addrs[%llu] %#llx does not dispatch to its function\n", m->name,
                        (unsigned long long)k, (unsigned long long)a);
             int next_is_start = k + 1 < m->count && m->addrs[k + 1] == a + 4;
@@ -907,6 +907,11 @@ int main(int argc, char **argv) {
     }
     if (cfg.shot && !cfg.seconds) return usage(argv[0]);
     if (cfg.seconds && mode) return usage(argv[0]);
+#ifdef _WIN32
+    // Only now do we know which ExeFS to use. A collision can still restart us before the loading window,
+    // log rotation, play time and shader prewarm start. Probes must not need the game's rtld.
+    if (!mode || cfg.plugin_init || !strcmp(mode, "--boot")) plugins_reserve_rtld();
+#endif
     if (!mode) {   // the loading window (loadwin.c), with the lines logged so far
         size_t early_n = g_log_early_n < sizeof g_log_early ? g_log_early_n : sizeof g_log_early;
         lw_start(g_log_early, early_n);

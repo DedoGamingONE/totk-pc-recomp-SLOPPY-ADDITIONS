@@ -77,7 +77,7 @@ typedef struct {
     // that go into the sunlight term before the lighting composite (VK_JOB_SCENE_SUN, vk_scene.c). The chunk that
     // holds the op records it.
     enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE,
-           VK_JOB_SCENE_LATE, VK_JOB_SCENE_SUN };
+           VK_JOB_SCENE_LATE, VK_JOB_SCENE_SUN, VK_JOB_ENV_COLOR };
 typedef struct VkExecJob {
     const void *op;                      // vk_exec.c: the op it precedes in a scanned submission
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
@@ -110,6 +110,10 @@ typedef struct VkExecJob {
     float pc[16];                        // the march's push constants
     float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
     uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
+    uint64_t at;                         // env_color: the environment block's address (vk_skycolor.c), sky_cube the cube;
+    uint8_t phase;                       // phase: they are changed (1) or put back (2)
+    uint8_t gamelights;                  // scene_late: the game's lamps of this frame (vk_gamelights.c vk_gamelights_plan)
+    uint8_t part;                        // scene_late, DLSS: the slot of this frame's particles (vk_particles.c), 0: none
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).
@@ -224,7 +228,7 @@ typedef struct VkExec {
     uint8_t bmerge, pass_storage, pass_merged;
     const void *bm_vs;                   // merge_guard's memo: vertex shader, texture bind serial, pass serial, answer
     uint32_t bm_serial, bm_pass, bm_hit;
-    uint32_t tex_serial, pass_serial;    // bumped by every texture or image bind and pass begin
+    uint32_t tex_serial, fs_tex_serial, pass_serial;    // bumped by texture/image binds, FS texture binds and pass begin
     // TOTK_BIND_INC (vk_exec_draw.c): the slots the bind ops changed since this context's last prepared draw, cleared
     // by that draw; vk_exec_draw_new_cb and copy_state set every bit. pipe_gen: bumped by every write that changes
     // pipe (the state object and vertex input binds, OP_DEPTH_CLAMP, OP_RASTER_DISCARD, the target formats of
@@ -319,9 +323,9 @@ void vk_hdr_draw(VkExec *ex, const VkPipeInfo *info);
 // Scissor 0 clipped to the render area of the open pass; extent 0: nothing to draw.
 VkRect2D vk_exec_scissor(const VkExec *ex);
 void vk_exec_noatt_dims(const VkExec *ex, uint32_t *w, uint32_t *h);   // pass size when no attachment is set
-// 1: every target of the current pass (any 1: at least one, and not only the depth target while a colour target is
-// rendered for the first time) was rendered in the previous presented frame (per-frame targets); 0 otherwise, or when
-// the pass has none.
+// Normally every target must have been rendered last frame to skip a pending draw. With any, one suffices.
+// A recent depth alone cannot qualify new colour targets or, with pipe_icon_wait, square D32 passes
+// with two or more colour targets.
 int vk_exec_targets_recent(VkExec *ex, int any);
 // The current pass's targets with their formats, extents and the frames they were last rendered in (diagnostics).
 void vk_exec_targets_describe(VkExec *ex, char *buf, size_t cap);

@@ -31,6 +31,7 @@
 #include "nvn_hmap.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "coop_core.h"
 #include "platform/platform.h"
 #include "vk_dlaa.h"
 #include "vk_scene.h"
@@ -2033,14 +2034,21 @@ static VkDescriptorBufferInfo c0_info(VkExec *ex, int st) {
     int k = st == NVN_STAGE_VS ? 0 : st == NVN_STAGE_FS ? 1 : 2;
     // vk_c0_fill reads the storage slots, and the uniform slots and dispatch size for compute or the base instance for
     // graphics: equal inputs give the same bank, so neither the fill nor the 2 KiB compare is needed.
-    typeof(D->B.c0_in[0]) in;
-    memset(&in, 0, sizeof in);
-    memcpy(in.ssbo, ex->ssbo[st], sizeof in.ssbo);
-    if (st == NVN_STAGE_CS) memcpy(in.ubo, ex->ubo[st], sizeof in.ubo), memcpy(in.dim, D->c0_dim, sizeof in.dim);
-    else in.binst = D->c0_binst;
-    if (D->B.c0_valid[k] && MX_EQ(&in, &D->B.c0_in[k], sizeof in))
-        return (VkDescriptorBufferInfo){D->B.c0_buf[k], D->B.c0_off[k], VK_C0_BYTES};
-    D->B.c0_in[k] = in;
+    if (st == NVN_STAGE_VS || st == NVN_STAGE_FS) {
+        if (D->B.c0_valid[k] && D->B.c0_in[k].binst == D->c0_binst &&
+            MX_EQ(D->B.c0_in[k].ssbo, ex->ssbo[st], sizeof D->B.c0_in[k].ssbo))
+            return (VkDescriptorBufferInfo){D->B.c0_buf[k], D->B.c0_off[k], VK_C0_BYTES};
+        MX_CPY(D->B.c0_in[k].ssbo, ex->ssbo[st], sizeof D->B.c0_in[k].ssbo);
+        D->B.c0_in[k].binst = D->c0_binst;
+    } else {
+        typeof(D->B.c0_in[0]) in;
+        memset(&in, 0, sizeof in);
+        memcpy(in.ssbo, ex->ssbo[st], sizeof in.ssbo);
+        memcpy(in.ubo, ex->ubo[st], sizeof in.ubo), memcpy(in.dim, D->c0_dim, sizeof in.dim);
+        if (D->B.c0_valid[k] && MX_EQ(&in, &D->B.c0_in[k], sizeof in))
+            return (VkDescriptorBufferInfo){D->B.c0_buf[k], D->B.c0_off[k], VK_C0_BYTES};
+        D->B.c0_in[k] = in;
+    }
     uint8_t tmp[VK_C0_BYTES];
     vk_c0_fill(tmp, st, ex->ssbo[st], ex->ubo[st], D->c0_dim, D->c0_binst);
     if (!D->B.c0_valid[k] || MX_NE(tmp, D->B.c0[k], VK_C0_BYTES)) {
@@ -2233,6 +2241,9 @@ static void upd_note(VkExec *ex, const p_update_ub *u) {
 }
 
 // 1 when an update of this submission supplied [a, a+n).
+static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n);
+// coop_core.h: the same for coop_view.c
+int vk_exec_upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) { return upd_read(ex, a, out, n); }
 static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) {
     VkExecDraw *D = ex->draw;
     const VkExecUpd *u = ex->upd;   // a chunk: the scan's list of the submission, of which upd_n precede this op
@@ -2464,7 +2475,7 @@ static int fs_textures(const VkExecDraw *D, const GfxShader *fs, const GfxShader
 
 static uint32_t feedback_scan(VkExec *ex, const GfxShader *fs) {
     VkExecDraw *D = ex->draw;
-    if (ex->fb_fs == fs && ex->fb_serial == ex->tex_serial && ex->fb_pass == ex->pass_serial) return ex->fb_sampled;
+    if (ex->fb_fs == fs && ex->fb_serial == ex->fs_tex_serial && ex->fb_pass == ex->pass_serial) return ex->fb_sampled;
     // TOTK_BIND_INC: the memo holds the last prepared draw's scan (BL.fb_ok) of this shader in this pass, and since then
     // no op changed a fragment texture slot the shader reads (the pipeline's BiMask.ftex) and no slot was registered:
     // a texture bind elsewhere (tex_serial) no longer forces the scan.
@@ -2474,7 +2485,7 @@ static uint32_t feedback_scan(VkExec *ex, const GfxShader *fs) {
         const BiMask *bm = &rs_list(ex, D->BL.info)->m;
         keep = !(ex->dirt.tex[NVN_STAGE_FS][0] & bm->ftex[0]) && !(ex->dirt.tex[NVN_STAGE_FS][1] & bm->ftex[1]);
         if (keep && bim == 1) {
-            ex->fb_serial = ex->tex_serial;
+            ex->fb_serial = ex->fs_tex_serial;
             return ex->fb_sampled;
         }
     }
@@ -2497,7 +2508,7 @@ static uint32_t feedback_scan(VkExec *ex, const GfxShader *fs) {
         if (locked) vk_texture_unlock(), locked = 0;
         FKS.delta++;
         if (fk == 1) {
-            ex->fb_fs = fs, ex->fb_serial = ex->tex_serial, ex->fb_pass = ex->pass_serial, ex->fb_sampled = fk_m;
+            ex->fb_fs = fs, ex->fb_serial = ex->fs_tex_serial, ex->fb_pass = ex->pass_serial, ex->fb_sampled = fk_m;
             return fk_m;
         }
         fk_hit = 1;
@@ -2541,7 +2552,7 @@ static uint32_t feedback_scan(VkExec *ex, const GfxShader *fs) {
                    (unsigned long long)FKS.delta, (unsigned long long)FKS.looked, (unsigned long long)FKS.checked,
                    (unsigned long long)FKS.differ);
     }
-    ex->fb_fs = fs, ex->fb_serial = ex->tex_serial, ex->fb_pass = ex->pass_serial, ex->fb_sampled = m;
+    ex->fb_fs = fs, ex->fb_serial = ex->fs_tex_serial, ex->fb_pass = ex->pass_serial, ex->fb_sampled = m;
     return m;
 }
 
@@ -2798,10 +2809,25 @@ static FeedbackCopy *feedback_copy_get(VkExec *ex, const VkTexImage *src) {
     return best;
 }
 
-static uint32_t feedback_snapshot(VkExec *ex, const GfxShader *fs, uint32_t mask) {
-    if (!mask) return 0;
+static int feedback_copy_mode(void) {
     static int on = -1;
     if (on < 0) on = cfg_int("TOTK_FEEDBACK_R32_COPY");
+    return on;
+}
+
+// Whether feedback_snapshot could act on a draw of the current pass: a cheap test before the texture scan. The debug
+// counters cover every pass.
+static int feedback_snapshot_possible(const VkExec *ex) {
+    if (!feedback_copy_mode()) return 0;
+    if (feedback_debug()) return 1;
+    for (uint32_t i = 0; i < ex->pass_ncolor; i++)
+        if (ex->color[i].img && ex->color[i].img->format == VK_FORMAT_R32_SFLOAT) return 1;
+    return 0;
+}
+
+static uint32_t feedback_snapshot(VkExec *ex, const GfxShader *fs, uint32_t mask) {
+    if (!mask) return 0;
+    int on = feedback_copy_mode();
     if (!on) return 0;
     VkPipeState s = ex->pipe;
     s.fs = fs;
@@ -2895,6 +2921,9 @@ static uint32_t feedback_prepare(VkExec *ex, const GfxShader *fs) {
     }
     int mode = vk_ctx()->feedback;
     if (mode == VK_FEEDBACK_OFF || !fs || !ex->in_pass) return 0;
+    // No attachment written since the last barrier and none in the feedback layout: the scan can only matter to the
+    // snapshot, which a draw that reads and writes its own linear depth needs even as the first writer after a barrier.
+    if (!ex->fb_dirty && !ex->fbl_mask && !(snap && feedback_snapshot_possible(ex))) return 0;
     uint32_t m = feedback_scan(ex, fs);
     if (snap) m &= ~feedback_snapshot(ex, fs, m);
     uint32_t d = m & ex->fb_dirty;
@@ -5414,7 +5443,11 @@ static void bind_resources(VkExec *ex, const VkPipeInfo *info, const uint64_t *b
     for (uint32_t k = 0; k < n_sets; k++) {
         uint32_t s = set1_first ? 1 - k : k, i0 = lo[s], i1 = hi[s];
         const VkDescSlot *ds = &d[d0[s]];
-        uint32_t dbytes = (uint32_t)(((s + 1 < n_sets ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
+        // The set's descriptors end where the next set's begin. A guard: the build loop never comes to the start of an
+        // empty set 1, so set 0 then runs to the last descriptor. Ended at that unset start it would have no bytes, and
+        // a changed set 0 would pass for the one bound before. No draw of the game was seen to need it.
+        int next = s + 1 < n_sets && hi[s + 1] > lo[s + 1];
+        uint32_t dbytes = (uint32_t)(((next ? d0[s + 1] : nd) - d0[s]) * sizeof *d);
         if (s && i1 == i0) {               // no fragment stage: set 1 is empty and unused
             if (set1_first) {              // bound only to drop the layer's push set (comment above)
                 VkDescriptorSet set = alloc_set(ex, info->set_layout1);
@@ -5720,8 +5753,9 @@ static void bind_vertex_buffers(VkExec *ex) {
 //   that was not counts as one-shot and waits.
 // any (1): also draws in a pass with at least one target rendered in the previous frame (a per-frame depth
 //   buffer or g-buffer with a colour target the frame before did not use: half-resolution effect buffers in fights).
-//   Passes with none (volumes, LUTs, shadow layers seen for the first time) still wait, and so do passes whose only
-//   recent target is the depth buffer while a colour target is rendered for the first time (item icon captures).
+//   Passes with none (volumes, LUTs, shadow layers seen for the first time) still wait. A recent depth buffer
+//   alone does not qualify new colour targets or, with pipe_icon_wait, square D32 passes with two or more
+//   colour targets (including item captures, see vk_exec.c vk_exec_targets_recent).
 // fullscreen (2, default): as any, and full-screen draws into such passes are skipped instead of waiting from their
 //   budget. A full-screen pass whose stage libraries are cold in the driver cache took 86 ms on average (up to 194 ms)
 //   in a fight on an RX 9070: three frames in a row each spent the 50 ms budget, and some of the draws were skipped
@@ -6467,7 +6501,7 @@ static void bi_done(VkExec *ex, const VkPipeInfo *info, const VkPipeState *s, co
     L->vmask = D->B.vmask, L->vgen = D->B.vgen;
     L->vused = vb_used_on() && D->B.st_valid ? D->B.vmask : VK_PIPE_ALL_BINDINGS;
     L->sm_ok = (uint8_t)(D->SM.valid && D->SM.vs == s->vs && D->SM.fs == s->fs && D->SM.k.prog == ex->prog);
-    L->fb_ok = (uint8_t)(s->fs && ex->fb_fs == s->fs && ex->fb_serial == ex->tex_serial && ex->fb_pass == ex->pass_serial);
+    L->fb_ok = (uint8_t)(s->fs && ex->fb_fs == s->fs && ex->fb_serial == ex->fs_tex_serial && ex->fb_pass == ex->pass_serial);
     memset(&ex->dirt, 0, sizeof ex->dirt);
     D->B.bi_valid = 1;
 }
@@ -6741,8 +6775,11 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
         if (ex->in_pass && (w > ex->pass_w || h > ex->pass_h)) vk_exec_pass_end(ex);
         if (!ex->in_pass) ex->rt_resolved = 0;
     }
-    if (!ex->in_pass) ex->dirty |= VK_EXEC_DIRTY_VIEWPORT | VK_EXEC_DIRTY_SCISSOR;
-    vk_exec_pass_begin(ex);
+    if (!ex->in_pass) {
+        ex->dirty |= VK_EXEC_DIRTY_VIEWPORT | VK_EXEC_DIRTY_SCISSOR;
+        vk_exec_pass_begin(ex);
+    }
+    coop_view_draw(ex);   // co-op: the game's camera of the frame (coop_view.c)
     if (vk_dlaa_fg_on) vk_dlaa_hud(ex);   // frame generation: the picture before the HUD's first draw (vk_dlaa.c)
     VkRect2D sc = vk_exec_scissor(ex);
     if (!sc.extent.width || !sc.extent.height) return 0;
@@ -8816,8 +8853,11 @@ int vk_exec_bind(VkExec *ex, uint32_t op, const void *payload) {
     case OP_BIND_TEX: {
         const p_bind_handles *b = payload;
         uint32_t chg = bind_handles(b->stage >= 0 && b->stage < 6 ? ex->tex[b->stage] : NULL, 128, b);
-        if (chg) dirty_slots(ex->dirt.tex[b->stage], b->first, chg), gen = 1;
-        ex->tex_serial++;
+        if (chg) {
+            dirty_slots(ex->dirt.tex[b->stage], b->first, chg), gen = 1;
+            ex->tex_serial++;
+            if (b->stage == NVN_STAGE_FS) ex->fs_tex_serial++;
+        }
         break;
     }
     case OP_BIND_SAMP: {   // not read by the bind path: a texture handle carries its sampler id (h >> 20)
@@ -8828,8 +8868,7 @@ int vk_exec_bind(VkExec *ex, uint32_t op, const void *payload) {
     case OP_BIND_IMG: {
         const p_bind_handles *b = payload;
         uint32_t chg = bind_handles(b->stage >= 0 && b->stage < 6 ? ex->img[b->stage] : NULL, 32, b);
-        if (chg) ex->dirt.img[b->stage] |= chg << b->first, gen = 1;
-        ex->tex_serial++;   // the shader memo's handle check (feedback_scan reads only textures: a rescan at most)
+        if (chg) ex->dirt.img[b->stage] |= chg << b->first, gen = 1, ex->tex_serial++;
         break;
     }
     default: rt_fatal("vk: op %s is not a bind op", nvn_op_name(op));

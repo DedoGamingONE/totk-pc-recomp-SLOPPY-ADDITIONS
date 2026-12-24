@@ -123,6 +123,7 @@ static float stamp_height(uint32_t layer) {
 #define LAYER_SOLID 0x20
 #define Q_SIZE 0x200
 #define Q_HIT 0x24
+#define Q_NORMAL 0x30
 #define Q_FACES 0x84
 #define Q_ENTRY 1
 #define Q_EXIT 2
@@ -267,7 +268,7 @@ static int floors(Cpu *c, const struct Land *l, uint64_t actor, float x, float z
     return n;
 }
 
-int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3]) {
+int map_travel_ray_face(Cpu *c, const float from[3], const float to[3], float hit[3], float normal[3]) {
     const struct Land *l = land();
     uint64_t actor = frame_player_actor();
     if (!l || !actor) return 0;
@@ -277,8 +278,15 @@ int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3])
     int ok = link_group(c, l, actor, q, &group) &&
              cast_at(c, l, q, group, (V3){from[0], from[1], from[2]}, (V3){to[0], to[1], to[2]}, Q_ENTRY, &at);
     *c = keep;
-    if (ok) hit[0] = at.x, hit[1] = at.y, hit[2] = at.z;
-    return ok;
+    if (!ok) return 0;
+    hit[0] = at.x, hit[1] = at.y, hit[2] = at.z;
+    memcpy(normal, (const void *)(uintptr_t)(q + Q_NORMAL), 3 * sizeof(float));
+    return isfinite(normal[0] + normal[1] + normal[2]);
+}
+
+int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3]) {
+    float normal[3];
+    return map_travel_ray_face(c, from, to, hit, normal);
 }
 
 static void arrive_locked(Cpu *c) {
@@ -605,6 +613,7 @@ __attribute__((constructor)) static void map_travel_register(void) { rt_register
 
 void map_travel_guest(Cpu *c) { (void)c; }
 int map_travel_can_place(void) { return 0; }
+int map_travel_ray_face(Cpu *c, const float from[3], const float to[3], float hit[3], float normal[3]) { (void)c, (void)from, (void)to, (void)hit, (void)normal; return 0; }
 int map_travel_ray(Cpu *c, const float from[3], const float to[3], float hit[3]) { (void)c, (void)from, (void)to, (void)hit; return 0; }
 void map_travel_place(const float to[3]) { (void)to; }
 

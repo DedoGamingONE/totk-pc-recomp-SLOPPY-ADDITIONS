@@ -346,6 +346,10 @@ static void reexec_or_fail(const char *what) {
     plat_reexec();
 }
 
+void mem_reserve_fixed(uint64_t base, uint64_t size, const char *what) {
+    if (!reserve_at(base, size, 0)) reexec_or_fail(what);
+}
+
 void mem_init(void) {
     if (L.pool) return;
     // Fixed window: modules, kernel region, host-function addresses.
@@ -353,9 +357,9 @@ void mem_init(void) {
     mods_hi = align_up(rt_layout[rt_layout_count - 1].base + rt_layout[rt_layout_count - 1].size, 0x10000);
     if (mods_hi > RT_KERNEL_BASE) rt_fatal("memory: modules end at %#llx, inside the kernel region",
                                            (unsigned long long)mods_hi);
-    if (!reserve_at(mods_lo, mods_hi - mods_lo, 0)) reexec_or_fail("the module window");
-    if (!reserve_at(RT_KERNEL_BASE, RT_KERNEL_SIZE, 0)) reexec_or_fail("the kernel region");
-    if (!reserve_at(RT_HOSTFN_BASE, RT_HOSTFN_SIZE, 0)) reexec_or_fail("the host-function window");
+    mem_reserve_fixed(mods_lo, mods_hi - mods_lo, "the module window");
+    mem_reserve_fixed(RT_KERNEL_BASE, RT_KERNEL_SIZE, "the kernel region");
+    mem_reserve_fixed(RT_HOSTFN_BASE, RT_HOSTFN_SIZE, "the host-function window");
 
     // totk.ini is read here, once the fixed windows are claimed and before the first setting: the stack and heap block
     // below and the pool size depend on the texture heap extra, which reads tex_heap_extra_mb, mods_dir and
@@ -369,7 +373,8 @@ void mem_init(void) {
     uint64_t res_extra = res_heap_extra_bytes();
     uint64_t grass_extra = res_grass_heap_extra_bytes();
     uint64_t tex_pool = tex_pool_bytes();
-    low_size = LOW_BASE + align_up(tex_pool, GiB);
+    // co-op's actor room (res_actor_heap_extra_bytes) can pass 1 GiB with four players: the block grows with it
+    low_size = LOW_BASE + align_up(tex_pool + res_actor_heap_extra_bytes(), GiB);
     for (uint64_t at = LOW_SEARCH_FROM; at + low_size <= mods_lo && !low; at += GiB)
         if (reserve_at(at, low_size, 1)) low = at;
     if (!low) {
@@ -393,14 +398,14 @@ void mem_init(void) {
     L = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_OFF, STACK_SIZE},
-        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes() +
+        .heap = {low + HEAP_OFF, HEAP_CAP + tex_pool + grass_extra + res_actor_heap_extra_bytes() +
                                     mod_heaps_extra_bytes()},
         .alias = {alias, ALIAS_SIZE},
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
         .pool = pool ? strtoull(pool, NULL, 0)
-                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra + draw_distance_actor_heap_extra_bytes() +
-                       mod_heaps_extra_bytes(),
+                     : DEFAULT_POOL + res_extra + tex_pool + grass_extra + res_actor_heap_extra_bytes() +
+                       mod_heaps_extra_bytes() + res_coop_pool_extra_bytes(),
     };
     if (!L.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
     pool_explicit = pool != NULL;
@@ -838,7 +843,10 @@ int mem_info(uint32_t id, uint64_t *out) {
             cap_pool();
             plat_mutex_unlock(&lock);
         }
-        v = L.pool;
+        // co-op's pool room (res_coop_pool_extra_bytes) is left out of the total the game is told: the game sizes its heap
+        // from that total, and a heap grown by the room passed the heap limit, so the start failed in SetHeapSize. The
+        // room stays in L.pool, where MapPhysicalMemory checks it.
+        v = L.pool - res_coop_pool_extra_bytes();
         break;
     case 7: case 22:
         plat_mutex_lock_shared(&lock);

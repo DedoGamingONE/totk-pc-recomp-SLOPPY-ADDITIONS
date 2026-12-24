@@ -339,7 +339,7 @@ static int path_command(const char *line) {
                                1, !strstr(line, " glide")), 1;
     if (!strcmp(what, "act")) return actor_path_play(n < 1 || a[0] != 0), 1;
     if (!strcmp(what, "forget")) return actor_path_forget(), 1;
-    return 0;
+    return more_command(what, a[0]);
 }
 
 void freecam_path_command(const char *line) {

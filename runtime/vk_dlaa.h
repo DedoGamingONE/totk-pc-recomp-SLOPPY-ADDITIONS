@@ -58,6 +58,8 @@ void vk_mvprev_draw(VkExec *ex);   // vk_mvprev.c: notes the scene draw's object
 // vk_dlaa_prev_camera: last frame's camera block and this frame's jitter, 0 when there is no history.
 int vk_mvobj_execute(VkExec *ex, uint64_t cam, VkImageView mv, VkImageView depth, VkFormat depth_fmt, uint32_t w,
                      uint32_t h);
+void vk_dlaa_pending_jitter(float px[2]);   // the scene's jitter while its upscaler has yet to run, else 0 0
+int vk_dlaa_scales(void);                  // 1 while the upscaler runs after the tonemap, on a smaller picture
 int vk_dlaa_prev_camera(VkDescriptorBufferInfo *out, float jitter[2]);
 // nvn_api_core.c ov_memcpy, after a 64-byte copy on the game's thread: the camera jitter of 1.4.3 (vk_dlaa.c).
 void vk_dlaa_camera_copied(uint64_t lr, uint64_t dst, uint64_t off);

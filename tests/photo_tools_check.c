@@ -7,11 +7,88 @@
 #include "../runtime/screenshot.c"
 #include "../runtime/freecam_math.h"
 #include "../runtime/freecam_path.h"
+#include "../runtime/freecam_flight.h"
 
 static const char *crop = "off";
 static double timer;
 static int hide, clean = 1, toasts, last_count;
 static uint64_t now = 5000000000ull;
+
+// A room for the wall maths: the inside of a box, x and z -5..5, y 0..4, its faces seen from inside only
+static int box_ray(void *ctx, const double a[3], const double b[3], double hit[3], double n[3]) {
+    static const double lo[3] = {-5, 0, -5}, hi[3] = {5, 4, 5};
+    double best = 2;
+    ++*(int *)ctx;
+    for (int k = 0; k < 3; k++)
+        for (int side = 0; side < 2; side++) {
+            double at = side ? hi[k] : lo[k], d = b[k] - a[k], u = d ? (at - a[k]) / d : -1;
+            if ((side ? d <= 0 : d >= 0) || u < 0 || u > 1 || u >= best) continue;
+            best = u, n[0] = n[1] = n[2] = 0, n[k] = side ? -1 : 1;
+        }
+    for (int k = 0; k < 3 && best <= 1; k++) hit[k] = a[k] + (b[k] - a[k]) * best;
+    return best <= 1;
+}
+
+static void walls_check(void) {
+    const double r = 0.3;
+    int rays = 0, met = 0;
+    double p[3] = {0, 2, 0};
+    for (int i = 0; i < 20000; i++) {   // from slow to 50 m a step, every way, corners included
+        double far_way = i % 7 ? 0.2 : 50, to[3];
+        for (int k = 0; k < 3; k++) to[k] = p[k] + sin(i * 0.013 * (k + 1) + k * 2) * far_way;
+        int before = rays;
+        met += fcm_slide(box_ray, &rays, p, to, r);
+        assert(rays - before <= 10);
+        memcpy(p, to, sizeof p);
+        assert(fabs(p[0]) <= 5 - r + 1e-6 && fabs(p[2]) <= 5 - r + 1e-6 && p[1] >= r - 1e-6 && p[1] <= 4 - r + 1e-6);
+    }
+    assert(met > 1000);
+    double from[3] = {0, 0.3, 0}, to[3] = {2, -1, 0};   // into the floor at a slant: it goes on along the floor
+    assert(fcm_slide(box_ray, &rays, from, to, r) && fabs(to[0] - 2) < 1e-6 && fabs(to[1] - r) < 1e-6 && fabs(to[2]) < 1e-9);
+    double free_to[3] = {1, 2, 1};
+    assert(!fcm_slide(box_ray, &rays, (double[]){0, 2, 0}, free_to, r) && free_to[0] == 1 && free_to[1] == 2 && free_to[2] == 1);
+    double cam[3] = {9, 2, 0};   // an orbit wider than the room comes in to the wall, a smaller one stays
+    assert(fcm_reach(box_ray, &rays, (double[]){0, 2, 0}, cam, r) && fabs(cam[0] - 4.7) < 1e-9 && cam[1] == 2);
+    double in[3] = {3, 2, 0};
+    assert(!fcm_reach(box_ray, &rays, (double[]){0, 2, 0}, in, r) && in[0] == 3);
+}
+
+static void flight_check(void) {
+    static FcfSample s[FCF_MAX];
+    int n = 0;
+    FcKey k = {{1, 2, 3}, 3.1, 0.1, 0, 50}, o;
+    double t = 0;
+    for (; t < 1; t += 1 / 60.0) assert(fcf_add(s, &n, t, &k));      // a second of standing still
+    for (int i = 0; i < 240; i++, t += 1 / 60.0) {                    // four of flying, past half a turn, shaky
+        k.pos[0] = 1 + i * 0.05, k.pos[1] = 2 + (i & 1) * 0.1, k.yaw = remainder(3.1 + i * 0.01, 2 * FCP_PI);
+        assert(fcf_add(s, &n, t, &k));
+    }
+    for (double e = t + 1; t < e; t += 1 / 60.0) assert(fcf_add(s, &n, t, &k));
+    n = fcf_trim(s, n);
+    assert(n >= 239 && n <= 242 && s[0].t == 0 && fabs(s[n - 1].t - 239 / 60.0) < 0.04);
+    double rough = 0, soft = 0, last[2] = {2, 2};
+    for (int i = 0; i < n; i++) {
+        fcf_eval(s, n, s[i].t, 0, &o);
+        for (int j = 0; j < 3; j++) assert(fabs(o.pos[j] - s[i].pos[j]) < 1e-9);   // unsmoothed: as flown
+        rough += fabs(o.pos[1] - last[0]), last[0] = o.pos[1];
+        double yaw = o.yaw;
+        fcf_eval(s, n, s[i].t, 0.5, &o);
+        assert(fabs(fcp_wrap(o.yaw, yaw)) < 0.01 && fabs(o.pos[0] - s[i].pos[0]) < 0.1);
+        soft += fabs(o.pos[1] - last[1]), last[1] = o.pos[1];
+    }
+    assert(soft < rough / 10);
+    for (int end = 0; end < 2; end++) {   // it starts and ends where it was flown
+        fcf_eval(s, n, end ? 1e9 : -1, 2, &o);
+        const FcfSample *at = &s[end ? n - 1 : 0];
+        assert(fabs(o.pos[0] - at->pos[0]) < 1e-9 && fabs(fcp_wrap(o.yaw, at->yaw)) < 1e-9);
+    }
+    n = 0;
+    for (t = 0; t < 2; t += 1 / 60.0) fcf_add(s, &n, t, &k);
+    assert(fcf_trim(s, n) == 0);                       // never moved
+    n = 0;
+    for (t = 0; fcf_add(s, &n, t, &k); t += 1 / 240.0) {}
+    assert(t > FCF_SECONDS && n <= FCF_MAX);           // 240 pictures a second fit into five minutes
+}
 
 const char *cfg_value(const char *k) { return strstr(k, "CROP") ? crop : "window"; }
 double cfg_double(const char *k) { (void)k; return timer; }
@@ -264,6 +341,8 @@ int main(void) {
             assert(fabs(s2[k] - s[k]) < 0.004);   // no jump from one frame to the next
         }
     }
+    walls_check();
+    flight_check();
     puts("photo_tools_check: ok");
     return 0;
 }

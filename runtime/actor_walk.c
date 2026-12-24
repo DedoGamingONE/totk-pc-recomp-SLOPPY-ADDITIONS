@@ -282,12 +282,6 @@ void actor_walk_list(uint64_t ctl) {
     plat_mutex_unlock(&lock);
 }
 
-// The site calls these by the names of their guest addresses (recomp/patches.py @call), with the controller in x19 on
-// 1.2.1 and in x2 on 1.4.3. The animation player (branch uc-animation, runtime/anim_player.c) has the same site: with
-// both in one build only one file keeps the two functions, and they call both.
-void f_700472bdc0(Cpu *c) { actor_walk_list(c->x[19]); }
-void f_7003adfdc0(Cpu *c) { actor_walk_list(c->x[2]); }
-
 #else
 int actor_walk_available(void) { return 0; }
 void actor_walk_step(uint64_t actor, const char *name, double moved, double speed) { (void)actor, (void)name, (void)moved, (void)speed; }

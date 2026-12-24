@@ -173,11 +173,29 @@ More hotkeys work in flight. On a gamepad hold both triggers and press the butto
 | top face button | P | plays the path, or stops it where it is | `freecam_path_play_pad`, `freecam_path_play_key` |
 | D-pad right | V | goes to the next saved view | `freecam_view_next_pad`, `freecam_view_next_key` |
 | D-pad down | B | saves the view in the first empty slot, never over another one | `freecam_view_save_pad`, `freecam_view_save_key` |
+| D-pad left | L | locks on to the character in the middle of the picture, or goes back to Link | `freecam_lock_pad`, `freecam_lock_key` |
+| right stick click | O | starts recording the flight, or ends it | `freecam_flight_rec_pad`, `freecam_flight_rec_key` |
+| left stick click | I | plays the recorded flight, or stops it where it is | `freecam_flight_play_pad`, `freecam_flight_play_key` |
 
 The undo key also works with the free camera off, for the moment right after a teleport; *Undo teleport* on the Free
 camera page does the same. Each teleport can be undone once, until Link travels or a place loads. An undo while he
 falls is safe: he takes no fall damage for the three seconds after it. After a long way
 back he may bob up and down for a few seconds until the ground there has loaded. All are on the Keybinds tab and live; `none` turns one off.
+
+*Lock on to a character* works on people, enemies, horses and other animals (not fish or insects) up to 150 m away that no wall hides, near the
+middle of the picture. Follow, aim, orbit, dolly zoom and automatic focus then work on that character; with follow and
+orbit off, the camera aims at it. *Aim height* moves the point it aims at. The lock ends when the character leaves the
+world or the free camera switches off.
+
+*Stop at walls and ground* (`freecam_walls`, off by default) uses the game's own collision, which exists only around
+Link: far away from him the camera still flies through everything. Water never stops it. Paths, saved views and recorded
+flights ignore it.
+
+A recorded flight (`freecam-flight.txt` next to `totk.exe`, one pose a line: seconds, x, y, z, yaw, pitch, roll, zoom)
+lasts up to five minutes and stays until you record the next one. It plays at the same place in the world, whatever
+follow, aim or orbit say. *Smooth the replay* evens it out without changing the recording. Runs of the input script
+steer all of this with `PATH lock`, `PATH record 1`, `PATH replay 1`, `PATH walls 1`, `PATH smooth 0.5` and
+`PATH status`, which logs the pose.
 
 Camera paths are edited on *F1 › Camera › Camera paths*. Each keyframe can have its own time to the next one and its own
 movement; without them the length of the whole path and *Even speed* decide, as before. Once one keyframe has either,
@@ -217,6 +235,10 @@ limp and tumble the way he was moving, on game 1.2.1 and 1.4.3. It is the game's
 the blow: no damage by itself, and he gets up on his own. Falling off something still hurts. Pressing it again while he is limp does nothing. Both are on the Keybinds
 tab and live.
 
+`anim_key` or `anim_pad` (`none`, `l+r+north` or `zl+zr+north`), both `none` by default, plays the animation saved as
+favorite on the Poses page (Camera tab), or stops the one that plays ([poses.md](poses.md)). Both are on the Keybinds
+tab and live.
+
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
 and switches *Focus mode* to Manual, with a short note at the top of the picture. The *Measure focus
@@ -226,6 +248,11 @@ Press **F3** to place a light above Link or at the free camera. Press it again t
 Under **Keybinds**, change **Place light key** (`world_light_key`) or assign **Place light button**
 (`world_light_pad`). The controller shortcut starts off. Choose Capture, L + R + D-pad left or ZL + ZR +
 D-pad left. Changes apply immediately. [Light settings and placement](graphics-suite.md#placed-lights)
+
+With *Placed particles* on (**Graphics → Particles**), a key of your choice (`emitter_key`, none by default) or a gamepad
+combo (`emitter_pad`: Capture, L + R + D-pad down or ZL + ZR + D-pad down; none by default) sets down a spot that gives
+off particles at Link's feet or at the free camera. Press it again there to remove it.
+[Placed particles](graphics-suite.md#particles)
 
 Press **Insert** in play to spawn the [actor spawner](spawner.md)'s last setup again. Under **Keybinds**, change **Spawn
 again** (`spawn_again_key`) or assign a controller shortcut (`spawn_again_pad`: L + R + North or ZL + ZR + North; off by
@@ -404,10 +431,10 @@ The **Photos** rows on *Camera & photo* change what is saved, live:
 
 | Setting | What it does |
 |---|---|
-| `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out; `0` keeps them |
+| `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out, except the Inventory+ screens, which take the place of the game's own inventory; `0` keeps them all |
 | `screenshot_hide_hud = 1` | hides the game's HUD for the moment of the photo |
 | `screenshot_timer` | self-timer of up to 10 seconds with a countdown |
-| `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it |
+| `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it. A photo with an Inventory+ screen is the window's size |
 | `screenshot_crop` | `square`, `4x5`, `9x16`, `4x3` or `21x9`, cut from the middle; the free camera darkens what is cut off |
 
 Both settings live under **Port hotkeys** on the **Keybinds** tab and change live. `screenshot_pad` takes any single button
@@ -539,6 +566,10 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
                                            # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
                                            # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
                                            # for the actors': give spawned|link|middle [glide], act [0], forget
+@<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
+@<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
+@<ms> ANIM stop|pause|resume|key           # key: as anim_key
+@<ms> ANIM frame <n>                       # go to this frame and pause
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
