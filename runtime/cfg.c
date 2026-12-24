@@ -2031,7 +2031,7 @@ static const CfgMeta metas[] = {
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE},
     {"WORLD_TIME_MIN", "0", "0..59", LIVE},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LIVE},
-    {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LIVE},
+    {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|dark_woods|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LIVE},
     {"WORLD_CLOUDS", "0", "0..20", LIVE},
     {"WORLD_BLOOD_SKY", "0", "0..100", LIVE},
     {"MENU_SPLIT", "0.58", "0.30..0.80", LIVE},

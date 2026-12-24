@@ -1408,8 +1408,8 @@
 # world_time_min: the minutes past the hour of world_time (0-59). Climate: game (each area its own) or one region's for
 # the whole world, its temperature, wind and sky with it: hyrule_field, north_hyrule, hebra, tabanta, snowfield,
 # gerudo_desert, gerudo_highlands, gerudo_snow, eldin, death_mountain, akkala, lanayru, hateno, faron, south_necluda,
-# lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky, depths. Cloud pattern: 0 the game's own, 1-20
-# another one.
+# dark_woods (the sky turns black, day and night), lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky,
+# depths. Cloud pattern: 0 the game's own, 1-20 another one.
 # world_time = game
 # world_time_min = 0
 # world_weather = game

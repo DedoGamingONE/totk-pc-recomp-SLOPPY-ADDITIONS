@@ -2195,7 +2195,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_CLOUDS_DESC] = "Swaps the clouds for another of the patterns they are made from. 0 leaves them to the game.",
     [UI_MENU_WORLD_CLIMATE] = "Climate",
     [UI_MENU_WORLD_CLIMATE_DESC] = "Gives the whole world one region's climate: its temperature, wind, sky and the weather it tends to have. "
-                                   "Cold and heat hurt as they do in that region. A weather picked above still wins.",
+                                   "Cold and heat hurt as they do in that region. A weather picked above still wins. Dark woods turns the "
+                                   "sky black and the land dark, day and night.",
     [UI_MENU_WORLD_CLIMATE_GAME] = "Game climate",
     [UI_MENU_WORLD_CLIMATE_HYRULE_FIELD] = "Hyrule Field",
     [UI_MENU_WORLD_CLIMATE_NORTH_HYRULE] = "North Hyrule",
@@ -2212,6 +2213,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_CLIMATE_HATENO] = "Hateno",
     [UI_MENU_WORLD_CLIMATE_FARON] = "Faron",
     [UI_MENU_WORLD_CLIMATE_SOUTH_NECLUDA] = "South Necluda",
+    [UI_MENU_WORLD_CLIMATE_DARK_WOODS] = "Dark woods (black sky)",
     [UI_MENU_WORLD_CLIMATE_LOST_WOODS] = "Lost Woods",
     [UI_MENU_WORLD_CLIMATE_KOROK_FOREST] = "Korok Forest",
     [UI_MENU_WORLD_CLIMATE_SKY_ISLANDS] = "Sky islands",

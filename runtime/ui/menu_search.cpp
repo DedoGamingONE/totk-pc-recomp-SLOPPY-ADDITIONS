@@ -236,7 +236,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_CUTSCENE_FPS", "cutscene movie fps cap 30 cinematic frame limit"},
         {"TOTK_WORLD_TIME", "time of day hour clock set noon night sunset"},
         {"TOTK_WORLD_TIME_MIN", "time of day minute minutes clock"},
-        {"TOTK_WORLD_CLIMATE", "climate region temperature weather snow desert sky"},
+        {"TOTK_WORLD_CLIMATE", "climate region temperature weather snow desert sky dark black"},
         {"TOTK_WORLD_CLOUDS", "clouds cloud type pattern shape sky"},
         {"TOTK_CHEAT_DAY_LENGTH", "time speed faster slower day length clock time lapse timelapse"},
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},

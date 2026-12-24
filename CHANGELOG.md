@@ -130,10 +130,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
   all mods off to see whether a mod causes a problem. ([guide](docs/companion.md#play-and-profiles))
-- **Exact time, faster days, climate and clouds** (*F1 › Game › Cheats*, World): pick the minute as well as the hour, let
-  a day last a half to a thirtieth of its length, give all of Hyrule one region's climate, and swap the pattern of the
-  clouds (`world_time_min`, `cheat_day_length`, `world_climate`, `world_clouds`). *Day length* 2x to 4x now lengthens
-  days by that much at any frame rate; at 60 fps they used to last half as long as shown.
+- **Exact time, faster days, climate and clouds** (*F1 › Game › Cheats*, World): pick the minute as well as the hour,
+  let a day last a half to a thirtieth of its length, give all of Hyrule one region's climate (*Dark woods* turns the
+  sky black), and swap the pattern of the clouds (`world_time_min`, `cheat_day_length`, `world_climate`,
+  `world_clouds`). *Day length* 2x to 4x now lengthens days by that much at any frame rate; at 60 fps they used to last
+  half as long as shown.
 - **Camera speed per direction:** left/right and up/down each have a slider under *F1 › Camera*, for the stick and the
   mouse (`cam_speed_x`, `cam_speed_y`).
 - **Map cursor speed:** a slider under *F1 › Controls* for how fast the stick moves over the map (`map_cursor_speed`).

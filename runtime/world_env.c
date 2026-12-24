@@ -24,6 +24,8 @@
 //     OneShotWmResetClimateForFlowchart resetClimate(world) (1.2.1 main+0x1E08BF8, 1.4.3 main+0x21D0730): the climate
 //     whose weather chances, temperature, wind and sky the world takes everywhere instead of the area's own (request
 //     buffer +0x1614, 0x34 for none). The types are the game's enum ClimateType (52, 1.2.1 main+0x43EE3B8).
+//     DarkWoodsClimate's black sky is the game's data: its time table gives every hour the palette
+//     Prequel_AlwaysDarkness (exposure 0, no sun, black fog, IsDarkness).
 //   - ExecuteWmSetCloudShape calls setCloudShape(world, seed, x in s0, y in s1) (1.2.1 main+0x1E09908, 1.4.3
 //     main+0x21CD858): the pattern the clouds are made from and its place. The request holds for one frame and has no
 //     reset, so it is asked at every read while a pattern is chosen.
@@ -76,8 +78,8 @@ enum { TIME_GAME = -2, TIME_HOLD = -1, WEATHER_GAME = -1, CLIMATE_GAME = -1 };
 static const struct { const char *name; int type; } CLIMATES[] = {
     {"hyrule_field", 0}, {"north_hyrule", 1}, {"hebra", 2}, {"tabanta", 3}, {"snowfield", 4}, {"gerudo_desert", 5},
     {"gerudo_highlands", 6}, {"gerudo_snow", 17}, {"eldin", 7}, {"death_mountain", 14}, {"akkala", 8}, {"lanayru", 9},
-    {"hateno", 10}, {"faron", 11}, {"south_necluda", 12}, {"lost_woods", 16}, {"korok_forest", 18},
-    {"sky_islands", 20}, {"hebra_sky", 22}, {"gerudo_sky", 45}, {"depths", 21},
+    {"hateno", 10}, {"faron", 11}, {"south_necluda", 12}, {"dark_woods", 15}, {"lost_woods", 16},
+    {"korok_forest", 18}, {"sky_islands", 20}, {"hebra_sky", 22}, {"gerudo_sky", 45}, {"depths", 21},
 };
 
 // A benchmark flight's fixed hour and weather (world_env_override) stand in for the settings while they are on
