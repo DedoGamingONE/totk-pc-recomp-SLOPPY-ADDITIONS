@@ -2029,6 +2029,21 @@ void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room) {
     fclose(f);
 }
 
+void plat_mem_start_room(uint64_t *room, uint64_t *ram) {
+    *room = *ram = UINT64_MAX;
+    char line[128];
+    unsigned long long k, swap = 0;
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "MemTotal: %llu kB", &k) == 1) *ram = (uint64_t)k << 10;
+        else if (sscanf(line, "MemAvailable: %llu kB", &k) == 1) *room = (uint64_t)k << 10;
+        else if (sscanf(line, "SwapFree: %llu kB", &k) == 1) swap = k;
+    }
+    if (*room != UINT64_MAX) *room += (uint64_t)swap << 10;
+    fclose(f);
+}
+
 // ---- child processes
 
 struct PlatChild {

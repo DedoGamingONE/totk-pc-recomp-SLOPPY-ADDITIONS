@@ -4968,12 +4968,14 @@ static void tab_texpacks(float scale) {
             opt_text_str(line);
         } else if (asked) {
             static const UiTextId reason[] = {UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_BUDGET, UI_MENU_TP_SHORT_SLIDER,
-                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT};
+                                              UI_MENU_TP_SHORT_POOL32, UI_MENU_TP_SHORT_LIMIT,
+                                              UI_MENU_TP_SHORT_MEMORY};
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_SHORT), (unsigned long long)(given >> 10),
                      (unsigned long long)(asked >> 10), (unsigned long long)((asked - given) >> 10));
             opt_text_str(line, true);
-            opt_text(reason[why >= 0 && why < 5 ? why : RES_TEX_BUDGET]);
+            opt_text(reason[why >= 0 && why < 6 ? why : RES_TEX_BUDGET]);
         }
+        if (res_tex_heap_low_memory()) opt_text(UI_MENU_TP_LOW_MEMORY);   // heap_guard.c: packs keep their room
         uint64_t used = 0, peak = 0, size = 0;
         if (heap_meter_tex(&used, &peak, &size)) {
             snprintf(line, sizeof line, menu_text(UI_MENU_TP_HEAP_USE), (unsigned long long)(used >> 20),
