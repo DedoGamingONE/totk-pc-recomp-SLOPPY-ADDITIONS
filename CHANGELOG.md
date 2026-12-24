@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Cheaper calls inside the game code:** the calls between the game's own functions do less work, about 5 % fewer processor
+  instructions in the busiest code on 1.2.1 and 1.4.3. Frame rates have not been compared yet. Setup rebuilds the game's
+  code once for it.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.
