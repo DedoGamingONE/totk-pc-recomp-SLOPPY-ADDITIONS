@@ -8,6 +8,7 @@
 #include "vk_exec.h"
 #include "vk_gamelights.h"
 #include "vk_hud_hide.h"
+#include "vk_pad_photo.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_particles.h"
@@ -204,6 +205,7 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .scan_draw = vk_gamelights_scan_draw},
     // Drops on the lens over the graded picture, before the HUD.
     [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .pass_end = vk_rain_lens_pass_end},
+    [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;
