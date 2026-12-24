@@ -16,8 +16,15 @@ struct MatProfile {
     float sss_boost;   // subsurface wrap / scatter multiplier
 };
 
+// Skin marked by a material map carries its gloss finer than the three bits other kinds have: with seven levels two areas
+// of a face that differ a little fall on different levels, and the highlight steps along their border. Marks 152 to 199
+// are skin (kind 6) and 200 to 247 thin skin (kind 7), each with 48 levels (vk_matlayer.h VK_MATL_FINE_SKIN).
+bool material_fine_skin(int mark) { return mark >= 152 && mark < 248; }
+int material_kind(int mark) { return material_fine_skin(mark) ? 6 + (mark - 152) / 48 : mark >> 3; }
+
 MatProfile material_profile_lut(sampler2D lut, int mark, float original_rough, float original_metal) {
-    int kind = clamp(mark >> 3, 0, 31);
+    bool fine = material_fine_skin(mark);
+    int kind = clamp(material_kind(mark), 0, 31);
     int gloss = mark & 7;
     if (kind == 0) {
         float r = gloss > 0 ? mix(0.95, 0.12, float(gloss - 1) / 6.0) : original_rough;
@@ -27,8 +34,8 @@ MatProfile material_profile_lut(sampler2D lut, int mark, float original_rough, f
     vec4 r1 = texelFetch(lut, ivec2(kind, 1), 0);
     vec4 r2 = texelFetch(lut, ivec2(kind, 2), 0);
     float rough = r0.x;
-    if (gloss > 0) {
-        float g_rough = mix(0.95, 0.12, float(gloss - 1) / 6.0);
+    if (fine || gloss > 0) {
+        float g_rough = fine ? mix(0.73, 0.34, float((mark - 152) % 48) / 47.0) : mix(0.95, 0.12, float(gloss - 1) / 6.0);
         // Skin maps encode local T-zone/lip gloss around default skin roughness (0.60); shift by the user's slider
         // offset so moving Skin / Thin skin Roughness works live while keeping relative nose/lip oiliness intact.
         rough = (kind == 6 || kind == 7) ? clamp(g_rough + (r0.x - 0.60), 0.04, 1.0) : g_rough;

@@ -82,11 +82,14 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +128..151       the grass map's extent, step and textures (res_grass_range, set grass)
 #   +152..167       the full map's view bounds (res_init, set mapview)
 #   +168..187       the distance factors of grass blades and the far grass ring on 1.4.3 (res_grass_range, set grass)
+#   +0x280..0x2df   host calls of the cheats for Link and enemies (runtime/player_cheats.c, sets player_life, player_stamina,
+#                   player_drop and damage_dealt), and their two floats at +0x2f0..0x2f7
 #   +0x400..0x64f   host calls of the larger Dream Home (runtime/dream_home.c, set dream_home)
 #   +0xc00..0xcff   host calls of Descend (runtime/descend.c, set descend_own), also +0xd20..0xd3f
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)
 #   +0xd80..0xd9f   host calls of the armour effects (runtime/armor_effects.c, set armor_effects)
+#   +0xdc0..0xdcf   the animation player's host call (runtime/anim_player.c, set anim_player)
 #   +0xe40..0xe5f   host calls of auto-attach (runtime/auto_attach.c, set auto_attach), also +0xf00..0xf1f
 #   +0xe90..0xebf   host calls of the ragdoll button (runtime/ragdoll.c, set ragdoll)
 #   +0xec0..0xeef   host calls of the heap watch (runtime/heap_watch.c, set heapwatch)

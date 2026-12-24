@@ -53,6 +53,10 @@ int vk_pass_is_linear_depth(const VkExec *ex, const VkExecTarget *scene);
 int vk_pass_is_shadow_cascade(const VkExec *ex);
 // The live sky cube: one target, a face of a six-layer 16..128 square B10G11R11 or RGBA16F image.
 int vk_pass_is_sky_cube(const VkExec *ex);
+// A face of that cube at any of its levels, and the game's sky lookup: one 256x256 RGBA16F target of one level, drawn
+// once a frame before the passes that read the sky's colours from it.
+int vk_pass_is_env_cube_level(const VkExec *ex);
+int vk_pass_is_sky_lookup(const VkExec *ex);
 // The game's enclosure cube: one 16x16 R16F target, a layer of a six-layer image.
 int vk_pass_is_enclosure(const VkExec *ex);
 
@@ -114,7 +118,8 @@ extern const VkFxHook vk_fx_hooks[];
 // (vk_dlaa_hud_plan) and its exec records.
 enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL, VK_FX_HOOK_MATL, VK_FX_HOOK_CHAR_SUN,
        VK_FX_HOOK_TONEMAP,
-       VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOKS };
+       VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_RAIN_LENS, VK_FX_HOOK_PAD_PHOTO, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOK_SKYCOLOR,
+       VK_FX_HOOK_ENVCOLOR, VK_FX_HOOK_GAMELIGHTS, VK_FX_HOOKS };
 extern const int vk_fx_nhooks;
 
 // The sequential replay's calls: every hook in order at a pass start (vk_exec_pass_begin), the at_flush ones at a

@@ -77,7 +77,7 @@ typedef struct {
     // that go into the sunlight term before the lighting composite (VK_JOB_SCENE_SUN, vk_scene.c). The chunk that
     // holds the op records it.
     enum { VK_JOB_CONTACT, VK_JOB_DLSS_MASK, VK_JOB_DLSS, VK_JOB_FG_HUD, VK_JOB_SCENE_FX, VK_JOB_COLOR_GRADE,
-           VK_JOB_SCENE_LATE, VK_JOB_SCENE_SUN };
+           VK_JOB_SCENE_LATE, VK_JOB_SCENE_SUN, VK_JOB_ENV_COLOR };
 typedef struct VkExecJob {
     const void *op;                      // vk_exec.c: the op it precedes in a scanned submission
     uint32_t pos;                        // vk_exec.c: that op's position (VkExec.pos before it), what run_job matches:
@@ -110,6 +110,10 @@ typedef struct VkExecJob {
     float pc[16];                        // the march's push constants
     float reproj[16];                    // scene_fx: this frame's view space to the previous scene's clip space, row
     uint8_t reproj_ok;                   // major (vk_scene.c vk_scene_plan); reproj_ok 0: no previous scene yet
+    uint64_t at;                         // env_color: the environment block's address (vk_skycolor.c), sky_cube the cube;
+    uint8_t phase;                       // phase: they are changed (1) or put back (2)
+    uint8_t gamelights;                  // scene_late: the game's lamps of this frame (vk_gamelights.c vk_gamelights_plan)
+    uint8_t part;                        // scene_late, DLSS: the slot of this frame's particles (vk_particles.c), 0: none
 } VkExecJob;
 
 // An OP_UPDATE_UB of the submission: [lo, hi) of guest memory takes data (vk_exec_draw.c ubo_ptr reads them).

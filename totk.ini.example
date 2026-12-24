@@ -671,6 +671,28 @@
 # world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
 #                                    # real shadows as far as the light reaches too (hwrt_lights)
 # world_lights_debug = 0             # 1 = the lights alone
+# Particles in the air around the camera, each an amount in percent (0 = off, up to 200). particles_when: auto follows
+# the time, the weather and the place (fireflies on dry nights, butterflies on dry days, leaves where trees grow,
+# ash and embers around Death Mountain, snow while it snows; none in caves, houses and the Depths), always shows whatever has an
+# amount at any time and anywhere. They take the scene's light, hide behind things and stand still in a pause. Live.
+# particles_when = auto
+# particles_fireflies = 0
+# particles_butterflies = 0
+# particles_leaves = 0
+# particles_ash = 0
+# particles_snow = 0                 # on top of the snow the game draws
+# Rain, amounts in percent as above: drops on the camera lens, and water dripping from edges (roofs, rocks, branches,
+# characters) while it rains and for a while after. Both follow particles_when. Live.
+# rain_lens = 0
+# rain_drips = 0
+# Placed particles: up to eight spots in the world that give off particles, set down with emitter_key, emitter_pad or
+# the menu's button at Link's feet (at the free camera while that is on). A press at a spot takes it away; a ninth
+# replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
+# three keys below are those of the next spot placed. Live.
+# emitters = 0
+# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow or sparkles
+# emitter_amount = 100               # percent, 10 to 300
+# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
@@ -683,6 +705,35 @@
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
 # fog = 100
+
+# Volumetric fog (Sky and weather), strength in percent (0 = off): fog that lies over the ground and that light shines
+# into, apart from the game's own fog above. Lit by the sky, by the sun through the game's shadows, by the game's
+# lamps and by placed lights. Worked out at a quarter of the scene's size. Live, like all of its keys.
+# vfog = 0
+# vfog_height = 30                   # how far up it reaches above the ground the character stands on, metres, 2 to 300
+# vfog_start = 0                     # how far from the camera it begins, metres, 0 to 200
+# vfog_sun = 100                     # how strongly sun and moon light it, percent, 0 to 300
+# vfog_lamps = 100                   # how strongly the game's own torches, lanterns and fires glow in it, percent, 0 to 300
+# vfog_tint = 0                      # how strongly it takes the hue below, percent
+# vfog_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
+# vfog_debug = 0                     # 1 = the fog's light alone, 2 = the lamps in the log
+
+# Cloud shadows (Sky and weather, Clouds), percent: shadows of drifting clouds on the land. The game shows them in
+# clear weather only, and 0 leaves that alone. Up to 100 they also show under a cloudy sky; 100 to 150 makes them darker
+# and wider in every weather. Live.
+# cloud_shadows = 0
+
+# Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
+# env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
+# 400) and saturation (0 to 300) are percent of the game's own, tint is how strongly the hue is taken on. Live.
+# sky_brightness = 100
+# sky_saturation = 100
+# sky_tint = 0                       # percent
+# sky_hue = 210                      # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
+# env_brightness = 100
+# env_saturation = 100
+# env_tint = 0
+# env_hue = 30
 
 # Scenery (Lighting tab, "Fog, light and bloom" and "Clouds"): the game's own environment tables (fog, bloom, light,
 # clouds) changed when the game starts, the way palette mods change them. Percent of the game's own value; 100 leaves
@@ -1148,6 +1199,10 @@
 # key and a gamepad combo, as for the HUD toggle above. Live.
 # world_light_key = f3
 # world_light_pad = none
+# Set down a spot that gives off particles at Link's feet, or take away the one he stands at (emitters above): a key
+# and a gamepad combo, as for the HUD toggle above. Live.
+# emitter_key = none
+# emitter_pad = none
 # Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
 # (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
 # for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
@@ -1357,8 +1412,9 @@
 # cheat_free_shopping = 0
 # Infinite battery: the battery keeps its full charge (1.2.1 main+0xB96074, main+0xB960EC).
 # cheat_battery = 0
-# Damage multiplier: 0 off, 2, 4, 10 or 30 times the damage your weapons deal (1.2.1 main+0x9FA138, main+0x9FA174).
-# cheat_damage = 0
+# Damage dealt: 0.1 to 100 times what Link's attacks do; 1 (or 0) the game's own (1.2.1 main+0x9FA178, 1.4.3
+# main+0x335CA4). Attack meals and armour bonuses still count.
+# cheat_damage = 1
 # Time stop: the world clock stops (1.2.1 main+0xB3920C).
 # cheat_timestop = 0
 # No fall damage: falls never hurt or knock you down (1.2.1 main+0x9E442C).
@@ -1425,18 +1481,59 @@
 # Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
 # (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
 # cheat_mask = 0
+# Infinite fairies: a fairy that saves Link stays in the pouch (1.2.1 main+0x1701718, 1.4.3 main+0x1CD7FD0).
+# cheat_fairies = 0
+# Fairies do not save Link: he is defeated although he has some (1.2.1 main+0xE48134, 1.4.3 main+0x1D0BF34).
+# cheat_no_fairy = 0
+# Infinite arrow materials: a material put on an arrow is not taken from the pouch (1.2.1 main+0x1736C68, 0x17370B4,
+# 0x16CE76C, 0x16CE8DC; 1.4.3 main+0x1D1FA58, 0x1D1FFD4, 0x1C95A2C).
+# cheat_arrow_materials = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
 # Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
-# World (the top of the Cheats tab; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
+# Link and enemies (the top of the Cheats tab; runtime/player_cheats.c; 1.2.1 and 1.4.3). Damage taken: 0 to 10 times
+# what hits do to Link, 0 for none. Slow healing: quarter hearts a second out of combat, 0 (off) to 40, starting
+# health_regen_delay seconds (0 to 60) after the last hit by Link or an enemy. Drop copies: extra copies of the
+# held materials, or of the weapon, bow or shield from the inventory, that you drop, 0 to 20. The tab's hearts,
+# stamina, heal and defeat rows act at once and are not settings.
+# damage_taken = 1
+# health_regen = 0
+# health_regen_delay = 5
+# drop_copies = 0
+#
+# World (below that; runtime/world_env.c). Time of day: game (the clock runs), hold (the clock stops
 # where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
 # heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
 # 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.
 # world_time = game
 # world_weather = game
 # world_blood_sky = 0
+#
+# Actor spawner (the Spawn group of the Cheats tab; docs/spawner.md). How many (1 to 100), the distance in front of Link or
+# the free camera (1 to 30 m), the size in percent (10 to 1000), the health (0 the actor's own, up to 99999), the place (link,
+# camera or spot), the coordinates for spot (east, north and height as the game's map shows them) and a shift of the place
+# in metres (-100 to 100). 1.2.1 and 1.4.3.
+# spawn_count = 1
+# spawn_distance = 4
+# spawn_size = 100
+# spawn_health = 0
+# spawn_place = link
+# spawn_spot = 0 0 0
+# spawn_offset_right = 0
+# spawn_offset_up = 0
+# spawn_offset_forward = 0
+#
+# Actor randomizer (the Randomizer group of the Cheats tab; docs/randomizer.md): other enemies, bosses, items, weapons and
+# sizes in the overworld and the Depths, drawn from the seed (0 to 999999). Read at start. Use a save you do not mind
+# losing: the game remembers what you defeat and pick up. 1.2.1 and 1.4.3.
+# random_enemies = 0
+# random_bosses = 0
+# random_items = 0
+# random_weapons = 0
+# random_sizes = 0
+# random_seed = 1
 #
 # One line per cheat of the mods' cheat files, mods\<mod>\cheats\<build id>.txt (docs/cheats.md); the Cheats tab of
 # the menu writes them. cheat_<hash> = 1 switches a cheat on, the hash being FNV-1a 32 of "<mod folder>/<cheat name>".
@@ -1511,6 +1608,23 @@
 # together. Both change while the game runs; the Keybinds tab sets them.
 # ragdoll_key = none
 # ragdoll_pad = none
+
+# Animation player (Camera tab, page Poses; game 1.2.1 and 1.4.3; docs/poses.md): Link plays one of his own animations
+# or holds an expression, chosen on that page. Nothing plays by itself.
+# 1: an animation repeats until you stop it. 0: it plays once, then Link goes back to the game's own. Default: 1.
+# anim_loop = 1
+# How fast it plays, in percent of the game's own speed (10..300). Default: 100.
+# anim_speed = 100
+# The favorite animation, by its name in the game's files; the Poses page writes it. Default: none.
+# anim_favorite =
+# A key or a gamepad combo that plays the favorite, or stops the animation that plays. The key is a key name of the
+# bind_ lines; none by default. The combo is none, l+r+north or zl+zr+north; the game does not see its buttons while
+# they are held together. The Keybinds tab sets them.
+# anim_key = none
+# anim_pad = none
+# 1: Link stands still instead of yawning, stretching or shaking his hand when left alone. 0: the game's idle
+# animations. Default: 0.
+# anim_no_idle = 0
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
 # fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
