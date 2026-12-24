@@ -208,6 +208,8 @@ The latest setup includes the features below. Each dated entry records what chan
   default (`stamina_bar`).
 - **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
   and shield on the screen. Off by default (`durability_hud`).
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
 ## 1.8.0 — 2026-12-23
 
