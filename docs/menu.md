@@ -183,9 +183,11 @@ Armour selection moves the view to the head, torso or legs.
 
 The camera that leaves Link behind. It has a page of its own on the Camera tab. The bindings and how the camera patch works are in [controls.md](controls.md#free-camera).
 
-**Status and mode.** A live telemetry row (state, position, yaw/pitch/roll, FOV, speed) and *Cycle camera mode*, which
-steps **Off → Free Fly → Lock View**. Free Fly takes the game's input so Link stands still while the camera flies; Lock
-View leaves the camera where it was and gives the input back. Then *Reset camera pose*, which also clears the roll and
+**Status and mode.** A live telemetry row (state, position, yaw/pitch/roll, FOV, speed) and *Fly / lock the
+view*, which starts the camera and then switches between **Free fly** and **Lock view** without losing the framing. Free
+fly takes the game's input so Link stands still while the camera flies; Lock view leaves the camera where it was and
+gives the input back. *Leave the free camera* goes back to the game's camera; in play, hold the free camera button for
+half a second. Then *Reset camera pose*, which also clears the roll and
 FOV overrides.
 
 **Lens and framing.** Roll / Dutch angle (−180° to +180°, D-pad left/right or `1`/`3` by default), reset roll, Live FOV

@@ -88,6 +88,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
+  flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
+  framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
+  its own for that (*Leave the free camera*, `freecam_exit_pad` and `freecam_exit_key`). Until now the second press
+  locked the view and the third left it.
+- **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
+  empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
+  conversations through.
 - **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
   Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
   Setup rebuilds the game's code once for it.

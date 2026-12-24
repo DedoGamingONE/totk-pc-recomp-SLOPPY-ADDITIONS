@@ -406,7 +406,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_SAVE_PRESET] = "Save user preset",
     [UI_MENU_CG_SAVE_PRESET_DESC] = "Saves the SDR and HDR grading settings as a new file in the color-presets folder "
                                     "next to totk.ini, under the name shown. Saved preset below loads it back.",
-    [UI_MENU_CAM_MODE] = "Cycle camera mode", [UI_MENU_CAM_MODE_DESC] = "Cycles Free Camera between Off, Free Fly (camera steals input), and Lock View (camera stays put while you play).",
+    [UI_MENU_CAM_MODE] = "Fly / lock the view",
+    [UI_MENU_CAM_MODE_DESC] = "Starts the free camera. After that it switches between Free fly, where you steer the camera, and "
+                              "Lock view, where the camera stays and you play on. The view is kept each time.",
     [UI_MENU_CAM_RESET_POSE] = "Reset camera pose", [UI_MENU_CAM_RESET_POSE_DESC] = "Snaps Free Camera back to the current game camera and resets Roll and FOV overrides.",
     [UI_MENU_CAM_ROLL] = "Roll / Dutch angle",
     [UI_MENU_CAM_ROLL_DESC] = "Tilts the horizon, from -180 to +180 degrees. While flying, D-pad left and right (and "
@@ -1600,20 +1602,29 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FREECAM_OFF_NOTE] = "Turn on Free camera under Camera, then restart",
     [UI_MENU_FREECAM_PAD] = "Free camera combo",
-    [UI_MENU_FREECAM_PAD_DESC] = "Gamepad buttons pressed together that step the view through three stages: it leaves "
-        "Link and flies, it stays where it was left while Link plays on, and it comes back. While it flies the game "
-        "gets no input: the left stick flies along the view and sideways, the triggers up and down, the right stick "
+    [UI_MENU_FREECAM_PAD_DESC] = "Tap to start flying the camera. Tap again to lock the view where it is and play as Link; "
+        "another tap flies on from the same view. Hold for half a second to go back to the normal camera. While it "
+        "flies the game gets no input: the left stick flies along the view and sideways, the triggers up and down, the right stick "
         "turns, and each press of L or R halves or doubles the speed. Locked, Link walks where the left stick points "
         "on screen. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FREECAM_PAD_V143] = "Game versions 1.2.1 and 1.4.3 only",
     [UI_MENU_FREECAM_KEY] = "Free camera key",
-    [UI_MENU_FREECAM_KEY_DESC] = "A key that steps the view through the same stages: it leaves Link and flies, it "
-                                 "stays while Link plays on, and it comes back. While it flies: W A S D fly along the "
+    [UI_MENU_FREECAM_KEY_DESC] = "A key that does the same: tap to fly, tap to lock the view or fly on, hold for half "
+                                 "a second to go back to the normal camera. While it flies: W A S D fly along the "
                                  "view and sideways, the keys bound to ZR and ZL (X and Z by default) up and down, "
                                  "the mouse and the arrow keys turn, and the keys bound to L and R (Q and R) halve or "
                                  "double the speed. Game versions 1.2.1 and 1.4.3. The keys bound to D-pad left and "
                                  "right (1 and 3) roll the view; those bound to D-pad up and down (2 and 4) and the "
                                  "mouse wheel zoom.",
+    [UI_MENU_FREECAM_EXIT_PAD] = "Leave free camera combo",
+    [UI_MENU_FREECAM_EXIT_PAD_DESC] = "Goes straight back to the normal camera, flying or locked. Useful when your free camera button "
+        "cannot be held. Off by default.",
+    [UI_MENU_FREECAM_EXIT_KEY] = "Leave free camera key",
+    [UI_MENU_FREECAM_EXIT_KEY_DESC] = "A key that does the same. Off by default.",
+    [UI_MENU_CAM_LEAVE] = "Leave the free camera",
+    [UI_MENU_CAM_LEAVE_DESC] = "Goes back to the normal camera. In play, hold the free camera button for half a second.",
+    [UI_FREECAM_HINT_FLY] = "Free camera: tap again to lock the view, hold to leave",
+    [UI_FREECAM_HINT_LOCK] = "View locked: tap to fly on, hold to leave",
     [UI_MENU_FREECAM_WARP_PAD] = "Teleport to camera combo",
     [UI_MENU_FREECAM_WARP_PAD_DESC] = "While the free camera flies, gamepad buttons pressed together that put Link where the camera "
         "is and give him back the controls. He keeps the camera's height and falls from there; a far "
@@ -2690,8 +2701,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                               "to roll left or right and zoom in or out. Available on game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FC_CONTROLS] = "Move with the left stick or WASD. Look with the right stick or mouse.",
     [UI_MENU_FC_HOTKEY] = "Free camera hotkey",
-    [UI_MENU_FC_HOTKEY_DESC] = "Opens the Keybinds tab, where a gamepad combo or a key steps the free camera through "
-                               "Off, Free fly and Lock view.",
+    [UI_MENU_FC_HOTKEY_DESC] = "Opens the Keybinds tab, where you set the gamepad combo or key that starts, locks and "
+                               "leaves the free camera.",
     [UI_MENU_FC_PATH] = "Camera path",
     [UI_MENU_FC_PATH_DESC] = "A smooth curve through the keyframes you add; Play path flies the camera along it.",
     [UI_MENU_FC_PATH_PLAYING] = "Playing (%d keyframes, %.0f%%)",

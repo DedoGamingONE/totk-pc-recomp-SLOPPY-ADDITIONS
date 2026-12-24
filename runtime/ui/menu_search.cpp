@@ -199,6 +199,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_DOF_ENABLE", "depth of field dof bokeh blur photo"},
         {"HUD_TOGGLE_KEY#0", "hide hud hud key"},
         {"FREECAM_KEY#0", "photo mode free camera key"},
+        {"FREECAM_EXIT_KEY#0", "free camera leave exit off quit normal camera key"},
         {"TOTK_FREECAM_PLAYER_LOOK", "look at camera eyes gaze face selfie photo mode"},
         {"FREECAM_SLOW_KEY#0", "free camera speed slow precise precision fine photo mode key"},
         {"FREECAM_BACK_KEY#0", "free camera return home link snap back photo mode key"},
