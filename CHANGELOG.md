@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
+  Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
+  Setup rebuilds the game's code once for it.
 - **Fixes from TotK Recomp 0.5.4:** new inventory pictures no longer miss parts of the item (`pipe_icon_wait`, on by
   default; pictures already saved stay as they are), and reverb in 5.1 sound goes to the right speakers. Pressing a
   key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
