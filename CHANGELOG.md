@@ -88,6 +88,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
+  a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
+  work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
 - **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
   shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
   after a teleport are normal.
@@ -118,6 +121,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
   textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
   and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.

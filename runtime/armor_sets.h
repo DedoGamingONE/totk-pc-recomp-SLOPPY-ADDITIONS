@@ -94,6 +94,8 @@ void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
 void armor_sets_pins(void);                      // put the pieces pinned in the inventory on (armor_preview.c)
 void armor_sets_pins_save(void);                 // save them, with the pieces worn next to them, as the first empty set
+int armor_hood_available(void);                  // this build can put the worn headgear's hood up and down
+void armor_hood_request(void);                   // input.c, TOTK_HOOD_KEY / _PAD: the hood the other way
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
