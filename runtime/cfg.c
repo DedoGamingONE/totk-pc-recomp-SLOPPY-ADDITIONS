@@ -46,6 +46,13 @@ static const char *const known[] = {
     "ADDR_REPORT",
     "AI_TURN_FIX",
     "AMIIBO_DIR",
+    "ANIM_FAVORITE",
+    "ANIM_KEY",
+    "ANIM_LOOP",
+    "ANIM_NO_IDLE",
+    "ANIM_PAD",
+    "ANIM_SITES",
+    "ANIM_SPEED",
     "ANISO",
     "ANV_VS_BARRIER",
     "APP_POOL",
@@ -1020,6 +1027,12 @@ static const struct { const char *key, *section; } sections[] = {
     {"FIRST_PERSON_PAD", "input"},
     {"RAGDOLL_KEY", "input"},
     {"RAGDOLL_PAD", "input"},
+    {"ANIM_FAVORITE", "input"},
+    {"ANIM_KEY", "input"},
+    {"ANIM_LOOP", "input"},
+    {"ANIM_NO_IDLE", "input"},
+    {"ANIM_PAD", "input"},
+    {"ANIM_SPEED", "input"},
     {"DOF_MEASURE_KEY", "input"},
     {"DOF_MEASURE_PAD", "input"},
     {"WORLD_LIGHT_KEY", "input"},
@@ -1565,6 +1578,13 @@ static const CfgMeta metas[] = {
     {"FIRST_PERSON_PAD", "none", NULL, LIVE},
     {"RAGDOLL_KEY", "none", NULL, LIVE},
     {"RAGDOLL_PAD", "none", NULL, LIVE},
+    // anim_player.c: the key and combo that play the favorite animation or stop what plays, and how animations play
+    {"ANIM_KEY", "none", NULL, LIVE},
+    {"ANIM_PAD", "none", NULL, LIVE},
+    {"ANIM_FAVORITE", "", NULL, LIVE},
+    {"ANIM_LOOP", "1", "0|1", LIVE},
+    {"ANIM_SPEED", "100", "10..300", LIVE},
+    {"ANIM_NO_IDLE", "0", "0|1", LIVE},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light
@@ -1867,6 +1887,7 @@ static const CfgMeta metas[] = {
     {"RT_MV", "1", "0|1", LIVE},
     {"UI_LAYOUT", "", NULL, LIVE},
     {"RAGDOLL_SITES", "0", "0|1", LIVE},     // switched by ragdoll.c at the first press
+    {"ANIM_SITES", "0", "0|1", LIVE},        // switched by anim_player.c at the first animation
     {"UI_LAYOUT_SITES", "0", "0|1", LIVE},   // switched by ui_layout.c while UI_LAYOUT moves a panel
     {"INV_CAM", "0", "0|1", LIVE},
     {"INV_CAM_TRANSITION_MS", "350", "0..2000", LIVE},

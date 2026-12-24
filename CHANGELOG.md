@@ -104,6 +104,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
   Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
   drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
+- **Poses and expressions:** *F1 › Camera › Poses* lists every animation your game has for Link, well over a thousand, and
+  plays the one you pick: repeat it, slow it down, pause it or step through its frames for a photo. Hold an expression
+  with it or on its own. It works with Zelda from ZGW and her own animations too. Save a favorite and play it with a key
+  or button of your choice (*Keybinds*). Stop, and the game's own animation is back at once.
+  ([guide](docs/poses.md))
+- **No idle fidgeting** (*F1 › Camera › Poses*, off by default): Link stands still instead of yawning, stretching or shaking
+  his hand when you leave him alone (`anim_no_idle`).
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,

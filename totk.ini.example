@@ -1465,6 +1465,23 @@
 # ragdoll_key = none
 # ragdoll_pad = none
 
+# Animation player (Camera tab, page Poses; game 1.2.1 and 1.4.3; docs/poses.md): Link plays one of his own animations
+# or holds an expression, chosen on that page. Nothing plays by itself.
+# 1: an animation repeats until you stop it. 0: it plays once, then Link goes back to the game's own. Default: 1.
+# anim_loop = 1
+# How fast it plays, in percent of the game's own speed (10..300). Default: 100.
+# anim_speed = 100
+# The favorite animation, by its name in the game's files; the Poses page writes it. Default: none.
+# anim_favorite =
+# A key or a gamepad combo that plays the favorite, or stops the animation that plays. The key is a key name of the
+# bind_ lines; none by default. The combo is none, l+r+north or zl+zr+north; the game does not see its buttons while
+# they are held together. The Keybinds tab sets them.
+# anim_key = none
+# anim_pad = none
+# 1: Link stands still instead of yawning, stretching or shaking his hand when left alone. 0: the game's idle
+# animations. Default: 0.
+# anim_no_idle = 0
+
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
 # fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.

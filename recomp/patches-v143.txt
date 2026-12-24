@@ -1834,3 +1834,9 @@ site dream_home main 1b496b8 71003edf @call:main+3adf560 71003edf   # step: room
 site dream_home main 1b4909c 394002a8 @call:main+3adf4c0 140000d3   # step: the two rooms of a connection
 site dream_home main 1b494a8 71003f1f @call:main+3adf580 71003f1f   # step: connections of the next room
 site dream_home main 218e008 528001e1 52801001   # the room counter's limit
+
+# The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
+# of clips to the function that puts them on the skeleton. x2 is the controller. The runtime switches the set on when an animation is first
+# played. Appended last so every set above keeps its number.
+set anim_player TOTK_ANIM_SITES 0
+site anim_player main 441998 f9400028 @call:main+3adfdc0 f9400028   # ldr x8, [x1]
