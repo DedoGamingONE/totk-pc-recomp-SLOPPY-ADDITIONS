@@ -2269,6 +2269,70 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_PAD_DESC] = "Gamepad button or combo that sets down or takes away a placed light, as the key "
         "above does; buttons by position joined with +. none by default. Changes while the game runs.",
     [UI_MENU_WLIGHT_PLACED] = "Light placed (%.0f of 4)", [UI_MENU_WLIGHT_REMOVED] = "Light removed (%.0f left)",
+    [UI_MENU_GRP_PARTICLES] = "Particles",
+    [UI_MENU_GRP_PART_AIR] = "In the air",
+    [UI_MENU_GRP_PART_RAIN] = "In the rain",
+    [UI_MENU_PART_WHEN] = "When they show",
+    [UI_MENU_PART_WHEN_DESC] =
+        "Automatic follows the time, the weather and the place: fireflies on dry nights, butterflies on dry days, "
+        "leaves where trees grow, embers around Death Mountain, snow while it snows, water while it rains. Nothing "
+        "falls or flies in caves, in houses and in the Depths. Always shows whatever has an amount below, everywhere.",
+    [UI_MENU_PART_AUTO] = "Automatic",
+    [UI_MENU_PART_ALWAYS] = "Always",
+    [UI_MENU_PART_FIREFLIES] = "Fireflies",
+    [UI_MENU_PART_FIREFLIES_DESC] = 
+        "Small glowing insects that drift over the ground at night and blink. 100 is a warm summer night; 0 turns "
+        "them off.",
+    [UI_MENU_PART_BUTTERFLIES] = "Butterflies",
+    [UI_MENU_PART_BUTTERFLIES_DESC] = "Butterflies in a few colors that flutter about by day. 0 turns them off.",
+    [UI_MENU_PART_LEAVES] = "Falling leaves",
+    [UI_MENU_PART_LEAVES_DESC] = "Leaves that tumble down and blow with the wind. 0 turns them off.",
+    [UI_MENU_PART_ASH] = "Ash and embers",
+    [UI_MENU_PART_ASH_DESC] = "Flakes of ash and glowing embers in the air. 0 turns them off.",
+    [UI_MENU_PART_SNOW] = "Snowflakes",
+    [UI_MENU_PART_SNOW_DESC] = "Snow around the camera, on top of the snow the game draws itself. 0 turns it off.",
+    [UI_MENU_RAIN_LENS] = "Drops on the lens",
+    [UI_MENU_RAIN_LENS_DESC] = 
+        "Beads of water on the camera lens while it rains, and drops that run down it. They dry when the rain stops"
+        " or you take shelter. 0 turns them off.",
+    [UI_MENU_RAIN_DRIPS] = "Dripping edges",
+    [UI_MENU_RAIN_DRIPS_DESC] = 
+        "Water that drips from the edges of roofs, rocks, branches and characters while it rains and for a while "
+        "after. 0 turns it off.",
+    [UI_MENU_GRP_EMITTER] = "Placed particles",
+    [UI_MENU_EMITTER] = "Placed particles",
+    [UI_MENU_EMITTER_DESC] = 
+        "Lets you set down up to eight spots in the world that give off particles, at any time and in any weather. "
+        "They stay where you put them, also after a restart. Use the button below or the Place particles key "
+        "(Controls, Keybinds). A ninth replaces the oldest.",
+    [UI_MENU_EMITTER_KIND] = "New spot: particles",
+    [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_EMBERS] = "Embers",
+    [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
+    [UI_MENU_EMITTER_AMOUNT_DESC] = 
+        "How many particles the next spot you place gives off. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_RADIUS] = "New spot: reach",
+    [UI_MENU_EMITTER_RADIUS_DESC] = 
+        "How far the particles of the next spot you place spread, in meters. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_PLACE] = "Place or remove a spot here",
+    [UI_MENU_EMITTER_PLACE_DESC] = 
+        "Does what the Place particles key does: sets a spot down at the character's feet (at the free camera while"
+        " that is on), or takes away the spot that is there.",
+    [UI_MENU_EMITTER_CLEAR] = "Remove all placed particles",
+    [UI_MENU_EMITTER_CLEAR_DESC] = "Takes away every spot you placed.",
+    [UI_MENU_EMITTER_COUNT] = "%d of 8 placed",
+    [UI_MENU_EMITTER_KEY] = "Place particles key",
+    [UI_MENU_EMITTER_KEY_DESC] = 
+        "A key or mouse button that sets down a spot that gives off particles, or takes away the one that is there,"
+        " while Placed particles is on (Graphics, Particles). None by default; while it is set it presses no other "
+        "button.",
+    [UI_MENU_EMITTER_PAD] = "Place particles button",
+    [UI_MENU_EMITTER_PAD_DESC] = 
+        "Gamepad button or combo that sets down or takes away a particle spot, as the key above does; buttons by "
+        "position joined with +. none by default. Changes while the game runs.",
+    [UI_MENU_EMITTER_PLACED] = "Particles placed (%.0f of 8)",
+    [UI_MENU_EMITTER_REMOVED] = "Particles removed (%.0f left)",
     [UI_MENU_MOTION_BLUR] = "Motion blur",
     [UI_MENU_MOTION_BLUR_DESC] = "Blurs the world along the camera's movement when you turn or run, as a film camera "
                                  "does. Link and other characters stay sharp. 50 is a film camera's look; 0 turns "

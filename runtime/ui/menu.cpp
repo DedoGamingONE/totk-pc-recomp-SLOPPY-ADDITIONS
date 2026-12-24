@@ -127,6 +127,9 @@ int playtime_get(uint64_t *total_s, uint64_t *session_s);   // playtime.c
 void vk_wlight_hotkey(void);       // vk_wlight.c: set down a light above the player or take away the one at hand
 void vk_wlight_clear(void);        // vk_wlight.c: take all placed lights away
 int vk_wlight_count(void);         // vk_wlight.c: how many are placed
+void vk_emitters_hotkey(void);     // vk_emitters.c: set down a particle emitter or take away the one at hand
+void vk_emitters_clear(void);      // vk_emitters.c: take all of them away
+int vk_emitters_count(void);       // vk_emitters.c: how many are placed
 float vk_dof_measure_lock(void);   // vk_dof.c: focus distance := centre distance, mode manual; the distance, 0 none
 bool amiibo_check_font_rebuild(void);  // ui/amiibo_page.cpp; check and clear font rebuild request
 extern "C" void autobuild_tick(void);   // autobuild.c
@@ -1725,6 +1728,33 @@ static void tab_lighting(float scale) {
         if (opt_button("##wlight_clear", UI_MENU_WLIGHT_CLEAR, UI_MENU_WLIGHT_CLEAR_DESC)) vk_wlight_clear();
     }
 
+    // vk_particles.c, vk_rain_lens.c: what drifts in the air and the water of the rain; 0 = that one is off
+    opt_group(UI_MENU_GRP_PARTICLES);
+    static const UiTextId part_when[] = {UI_MENU_PART_AUTO, UI_MENU_PART_ALWAYS};
+    opt_choice("TOTK_PARTICLES_WHEN", UI_MENU_PART_WHEN, part_when, 2, UI_MENU_PART_WHEN_DESC);
+    opt_slider("TOTK_PARTICLES_FIREFLIES", UI_MENU_PART_FIREFLIES, 0, 200, UI_MENU_PART_FIREFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_BUTTERFLIES", UI_MENU_PART_BUTTERFLIES, 0, 200, UI_MENU_PART_BUTTERFLIES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_LEAVES", UI_MENU_PART_LEAVES, 0, 200, UI_MENU_PART_LEAVES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_ASH", UI_MENU_PART_ASH, 0, 200, UI_MENU_PART_ASH_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_PARTICLES_SNOW", UI_MENU_PART_SNOW, 0, 200, UI_MENU_PART_SNOW_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_LENS", UI_MENU_RAIN_LENS, 0, 200, UI_MENU_RAIN_LENS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_RAIN_DRIPS", UI_MENU_RAIN_DRIPS, 0, 200, UI_MENU_RAIN_DRIPS_DESC, 10, "%.0f %%");
+
+    // vk_emitters.c: the spots the player sets down. The "new spot" rows are what the next one placed gets
+    opt_group(UI_MENU_GRP_EMITTER);
+    opt_toggle("TOTK_EMITTERS", UI_MENU_EMITTER, UI_MENU_EMITTER_DESC);
+    if (strcmp(cfg_value("TOTK_EMITTERS"), "0")) {
+        static const UiTextId em_kind[] = {UI_MENU_PART_FIREFLIES, UI_MENU_PART_BUTTERFLIES, UI_MENU_PART_LEAVES,
+                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES};
+        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 6, UI_MENU_EMITTER_KIND_DESC);
+        opt_slider("TOTK_EMITTER_AMOUNT", UI_MENU_EMITTER_AMOUNT, 10, 300, UI_MENU_EMITTER_AMOUNT_DESC, 10, "%.0f %%");
+        opt_slider("TOTK_EMITTER_RADIUS", UI_MENU_EMITTER_RADIUS, 1, 20, UI_MENU_EMITTER_RADIUS_DESC, 1, "%.0f m");
+        static char em_count[48];
+        snprintf(em_count, sizeof em_count, menu_text(UI_MENU_EMITTER_COUNT), vk_emitters_count());
+        if (opt_button("##emitter_place", UI_MENU_EMITTER_PLACE, UI_MENU_EMITTER_PLACE_DESC, em_count)) vk_emitters_hotkey();
+        if (opt_button("##emitter_clear", UI_MENU_EMITTER_CLEAR, UI_MENU_EMITTER_CLEAR_DESC)) vk_emitters_clear();
+    }
+
     // scenery.c: the game's own fog, light and cloud tables, changed when romfs.c serves them at start
     opt_group(UI_MENU_GRP_SCENERY);
     // vk_frame.c: the fog rows of the game's light block, scaled as each frame's uniforms are taken; live
@@ -3018,6 +3048,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_RAGDOLL_KEY", UI_MENU_RAGDOLL_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
+        {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
@@ -3047,7 +3078,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
-        "TOTK_RAGDOLL_KEY",
+        "TOTK_RAGDOLL_KEY", "TOTK_EMITTER_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
     };
     const char *cur = cfg_value(setting);
@@ -3105,6 +3136,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_RAGDOLL_PAD", UI_MENU_RAGDOLL_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
+        {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
@@ -3320,6 +3352,12 @@ static void row_world_light_key(void) {
     static char note[64];
     binds_key_row("TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY, UI_MENU_WLIGHT_KEY_DESC,
                   key_taken("TOTK_WORLD_LIGHT_KEY", note, sizeof note));
+}
+
+static void row_emitter_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY, UI_MENU_EMITTER_KEY_DESC,
+                  key_taken("TOTK_EMITTER_KEY", note, sizeof note));
 }
 
 // The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
@@ -3706,6 +3744,18 @@ static void tab_keybinds(float scale) {
                         -1, pad_taken("TOTK_WORLD_LIGHT_PAD", note, sizeof note));
     }
     row_world_light_key();
+    {
+        static const char *const combos[] = {"none", "capture", "l+r+dpad_down", "zl+zr+dpad_down"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        const char *names[4] = {menu_text(UI_MENU_OFF), binds_pad_label(PAD_CAPTURE), lr, zlzr};
+        opt_choice_list("TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD, combos, names, 4, UI_MENU_EMITTER_PAD_DESC,
+                        -1, pad_taken("TOTK_EMITTER_PAD", note, sizeof note));
+    }
+    row_emitter_key();
     rows_armor_keys();
     rows_first_person_keys();
     rows_ragdoll_keys();
@@ -3752,7 +3802,7 @@ static void tab_keybinds(float scale) {
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD",
-            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD",
+            "SPAWN_AGAIN_KEY", "SPAWN_AGAIN_PAD", "EMITTER_KEY", "EMITTER_PAD",
         };
         int n = cfg_reset(kReset, (int)(sizeof kReset / sizeof *kReset));
         opt_save_soon();

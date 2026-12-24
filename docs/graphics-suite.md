@@ -208,6 +208,35 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Particles
+
+Small things in the air round the camera, and water in the rain (`runtime/vk_particles.c`, `runtime/vk_rain_lens.c`).
+Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** page.
+
+- **Kinds:** fireflies (`particles_fireflies`), butterflies (`particles_butterflies`), falling leaves
+  (`particles_leaves`), ash and embers (`particles_ash`), snowflakes on top of the game's own (`particles_snow`), drops
+  on the lens (`rain_lens`) and water dripping from edges (`rain_drips`).
+- **When:** `particles_when = auto` follows the game (`runtime/world_state.c`): fireflies on dry nights, butterflies on
+  dry days, leaves where trees grow, ash round Death Mountain, snow while it snows, water while it rains and for a
+  while after. In caves and in the Depths they fade out by the game's own cave weather and the height; in houses each
+  one is hidden by the game's interior mask. `always` shows every kind that has an amount, at any time and place.
+- **How they move:** nothing is simulated or stored. A particle's place, turn and light follow from its number and a
+  clock, on a lattice that wraps round the camera, so they move the same at every frame rate, hold still in a pause and
+  slow down with slow motion. Drips are the exception: a compute pass looks for lower edges in the depth on screen and
+  keeps up to 1024 places water hangs from.
+- **Light and depth:** they take the sun or moon through the game's shadow maps and the sky from its environment cube,
+  and fade against the scene's depth. They are drawn before the bloom, so fireflies and embers glow.
+- **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
+  Drops on the lens are drawn after the upscaler, since they stand still on the screen.
+- **Placed particles** (`emitters = 1`, off by default): up to eight spots that give off fireflies, butterflies, leaves,
+  embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
+  (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
+  (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
+  The list is in `world-emitters.txt` beside `totk.exe`. They show at any time, in any weather, indoors too.
+- **Cost:** at 100 % with every kind on, 0.04 ms a frame for the particles and drips and 0.17 ms for the drops on the
+  lens, measured on the development PC at 1920x1080 with DLSS Quality (the pipeline profiler's *Particles* and *Rain on
+  the lens* rows). Nothing runs while every amount is 0 and no spot is placed.
+
 ### Placed lights
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
@@ -612,6 +641,8 @@ the HeapDef, so the range itself is the only lever there is.
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
+| Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |
+| Placed particles | `emitters` `emitter_kind` `emitter_amount` `emitter_radius` `emitter_key` `emitter_pad` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |

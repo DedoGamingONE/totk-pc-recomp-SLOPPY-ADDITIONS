@@ -655,6 +655,28 @@
 # world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
 #                                    # real shadows as far as the light reaches too (hwrt_lights)
 # world_lights_debug = 0             # 1 = the lights alone
+# Particles in the air around the camera, each an amount in percent (0 = off, up to 200). particles_when: auto follows
+# the time, the weather and the place (fireflies on dry nights, butterflies on dry days, leaves where trees grow,
+# ash and embers around Death Mountain, snow while it snows; none in caves, houses and the Depths), always shows whatever has an
+# amount at any time and anywhere. They take the scene's light, hide behind things and stand still in a pause. Live.
+# particles_when = auto
+# particles_fireflies = 0
+# particles_butterflies = 0
+# particles_leaves = 0
+# particles_ash = 0
+# particles_snow = 0                 # on top of the snow the game draws
+# Rain, amounts in percent as above: drops on the camera lens, and water dripping from edges (roofs, rocks, branches,
+# characters) while it rains and for a while after. Both follow particles_when. Live.
+# rain_lens = 0
+# rain_drips = 0
+# Placed particles: up to eight spots in the world that give off particles, set down with emitter_key, emitter_pad or
+# the menu's button at Link's feet (at the free camera while that is on). A press at a spot takes it away; a ninth
+# replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
+# three keys below are those of the next spot placed. Live.
+# emitters = 0
+# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow or sparkles
+# emitter_amount = 100               # percent, 10 to 300
+# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
@@ -1118,6 +1140,10 @@
 # key and a gamepad combo, as for the HUD toggle above. Live.
 # world_light_key = f3
 # world_light_pad = none
+# Set down a spot that gives off particles at Link's feet, or take away the one he stands at (emitters above): a key
+# and a gamepad combo, as for the HUD toggle above. Live.
+# emitter_key = none
+# emitter_pad = none
 # Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
 # (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
 # for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's

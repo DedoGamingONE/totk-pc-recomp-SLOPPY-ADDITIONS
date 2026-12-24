@@ -6,7 +6,9 @@
 #include "vk_gtao.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
+#include "vk_particles.h"
 #include "vk_prof.h"
+#include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
 #include <math.h>
@@ -398,6 +400,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
                 memcpy(j->reproj, S.reproj, sizeof j->reproj);
                 j->reproj_ok = 1;
             }
+            j->interior = S.interior;
+            vk_particles_plan(j);
             return 1;
         }
     }
@@ -585,6 +589,7 @@ static const struct {
     void (*exec)(VkExec *ex, const VkExecJob *j);
     int (*wanted)(void);
 } late[] = {
+    {"particles", vk_particles_exec, vk_particles_wanted},   // fireflies, leaves, snow, drips, placed emitters
     {"light beams", vk_beams_exec, vk_beams_wanted},     // sunlit air from the shadow maps
     {"sun rays", vk_shafts_exec, vk_shafts_wanted},      // shafts from the sky on screen
     {"motion blur", vk_mblur_exec, vk_mblur_wanted},     // camera motion blur
@@ -692,6 +697,8 @@ void vk_scene_release(void) {
     vk_shafts_release();
     vk_mblur_release();
     vk_beams_release();
+    vk_particles_release();
+    vk_rain_lens_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();
