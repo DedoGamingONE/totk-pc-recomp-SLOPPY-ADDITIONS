@@ -1,7 +1,8 @@
 # Changelog
 
-The fork's releases, newest first. Each is a tag on `main` with a setup on the
-[releases page](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases). The upstream bases are
+The fork's releases, newest first. Each is a tag on `main`. The
+[releases page](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases) offers every release of the
+newest line and the last one of the older lines worth keeping. The upstream bases are
 [TotK Recomp 0.5.1](https://github.com/valentderah/totk-pc-recomp) (v1.0–v1.2), its 0.5.2 line (v1.3 to v1.3.6.1)
 and its 0.5.3 preview (v1.3.6.2 on).
 
