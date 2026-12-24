@@ -1624,6 +1624,115 @@ class ZgwSkin(Step):
         return {}
 
 
+COOP_PEER_MOD = 'CoopPeer'
+COOP_PEER_STAMP = '.coop-peer.stamp'
+
+
+class CoopPeer(Step):
+    """Builds mods/CoopPeer from the player's own 1.4.3 RomFS (layered over ZGW when ZGW is enabled) so online co-op
+    can draw other players and the story characters a player can be, and copies totk-coop-server.exe into the install folder when shipped.
+    Only for a setup made for testing online co-op (make_custom_setup.py --online), whose tools/coop has the file
+    ONLINE_MARK; any other leaves the mods alone. Optional: a failure warns and leaves the game playable solo."""
+
+    id = 'coop_peer'
+    ONLINE_MARK = 'online'
+
+    def _tool(self, ctx):
+        return ctx.layout.tools / 'coop' / 'build_mod.py'
+
+    def _server_bin(self, ctx):
+        return ctx.layout.root / 'bin' / ('totk-coop-server' + layouts.EXE)
+
+    def key(self, ctx):
+        tool = self._tool(ctx)
+        if (ctx.state.get('version') != '1.4.3' or not tool.is_file()
+                or not (tool.parent / self.ONLINE_MARK).is_file()):
+            return 'off'
+        found = zgw_skin_source(ctx.dest)
+        zgw_tag = 'none'
+        if found:
+            target, source = found
+            rsdb = source / 'romfs' / 'RSDB'
+            files = sorted(rsdb.glob('*ActorInfo*.zs')) if rsdb.is_dir() else []
+            files += [f for f in (source / 'romfs' / 'Pack' / 'Actor' / 'Player.pack.zs',
+                                  source / 'romfs' / 'Model' / 'Link.Link_RaulSkin.bfres.mc') if f.is_file()]
+            zgw_tag = f'{target}:' + ','.join(f'{f.name}:{f.stat().st_size}' for f in files)
+        srv = self._server_bin(ctx)
+        return fingerprint('coop-peer-2', ctx.keys.get('extract', ''), tool.parent, zgw_tag,
+                           srv if srv.is_file() else 'no-srv')
+
+    def current(self, ctx, record):
+        if ctx.keys.get(self.id) == 'off':
+            return True
+        out = ctx.dest / 'mods' / COOP_PEER_MOD
+        srv = self._server_bin(ctx)
+        srv_ok = (not srv.is_file()) or (ctx.dest / srv.name).is_file()
+        return (out / COOP_PEER_STAMP).is_file() and srv_ok
+
+    def run(self, ctx):
+        if ctx.keys.get(self.id) == 'off':
+            return {}
+        dest = ctx.dest
+        self._show_tab(dest)
+        srv = self._server_bin(ctx)
+        if srv.is_file():
+            shutil.copy2(srv, dest / srv.name)
+        out = dest / 'mods' / COOP_PEER_MOD
+        if out.exists() and not (out / COOP_PEER_STAMP).is_file():
+            ctx.reporter.warning('warn.coop_peer_failed', code='-', log=f'{out} is a folder of yours; left as it is')
+            return {}
+        work = ctx.temp / 'coop-peer'
+        remove(work)
+        args = []
+        found = zgw_skin_source(dest)
+        if found and (found[1] / 'romfs').is_dir():
+            args += ['--over', str(found[1] / 'romfs')]
+        args += [str(dest / 'romfs'), str(work)]
+        code, log = run_tool(ctx, 'coop_peer', self._tool(ctx), args)
+        if code:
+            remove(work)
+            ctx.reporter.warning('warn.coop_peer_failed', code=code, log=str(log))
+            return {}
+        (work / COOP_PEER_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+        remove(out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(out))
+        self._put_first(dest)
+        self._merge_again(ctx)
+        return {}
+
+    @staticmethod
+    def _show_tab(dest):
+        """online_tab = 1 in totk.ini (runtime/cfg.c cfg_online), unless the file has the key already."""
+        path = dest / 'totk.ini'
+        text = path.read_text(encoding='utf-8', errors='replace') if path.is_file() else ''
+        if not re.search(r'(?im)^\s*online_tab\s*=', text):
+            path.write_text(ini.set_key(text, 'online_tab', '1', section='online'), encoding='utf-8', newline='\n')
+
+    @staticmethod
+    def _put_first(dest):
+        """The co-op mod on top of the order, with every other mod still in it."""
+        order, _, _ = merge.read_ini_mods(dest)
+        if COOP_PEER_MOD in order:
+            return
+        others = [m.name for m in (*merge.discover_all_tkcl(dest), *merge.discover_folder_mods(dest))]
+        zgw_skin_set_order(dest, [COOP_PEER_MOD, *dict.fromkeys(n for n in (*order, *others) if n != COOP_PEER_MOD)])
+
+    @staticmethod
+    def _merge_again(ctx):
+        """The mod is made from ZGW's merge, so it comes after that step, but its actor rows belong in the shared files
+        that step wrote. The archives stay prepared: this only merges the shared files."""
+        if not merge.discover_tkcl_mods(ctx.dest) and len(merge.discover_folder_mods(ctx.dest)) < 2:
+            return
+        again = MergeMods()
+        if again.current(ctx, None):
+            return
+        try:
+            again.run(ctx)
+        except InstallError as e:   # the game is still playable alone, as after any failure of this step
+            ctx.reporter.warning('warn.coop_peer_failed', code='-', log=str(e))
+
+
 # ---- 3c. the red bands in a 4K texture pack's ground colours (a mod patch)
 
 GROUND_BANDS_PATCH = 'ground-bands-'   # + 8 hex digits of the mod's name: its folder under mod-patches/
@@ -2111,10 +2220,8 @@ def service_patches(ctx, patches):
     except OSError:
         return patches, False
     _, sep, suffix = text.partition(PLUGIN_MARKER)
-    # A recorded call can target a stub created during plugin initialization.
-    # The service executable uses the original plugin image, which lacks those
-    # functions. Reusing the patched main then leaves unresolved f_* symbols.
-    if not sep or not suffix.strip() or '@call:plugin' in suffix:
+    # Calls of stubs that only the plugin's init creates are fine: gen.py --pre-init-plugins writes stand-ins for them.
+    if not sep or not suffix.strip():
         return patches, False
     out = ctx.temp / 'patches-service.txt'
     out.write_text(Path(patches).read_text(encoding='utf-8').rstrip('\n') + '\n' + PLUGIN_MARKER + suffix,
@@ -3047,5 +3154,5 @@ def romfs_problem(romfs, expected):
 
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), GroundBands(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), CoopPeer(), GroundBands(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]

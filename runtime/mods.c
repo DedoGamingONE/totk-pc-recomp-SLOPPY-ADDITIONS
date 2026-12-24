@@ -1382,7 +1382,8 @@ void mods_scan(void) {
     mod_patches_scan();
     for (int i = 0; i < nmods; i++) {
         if (mods[i].romfs[0])
-            mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k);
+            mods[i].texture_grow_kib = texpacks_inspect(mods[i].romfs, &mods[i].hdpack_4k),
+            mods[i].textures_only = mods[i].kind == MOD_ROMFS && texpacks_only(mods[i].romfs);
         snprintf(start_order[i], sizeof start_order[i], "%s", mods[i].name);
         start_enabled[i] = mods[i].enabled;
         start_no_code[i] = mods[i].no_code;

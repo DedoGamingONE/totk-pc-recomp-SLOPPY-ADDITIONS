@@ -735,6 +735,21 @@ static void check_writes(int plugin, int first_alias, char *why, size_t cap) {
 // Writing 0 there after the init (hold_zgw_heap_mode) keeps ZGW at mode 0. Then nothing caps the heap: memory.c
 // cap_pool and resolution.c heap_budget_kib keep their old limits only for a build with a plugin not listed here
 // (plugins_heap_known).
+// Only populated after the matching plugin passed validation and started.
+// ZGW 1.0.8 commits the six visibility bits and placement at +0x42320
+// and +0x423a8. Read its cached options without touching its save data.
+static uint64_t pose_options;
+unsigned plugins_pose_options(void) {
+    uint32_t v[2];
+    if (!pose_options || !plat_mem_read(pose_options, v, sizeof v) || v[0] > 1 || v[1] > 63) return 0;
+    return v[1] | (v[0] << 6);
+}
+// ZGW's weapon placement table (plugin image +0xc5550, 116 entries of 0x38 bytes: weapon name pointer,
+// default/vanilla position and rotation). 0 when ZGW did not load.
+uint64_t plugins_zgw_placement_table(void) {
+    return pose_options ? pose_options - 0x1a2ec4ull + 0xc5550ull : 0;
+}
+
 #if RT_PLUGIN_COUNT
 // A ZGW build is known by the SHA-256 of its plugin file (recomp/layout.py plugin_files, rt_layout[].sha256). The hash
 // of its text after the init (plugin_tab) cannot name it: the init writes absolute addresses into its own text (the
@@ -769,6 +784,8 @@ static void hold_zgw_heap_mode(int plugin) {
     int k = zgw_entry(plugin);
     if (k < 0) return;
     const RtLoaded *m = loaded(plugin_tab[plugin].module);
+    if (k == 0 && m->data_off <= 0x1a2ec4 && m->size >= 0x1a2ecc)
+        pose_options = m->base + 0x1a2ec4;
     uint64_t off = zgw_heap_tab[k].limit_off;
     if (off < m->data_off || off + 4 > m->size) {
         rt_log("plugins: %s: the heap mode limit at +%#llx is outside its data; not held", zgw_heap_tab[k].name,

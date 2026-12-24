@@ -7,6 +7,9 @@
 #include "cfg.h"
 #include "input_map.h"
 #include "platform/platform.h"
+#include "host.h"
+
+const int rt_game_version = 143;
 
 static int failures, checks, writes, fail_write;
 static void check(int ok, const char *name) {

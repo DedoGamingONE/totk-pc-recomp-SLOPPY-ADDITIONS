@@ -31,6 +31,7 @@
 #include "nvn_hmap.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "coop_core.h"
 #include "platform/platform.h"
 #include "vk_dlaa.h"
 #include "vk_scene.h"
@@ -2240,6 +2241,9 @@ static void upd_note(VkExec *ex, const p_update_ub *u) {
 }
 
 // 1 when an update of this submission supplied [a, a+n).
+static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n);
+// coop_core.h: the same for coop_view.c
+int vk_exec_upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) { return upd_read(ex, a, out, n); }
 static int upd_read(const VkExec *ex, uint64_t a, void *out, size_t n) {
     VkExecDraw *D = ex->draw;
     const VkExecUpd *u = ex->upd;   // a chunk: the scan's list of the submission, of which upd_n precede this op
@@ -6771,6 +6775,7 @@ static int prepare_draw_inner(VkExec *ex, int prim, int32_t count, int restart, 
         ex->dirty |= VK_EXEC_DIRTY_VIEWPORT | VK_EXEC_DIRTY_SCISSOR;
         vk_exec_pass_begin(ex);
     }
+    coop_view_draw(ex);   // co-op: the game's camera of the frame (coop_view.c)
     if (vk_dlaa_fg_on) vk_dlaa_hud(ex);   // frame generation: the picture before the HUD's first draw (vk_dlaa.c)
     VkRect2D sc = vk_exec_scissor(ex);
     if (!sc.extent.width || !sc.extent.height) return 0;

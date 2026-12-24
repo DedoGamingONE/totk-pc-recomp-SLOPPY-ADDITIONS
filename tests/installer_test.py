@@ -1582,13 +1582,14 @@ class LiftRunTest(unittest.TestCase):
         self.assertEqual(exefs[exefs.index('--patches') + 1], str(self.ctx.temp / 'patches-exefs.txt'))
         self.assertNotIn('--pre-init-plugins', last)
 
-    def test_plugin_stage_omits_calls_to_post_init_stubs(self):
+    def test_plugin_stage_keeps_calls_to_post_init_stubs(self):
         self.plugin_setup('plugin')
         (self.ctx.temp / 'patches-plugins.txt').write_text(
             'old base\n' + steps.PLUGIN_MARKER + 'site mod_1 main 1000 d503201f @call:plugin0+58040 d503201f\n',
             encoding='utf-8')
         steps.Lift().run(self.ctx)
-        self.assertNotIn('--pre-init-plugins', self.calls[1][1])
+        self.assertIn('--pre-init-plugins', self.calls[1][1])
+        self.assertIn('@call:plugin0+58040', (self.ctx.temp / 'patches-service.txt').read_text(encoding='utf-8'))
         self.assertEqual(self.calls[3][0], 'exefs_plugins.py')
         self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
 
@@ -1655,6 +1656,7 @@ class LiftRunTest(unittest.TestCase):
         pfile.write_text(text, encoding='utf-8')
         tbl = rpatches.load(pfile, mods)
         tbl.for_pre_init_plugins({'plugin0'})
+        self.assertEqual(tbl.calls_into({'plugin0'}), {'plugin0': {0xc000}})
         self.assertEqual(tbl.plugins, {})
         self.assertEqual(tbl.origs_for('main', 0x7000000000), {0x7000000100})
         self.assertEqual(tbl.orig_entries('plugin0', dict((m, b) for m, b, _ in mods)), {})
@@ -2836,9 +2838,53 @@ class FontsTest(unittest.TestCase):
             return code, log
         steps.run_tool = run
 
+    def test_the_coop_mod_keeps_the_other_mods_in_the_order(self):
+        mods = self.dest / 'mods'
+        (mods / steps.COOP_PEER_MOD / 'romfs').mkdir(parents=True)
+        (mods / 'Folder' / 'romfs').mkdir(parents=True)
+        (mods / 'ZGW.tkcl').write_bytes(b'archive')
+        ini = self.dest / 'totk.ini'
+        ini.write_text('fullscreen = 1\n', encoding='utf-8')
+        steps.CoopPeer._put_first(self.dest)
+        self.assertEqual(steps.merge.read_ini_mods(self.dest)[0], [steps.COOP_PEER_MOD, 'ZGW.tkcl', 'Folder'])
+        ini.write_text(f'mods_order = Folder|{steps.COOP_PEER_MOD}|ZGW.tkcl\n', encoding='utf-8')   # the player's own order
+        steps.CoopPeer._put_first(self.dest)
+        self.assertEqual(steps.merge.read_ini_mods(self.dest)[0], ['Folder', steps.COOP_PEER_MOD, 'ZGW.tkcl'])
+
+    def test_coop_peer_only_in_a_setup_for_testing_online(self):
+        step, tool = steps.CoopPeer(), Path(self.tmp.name) / 'tools' / 'coop' / 'build_mod.py'
+        step._tool = lambda ctx: tool
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        tool.write_text('', encoding='utf-8')
+        self.ctx.state, self.ctx.keys = {'version': '1.4.3'}, {'extract': ''}
+        self.assertEqual(step.key(self.ctx), 'off')
+        (tool.parent / step.ONLINE_MARK).write_text('', encoding='utf-8')
+        self.assertNotEqual(step.key(self.ctx), 'off')
+
+    def test_coop_peer_shows_the_tab_once(self):
+        ini = self.dest / 'totk.ini'
+        self.dest.mkdir(parents=True, exist_ok=True)
+        steps.CoopPeer._show_tab(self.dest)
+        self.assertRegex(ini.read_text(encoding='utf-8'), r'(?m)^online_tab = 1$')
+        ini.write_text('online_tab = 0\n', encoding='utf-8')   # the player's own choice
+        steps.CoopPeer._show_tab(self.dest)
+        self.assertEqual(ini.read_text(encoding='utf-8'), 'online_tab = 0\n')
+
+    def test_the_coop_mod_is_merged_when_it_changed(self):
+        mods = self.dest / 'mods'
+        (mods / steps.COOP_PEER_MOD / 'romfs').mkdir(parents=True)
+        with mock.patch.object(steps.MergeMods, 'run') as run:
+            steps.CoopPeer._merge_again(self.ctx)   # alone: nothing to share a file with
+            run.assert_not_called()
+            (mods / 'ZGW.tkcl').write_bytes(b'archive')
+            for current, calls in ((True, 0), (False, 1)):
+                with mock.patch.object(steps.MergeMods, 'current', return_value=current):
+                    steps.CoopPeer._merge_again(self.ctx)
+                self.assertEqual(run.call_count, calls)
+
     def test_all_steps_order(self):
         self.assertEqual([s.id for s in steps.all_steps()],
-                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'ground_bands', 'lift', 'compile',
+                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'coop_peer', 'ground_bands', 'lift', 'compile',
                           'romfs_patches', 'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr',
                           'cleanup'])
 

@@ -793,7 +793,33 @@ static ULONG_PTR fault_kinds = 1;   // highest ExceptionInformation[0] the hook 
 // plat_mem_fault_reads asked for it; registered first, before the crash handler. Writes thaw frozen regions; with
 // TOTK_HEAP_LAZY reads and writes both commit heap pages on first use (memory.c, heap_fault). An execute fault (8) is
 // never the hook's.
+// A copy from an address that may not be mapped (plat_mem_read): int guarded_copy(void *to, const void *from, size_t n), 1 when
+// all of it was read. A read that faults continues at guarded_copy_failed (guard_veh), so a good read costs a few
+// nanoseconds where ReadProcessMemory is a system call of several hundred. It keeps rsi and rdi in r9 and r10 and never moves
+// the stack, so the way out is the same from every instruction.
+int guarded_copy(void *to, const void *from, size_t n);
+extern const char guarded_copy_failed[], guarded_copy_end[];
+__asm__(".text\n.p2align 4\n.globl guarded_copy, guarded_copy_failed, guarded_copy_end\n"
+        "guarded_copy:\n"
+        "  movq %rsi, %r9\n  movq %rdi, %r10\n"
+        "  cmpq $8, %r8\n  jne 1f\n  movq (%rdx), %rax\n  movq %rax, (%rcx)\n  movl $1, %eax\n  ret\n"
+        "1: cmpq $4, %r8\n  jne 2f\n  movl (%rdx), %eax\n  movl %eax, (%rcx)\n  movl $1, %eax\n  ret\n"
+        "2: movq %rcx, %rdi\n  movq %rdx, %rsi\n  movq %r8, %rcx\n  rep movsb\n"
+        "  movq %r9, %rsi\n  movq %r10, %rdi\n  movl $1, %eax\n  ret\n"
+        "guarded_copy_failed:\n"
+        "  movq %r9, %rsi\n  movq %r10, %rdi\n  xorl %eax, %eax\n  ret\n"
+        "guarded_copy_end:\n");
+
+static LONG CALLBACK guard_veh(EXCEPTION_POINTERS *ep) {
+    uintptr_t at = (uintptr_t)ep->ContextRecord->Rip;
+    if (at < (uintptr_t)guarded_copy || at >= (uintptr_t)guarded_copy_failed) return EXCEPTION_CONTINUE_SEARCH;
+    ep->ContextRecord->Rip = (uintptr_t)guarded_copy_failed;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+__attribute__((constructor)) static void guard_start(void) { AddVectoredExceptionHandler(1, guard_veh); }
+
 static LONG CALLBACK fault_veh(EXCEPTION_POINTERS *ep) {
+    if (guard_veh(ep) == EXCEPTION_CONTINUE_EXECUTION) return EXCEPTION_CONTINUE_EXECUTION;   // a look, not the game's access
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
     ULONG_PTR kind = er->NumberParameters >= 2 ? er->ExceptionInformation[0] : 8;
     if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || kind > 1 || (kind == 0 && fault_kinds != 0))
@@ -1036,8 +1062,12 @@ void plat_reexec(void) {
 }
 
 int plat_mem_read(uint64_t addr, void *out, size_t n) {
-    SIZE_T got = 0;
-    return ReadProcessMemory(GetCurrentProcess(), (const void *)(uintptr_t)addr, out, n, &got) && got == n;
+    return addr >= 0x10000 && guarded_copy(out, (const void *)(uintptr_t)addr, n);   // a null pointer costs no fault
+}
+
+void plat_mem_read_stats(uint64_t *reads, uint64_t *slow, uint64_t *max_ns, int reset) {   // not counted here
+    (void)reset;
+    *reads = *slow = *max_ns = 0;
 }
 
 // The display mode's own size: physical pixels whatever the process's DPI awareness and the display scale
