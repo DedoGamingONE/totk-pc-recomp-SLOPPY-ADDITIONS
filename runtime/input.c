@@ -32,6 +32,7 @@
 #include "ragdoll.h"
 #include "teleport.h"
 #include "true_pause.h"
+#include "anim_player.h"
 #include "input_map.h"
 #include "map_chests.h"
 #include "input_wsys.h"
@@ -43,6 +44,7 @@
 #include "problem_report.h"
 #include "screenshot.h"
 #include "actor_tools.h"
+#include "player_cheats.h"
 #include "spawner.h"
 #include "ui_text.h"
 
@@ -141,9 +143,9 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
 // stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN and ACTOR,
-// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH
+// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH, 13 ANIM, 14 CHEAT
 // (v: the position, then the camera's target).
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[200]; } ScriptEv;
+typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[400]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -197,6 +199,16 @@ static void script_load(void) {
         } else if (!strcmp(name, "PAUSE")) {   // as a press of the pause key (true_pause.c)
             e.stick = 10, e.hold = 1;
             snprintf(e.text, sizeof e.text, "%s", name);
+        } else if (!strcmp(name, "ANIM")) {   // ANIM play|face <name>, stop, pause, ...: the animation player (anim_player.c)
+            const char *rest = line + off;
+            while (*rest == ' ' || *rest == '\t') rest++;
+            e.stick = 13, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "ANIM %s", rest);
+            e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "CHEAT")) {   // CHEAT heal | kill | enemies | life <n> ...: player_cheats_command
+            e.stick = 14, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "CHEAT%s", line + off);
+            e.text[strcspn(e.text, "\r\n")] = 0;
         } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
@@ -263,9 +275,12 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         }
         if (e->stick == 7) freecam_teleport(e->v);
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
+        else if (e->stick == 13) anim_command(e->text + 5);
         else if (e->stick == 9) {
             int ok = e->text[0] == 'A' ? actor_tools_command(e->text + 6) : spawner_command(e->text + 6);
             if (!ok) rt_log("input: script: refused %s", e->text);
+        } else if (e->stick == 14) {
+            if (!player_cheats_command(e->text + 5)) rt_log("input: script: unknown %s", e->text);
         } else if (e->stick == 10) true_pause_toggle();
         else if (e->stick == 12) freecam_path_command(e->text + 5);
         else if (e->stick == 11) teleport_to((float[3]){(float)e->v[0], (float)e->v[1], (float)e->v[2]});
@@ -1404,6 +1419,33 @@ static int pause_key(void) {
     return key;
 }
 
+// TOTK_ANIM_PAD (live): gamepad combo that plays the favorite animation or stops it, none by default. Under lock.
+static uint32_t anim_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_ANIM_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_ANIM_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_ANIM_KEY (live): key that plays the favorite animation or stops it, none by default. Under lock.
+static int anim_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_ANIM_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_ANIM_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_DOF_MEASURE_PAD (live): gamepad combo that locks the depth of field focus on the centre of the frame, none by
 // default. Under lock.
 static uint32_t dof_measure_pad_mask(void) {
@@ -1486,6 +1528,32 @@ static int world_light_key(void) {
     key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
     if (key == KEY_NONE && *s && strcasecmp(s, "none"))
         rt_log("input: TOTK_WORLD_LIGHT_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
+// TOTK_EMITTER_PAD, TOTK_EMITTER_KEY (live): the same for a particle emitter, none by default. Under lock.
+static uint32_t emitter_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EMITTER_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_EMITTER_PAD", s) : 0;
+    return mask;
+}
+
+static int emitter_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EMITTER_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_EMITTER_KEY=%s is not a key name (docs/controls.md)", s);
     return key;
 }
 
@@ -1836,6 +1904,32 @@ static int input_ragdoll_gate(int key_down, int act, uint64_t *b) {
     return fire;
 }
 
+// The favorite animation (anim_player.c anim_hotkey), pressed as the ragdoll button is
+static int input_anim_gate(int key_down, int act, uint64_t *b) {
+    static int key_held, combo_held, latched;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = anim_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    uint64_t mask_buttons = 0;
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    if (combo) latched = 1;
+    else if (!raw) latched = 0;
+    if (latched) *b &= ~mask_buttons;
+    return fire;
+}
+
 // The combos of online chat: which are held whole. Their buttons stay from the game as in input_first_person_gate. Under lock;
 // coop_chat_keys tells a fresh press.
 static void input_chat_gate(uint8_t down[CHAT_KEYS], int act, uint64_t *b) {
@@ -1888,6 +1982,12 @@ static int input_press_gate(int key_down, int act, uint32_t mask, int *key_held_
 static int input_world_light_gate(int key_down, int act) {
     static int key_held, combo_held;
     return input_press_gate(key_down, act, world_light_pad_mask(), &key_held, &combo_held);
+}
+
+// The particle emitters' key (vk_emitters.c vk_emitters_hotkey), as the placed lights'
+static int input_emitter_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, emitter_pad_mask(), &key_held, &combo_held);
 }
 
 // The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
@@ -1982,9 +2082,11 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
     int color_bypass = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
+    int emitter = 0, em_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
     int fp_toggle = 0, fp_key_down = 0;
     int ragdoll = 0, rag_key_down = 0;
+    int anim = 0, anim_key_down = 0;
     uint8_t chat_down[CHAT_KEYS] = {0};
     int spawn_again = 0, sa_key_down = 0;
     int pause = 0, pa_key_down = 0;
@@ -2085,6 +2187,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The ragdoll key reaches no binding while it is set; checked with its combo below
             int rag_key = ragdoll_key();
             if (rag_key != KEY_NONE) { rag_key_down = down[rag_key]; down[rag_key] = 0; }
+            // The favorite animation's key reaches no binding while it is set; checked with its combo below
+            int an_key = anim_key();
+            if (an_key != KEY_NONE) { anim_key_down = down[an_key]; down[an_key] = 0; }
             // The chat keys reach no binding while there is somebody to talk to (coop_chat.c)
             for (int k = 0; k < CHAT_KEYS && coop_chat_ready(); k++) {
                 int ck = chat_key(k);
@@ -2096,6 +2201,8 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The placed lights' key reaches no binding while it is set; checked with its combo below
             int wl_key = world_light_key();
             if (wl_key != KEY_NONE) { wl_key_down = down[wl_key]; down[wl_key] = 0; }
+            int em_key = emitter_key();   // the particle emitters', likewise
+            if (em_key != KEY_NONE) { em_key_down = down[em_key]; down[em_key] = 0; }
             // The armor sets' keys reach no binding while they are set; checked with their combos below
             for (int k = 0; k < 2; k++) {
                 int ak = armor_key(k);
@@ -2205,10 +2312,12 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
+    emitter = input_emitter_gate(em_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
     inv_armor_input(&b, sl);
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
+    anim = input_anim_gate(anim_key_down, !toggle && !g_menu && !g_block, &b);
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     pause = input_pause_gate(pa_key_down, !toggle && !g_menu && !g_block, &b, sl);
     int may_chat = !toggle && !g_menu && !g_block;
@@ -2229,11 +2338,14 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
+    if (emitter) vk_emitters_hotkey();
     if (fp_toggle) first_person_toggle();
     if (ragdoll) ragdoll_request();
     coop_chat_quick_keys(quick);   // before the keys: what opens the list does not also act in it
     coop_chat_keys(chat_down, may_chat);
     if (pause) true_pause_toggle();
+    if (anim) anim_hotkey();
+    anim_live();
     // the setting moves the armor sets' patch set (armor_sets_live), so it is looked at every poll
     if (armor_sets_live()) {
         if (armor_fire[0]) armor_sets_hotkey(0);

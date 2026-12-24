@@ -153,7 +153,7 @@ struct DrawerState {
 
 struct EditorState {
     char active_id[64];
-    char text[128];   // the longest entries: a chat message (127 characters), an actor name for the spawner (63)
+    char text[140];  // the longest entries: one of the spawner's custom values, a name and a value of 63 characters each, and a chat message (127)
     int cancel_frame;
     int drawn_frame;   // when its row was last drawn: a page left while typing ends the entry (opt_entry_active)
 };
@@ -546,6 +546,7 @@ static char poll_typed_char(const char *allowed_extra) {
         {ImGuiKey_Minus, '-'},
         {ImGuiKey_KeypadSubtract, '-'},
         {ImGuiKey_X, 'x'},
+        {ImGuiKey_Equal, '='},   // the spawner's custom values
         {ImGuiKey_KeypadMultiply, 'x'},
         // The hex digits of a colour row (opt_color_row); the strchr gate below lets only the characters the
         // row's accept list holds through.

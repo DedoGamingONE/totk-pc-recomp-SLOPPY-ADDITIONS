@@ -144,6 +144,13 @@ The latest setup includes the features below. Each dated entry records what chan
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
   instead of at the next tab switch or the next time you open the inventory.
   ([guide](docs/inventory-plus.md#try-armour-on))
+- **Actor spawner, more control:** spawn up to 100 actors at once, from a tenth to ten times their size, in front of Link, at
+  the free camera or at map coordinates, with a shift in every direction. Set their health, what they drop and any other value
+  the game's own placed actors carry, and save whole setups to load again or share
+  (*F1 › Game › Cheats*). ([guide](docs/spawner.md))
+- **Actor randomizer:** other enemies, bosses, items, weapons and sizes across Hyrule and the Depths, each with its own switch
+  and all drawn from a seed you choose. Quest and story actors keep their places. Off by default; use a save you do not mind
+  losing (*F1 › Game › Cheats*). ([guide](docs/randomizer.md))
 - **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
   attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
   switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
@@ -160,6 +167,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **See Link while you change settings:** turn on *Show Link beside the menu* under *F1 › Camera › Game camera*,
   and the camera moves in front of him when the menu opens and back when it closes. Set the side, height, distance and
   zoom, blur what is behind him, and keep or hide the HUD. Off by default (`menu_cam`).
+- **Poses and expressions:** *F1 › Camera › Poses* lists every animation your game has for Link, well over a thousand, and
+  plays the one you pick: repeat it, slow it down, pause it or step through its frames for a photo. Hold an expression
+  with it or on its own. It works with Zelda from ZGW and her own animations too. Save a favorite and play it with a key
+  or button of your choice (*Keybinds*). Stop, and the game's own animation is back at once.
+  ([guide](docs/poses.md))
+- **No idle fidgeting** (*F1 › Camera › Poses*, off by default): Link stands still instead of yawning, stretching or shaking
+  his hand when you leave him alone (`anim_no_idle`).
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
@@ -249,6 +263,22 @@ The latest setup includes the features below. Each dated entry records what chan
   default (`stamina_bar`).
 - **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
   and shield on the screen. Off by default (`durability_hud`).
+- **Particles in the air:** fireflies at night, butterflies by day, falling leaves, ash and embers around Death Mountain
+  and extra snowflakes, each with its own amount under *F1 › Graphics › Particles*. They follow the time and the weather
+  and stay out of caves and houses, or show all the time when you set *When they show* to Always. All off by default.
+  ([guide](docs/graphics-suite.md#particles))
+- **Rain you can see on things:** drops on the camera lens, and water dripping from roofs, rocks and branches while it
+  rains and for a while after (*F1 › Graphics › Particles*, off by default).
+- **Placed particles:** set down up to eight spots in the world that give off fireflies, butterflies, leaves, embers,
+  snow or sparkles, and choose their amount and reach. They stay after a restart. Turn it on under *F1 › Graphics ›
+  Particles*; you can pick a key or gamepad button under *Keybinds*. Off by default (`emitters`).
+- **Cheats for Link and enemies** (top of the *Cheats* tab): set the damage Link deals (0.1 to 100 times, in place of the
+  old 2/4/10/30 choice) and takes (0 to 10 times), and let him heal slowly out of combat. Heal or defeat Link, or
+  defeat every enemy nearby, with one press. Change his hearts, heart containers, stamina and stamina wheels while you
+  play; the maximum values are saved with your game. Dropped materials, weapons, bows and shields can come with up to 20 extra copies
+  (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
+- **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
+  stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
 
 ## 1.8.0 — 2026-12-23
 

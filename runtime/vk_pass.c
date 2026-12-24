@@ -8,6 +8,8 @@
 #include "vk_hud_hide.h"
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
+#include "vk_particles.h"
+#include "vk_rain_lens.h"
 #include "vk_scene.h"
 
 // ---- Recognition
@@ -144,7 +146,11 @@ int vk_pass_is_geometry(const VkExec *ex, uint32_t min_w) {
 
 // ---- Hooks
 
-static int dlaa_plan(const VkExec *ex, int pass, VkExecJob *j) { return pass && vk_dlaa_plan(ex, j); }
+static int dlaa_plan(const VkExec *ex, int pass, VkExecJob *j) {
+    if (!pass || !vk_dlaa_plan(ex, j)) return 0;
+    j->part = vk_particles_planned();   // particles already in the scene colour: the upscaler needs their motion
+    return 1;
+}
 // The game's FXAA draw with fxaa off, or its scaling draw while DLSS or FSR scales the scene, skipped; its FXAA at the
 // scene size before an upscaler, swapped for a copy (vk_dlaa.c).
 static int dlaa_draw(VkExec *ex, VkFxDraw *d) { return vk_dlaa_skip_draw(ex, &d->fs) ? VK_FX_DRAW_SKIP : 0; }
@@ -176,6 +182,8 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
     [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
+    // Drops on the lens over the graded picture, before the HUD.
+    [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .pass_end = vk_rain_lens_pass_end},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;
