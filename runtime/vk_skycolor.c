@@ -344,9 +344,9 @@ int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     j->kind = VK_JOB_ENV_COLOR;
     j->phase = ENV_APPLY;
     // The game renews two of the cube's faces at a time and not in every frame, so the last one seen counts; one that is
-    // long gone may be another place's
+    // long gone may be another place's (vk_scene.c holds it as long)
     uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-    if (env && N.cube.img && now - N.cube_frame <= VK_ENV_CUBE_FRAMES) j->sky_cube = N.at_cube = N.cube;
+    if (env && N.cube.img && now - N.cube_frame <= 3) j->sky_cube = N.at_cube = N.cube;
     j->at = N.at_c13 = N.c13;
     N.check = N.c13 != 0;
     N.scene_w = t->width * 2;

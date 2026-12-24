@@ -56,10 +56,6 @@ int vk_pass_is_sky_cube(const VkExec *ex);
 // A face of that cube at any of its levels, and the game's sky lookup: one 256x256 RGBA16F target of one level, drawn
 // once a frame before the passes that read the sky's colours from it.
 int vk_pass_is_env_cube_level(const VkExec *ex);
-// How many frames after its last pass the environment cube still counts as there. The game leaves up to a few frames
-// between two renewals (a cycle of nine frames, seen on both versions): with a limit of 3 one frame in nine had no
-// cube and what used it blinked. Far below the time a texture's record is kept (nvn_api.h NVN_PIN_AGE).
-enum { VK_ENV_CUBE_FRAMES = 16 };
 int vk_pass_is_sky_lookup(const VkExec *ex);
 // The game's enclosure cube: one 16x16 R16F target, a layer of a six-layer image.
 int vk_pass_is_enclosure(const VkExec *ex);
