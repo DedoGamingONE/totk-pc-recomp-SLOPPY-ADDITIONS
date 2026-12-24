@@ -4,6 +4,16 @@ TotK Recomp loads the mods players make for the Switch emulators (Ryujinx, yuzu 
 packs, gameplay and text changes from GameBanana and similar sites, TKMM's merged output, code patches (`.ips`,
 `.pchtxt`) and Atmosphère cheat files. No mod or cheat file ships with the port.
 
+## Teleport and your own places
+
+*F1 › Game › Teleport* takes Link to any spot by the three numbers the minimap shows: east, north and height. Type them
+in and choose *Teleport*. Within 150 m he is there at once; farther away the game's own fast travel takes him, with its
+loading screen. He is set on the floor nearest to the height you gave, so a height matters where floors lie above each
+other: about 1000 and more for the sky islands, below -300 for the Depths. *Go back* returns him to where he was.
+
+*Save this spot* adds where he stands to your places. Choose one from the list to fill in its numbers, rename it or
+delete it. The places are in `teleports.txt` next to `totk.exe`, one a line: east, north, height and the name.
+
 ## Bigger dream home
 
 *F1 › Game › Quality of life › Building › Bigger dream home* (`dream_home = 1`, off by default) gives your house in

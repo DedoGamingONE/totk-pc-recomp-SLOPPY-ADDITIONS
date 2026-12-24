@@ -107,6 +107,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Pause the world:** stop Link, enemies, physics, weather, effects and sound where they are and fly the free camera
   around the moment; the settings menu works too. Use the row on *F1 › Camera › Free camera*, or set a key or a pad
   combo on *Keybinds* (`pause_key`, `pause_pad`, both off by default).
+- **Teleport to coordinates and to your own places:** on *F1 › Game › Teleport*, type the three numbers the minimap
+  shows and Link goes there, at once when it is near and with a loading screen when it is far. Save the spot he stands
+  on, name your places, go to them again or delete them; *Go back* undoes the last trip. The list is `teleports.txt`
+  next to `totk.exe`, plain text you can share.
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,

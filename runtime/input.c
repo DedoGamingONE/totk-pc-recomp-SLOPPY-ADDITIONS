@@ -28,6 +28,7 @@
 #include "ui_layout.h"
 #include "first_person.h"
 #include "ragdoll.h"
+#include "teleport.h"
 #include "true_pause.h"
 #include "input_map.h"
 #include "map_chests.h"
@@ -179,6 +180,10 @@ static void script_load(void) {
             e.stick = 9, e.hold = 1;
             snprintf(e.text, sizeof e.text, "SPAWN %s", rest);
             e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "GOTO")) {   // east north height, as the Teleport page (teleport.c)
+            if (sscanf(line + off, "%lf %lf %lf", &e.v[0], &e.v[1], &e.v[2]) != 3) { rt_log("input: script line %d: GOTO needs east north height", ln); continue; }
+            e.stick = 11, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "%s %.1f %.1f %.1f", name, e.v[0], e.v[1], e.v[2]);
         } else if (!strcmp(name, "PAUSE")) {   // as a press of the pause key (true_pause.c)
             e.stick = 10, e.hold = 1;
             snprintf(e.text, sizeof e.text, "%s", name);
@@ -251,6 +256,7 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         else if (e->stick == 9) {
             if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
         } else if (e->stick == 10) true_pause_toggle();
+        else if (e->stick == 11) teleport_to((float[3]){(float)e->v[0], (float)e->v[1], (float)e->v[2]});
         else if (e->stick >= 5) quicksave_request(e->stick == 6);
         else if (e->stick == 4) script_wheel += e->x;
         else if (e->stick == 3) {

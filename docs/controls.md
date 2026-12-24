@@ -516,6 +516,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 @<ms> PAUSE                                # as the pause key: the world stops, or goes on
+@<ms> GOTO <east> <north> <height>         # as Go on the Teleport page, in the minimap's numbers
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's

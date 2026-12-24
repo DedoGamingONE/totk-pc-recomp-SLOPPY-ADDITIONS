@@ -63,6 +63,7 @@ extern "C" {
 #include "cfg.h"
 #include "first_person.h"
 #include "ragdoll.h"
+#include "teleport.h"
 #include "true_pause.h"
 #include "inv_cam.h"
 #include "fs.h"
@@ -4472,6 +4473,61 @@ static void tab_gameplay(float scale) {
 }
 
 // Quality of life: exploration, building, convenience, visual clutter and individual HUD toggles.
+// Teleport (teleport.c): three numbers as the minimap shows them, and the player's named places. Choosing a place fills
+// the numbers in; "Teleport" goes to the numbers.
+static void rows_teleport(void) {
+    if (!teleport_supported()) return;
+    opt_group(UI_MENU_GRP_TELEPORT);
+    static float at[3];
+    static bool filled;
+    static int sel;
+    static ActionNote saved_note;
+    float here[3];
+    const bool in_world = teleport_here(here) != 0;
+    if (!filled && in_world) {   // Link's own place to start from
+        for (int k = 0; k < 3; k++) at[k] = floorf(here[k]);
+        filled = true;
+    }
+    int n = teleport_count();
+    if (sel >= n) sel = n ? n - 1 : 0;
+    TpPlace cur = {};
+    if (n) {
+        static std::vector<TpPlace> list;
+        list.resize(n);
+        std::vector<const char *> names(n);
+        for (int i = 0; i < n; i++) {
+            if (!teleport_get(i, &list[i])) list[i] = TpPlace{};
+            names[i] = list[i].name;
+        }
+        if (opt_pick_text("##tp_place", menu_text(UI_MENU_TP_PLACE), names.data(), n, &sel, menu_text(UI_MENU_TP_PLACE_DESC))) {
+            for (int k = 0; k < 3; k++) at[k] = list[sel].at[k];
+            filled = true;
+        }
+        cur = list[sel];
+    }
+    opt_slider_text("##tp_east", menu_text(UI_MENU_TP_EAST), &at[0], 0, -6000, 6000, menu_text(UI_MENU_TP_EAST_DESC), 1, "%.0f");
+    opt_slider_text("##tp_north", menu_text(UI_MENU_TP_NORTH), &at[1], 0, -6000, 6000, menu_text(UI_MENU_TP_NORTH_DESC), 1, "%.0f");
+    opt_slider_text("##tp_height", menu_text(UI_MENU_TP_HEIGHT), &at[2], 0, -3000, 3500, menu_text(UI_MENU_TP_HEIGHT_DESC), 1, "%.0f");
+    char shown[64];
+    snprintf(shown, sizeof shown, "%.0f / %.0f / %.0f", at[0], at[1], at[2]);
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_go", UI_MENU_TP_GO, UI_MENU_TP_GO_DESC, shown)) teleport_to(at);
+    if (!teleport_can_go_back()) opt_disable_next(UI_FREECAM_UNDO_NONE);
+    if (opt_button("##tp_back", UI_MENU_TP_BACK, UI_MENU_TP_BACK_DESC)) teleport_back();
+    if (!in_world) opt_disable_next(UI_TELEPORT_NOT_NOW);
+    if (opt_button("##tp_save", UI_MENU_TP_SAVE, UI_MENU_TP_SAVE_DESC, action_value(saved_note, UI_MENU_CAM_VIEW_SAVED))) {
+        int i = in_world ? teleport_add(here, nullptr) : -1;
+        if (i >= 0) sel = i, memcpy(at, here, sizeof at);
+        action_done(saved_note, i >= 0);
+    }
+    if (n) {
+        char typed[TP_NAME];
+        if (opt_typed_row("##tp_name", UI_MENU_TP_NAME, UI_MENU_TP_NAME_DESC, cur.name, OPT_ACCEPT_NAME " .-'", typed, sizeof typed))
+            teleport_rename(sel, typed);
+        if (opt_button("##tp_delete", UI_MENU_TP_DELETE, UI_MENU_TP_DELETE_DESC, cur.name)) teleport_delete(sel);
+    }
+}
+
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
 
@@ -4505,6 +4561,8 @@ static void tab_qol(float scale) {
             opt_toggle_text("##zgw_chests_off", menu_text(UI_MENU_MAP_ZGW_CHESTS), menu_text(UI_MENU_MAP_ZGW_CHESTS_NO_LIST), false);
         }
     }
+
+    rows_teleport();
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
