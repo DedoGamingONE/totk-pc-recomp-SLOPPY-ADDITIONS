@@ -1556,6 +1556,28 @@
 # effect at once.
 # fuse_hide_weapon = 0
 # fuse_hide_shield = 0
+# Actor watcher (menu page Game, Actors): a live list of every actor the game has loaded, with a search, a type filter
+# and sorting by name, distance, type or health. The chosen one is marked on the screen and can be frozen, hidden, moved
+# or deleted; switching the watcher off wakes and shows them again. Link and his gear are left alone. Off by default.
+# Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# actor_watcher = 0
+# Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. enemy_health_range is how far from
+# Link an enemy may be, in metres (10 to 150). There is no test against walls, so it shows through them. Off by default.
+# Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# enemy_health = 0
+# enemy_health_range = 40
+# Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit.
+# It counts from the first hit to the last and goes away five seconds of game time after that. Health lost to anything
+# counts (fire, a fall, a sage). Off by default. Game versions 1.2.1 and 1.4.3. Changes take effect at once.
+# damage_meter = 0
+# Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. One full wheel is 100;
+# the extra yellow stamina is shown apart. The game's own wheel stays as it is. Off by default. Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once.
+# stamina_bar = 0
+# Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time.
+# durability_numbers shows them in the quick-select strip instead. Off by default. Game versions 1.2.1 and 1.4.3. Changes
+# while the game runs take effect at once.
+# durability_hud = 0
 # Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. 0 is the game's
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.

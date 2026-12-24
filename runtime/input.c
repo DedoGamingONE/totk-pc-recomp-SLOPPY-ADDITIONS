@@ -40,6 +40,7 @@
 #include "gameplay_tweaks.h"
 #include "problem_report.h"
 #include "screenshot.h"
+#include "actor_tools.h"
 #include "spawner.h"
 #include "ui_text.h"
 
@@ -137,7 +138,7 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN,
+// stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN and ACTOR,
 // 10 PAUSE, 11 GOTO (east, north, height), 12 PATH
 // (v: the position, then the camera's target).
 typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[200]; } ScriptEv;
@@ -174,12 +175,14 @@ static void script_load(void) {
         ScriptEv e = {.at = (uint64_t)(at * unit + 0.5), .hold = timed ? 66667 : 4, .bit = -1, .timed = timed};
         long a, b;
         double c;
-        if (!strcmp(name, "SPAWN")) {   // SPAWN <actor> [key=value...]: the actor spawner (spawner.c spawner_command)
+        // SPAWN <actor> [key=value...]: the actor spawner (spawner.c spawner_command); ACTOR <verb> <name> [x y z]: the
+        // actor watcher's tools on the nearest such actor (actor_tools.c actor_tools_command)
+        if (!strcmp(name, "SPAWN") || !strcmp(name, "ACTOR")) {
             const char *rest = line + off;
             while (*rest == ' ' || *rest == '\t') rest++;
-            if (!*rest || *rest == '\n' || *rest == '\r') { rt_log("input: script line %d: SPAWN needs an actor", ln); continue; }
+            if (!*rest || *rest == '\n' || *rest == '\r') { rt_log("input: script line %d: %s needs an actor", ln, name); continue; }
             e.stick = 9, e.hold = 1;
-            snprintf(e.text, sizeof e.text, "SPAWN %s", rest);
+            snprintf(e.text, sizeof e.text, "%s %s", name, rest);
             e.text[strcspn(e.text, "\r\n")] = 0;
         } else if (!strcmp(name, "GOTO")) {   // east north height, as the Teleport page (teleport.c)
             if (sscanf(line + off, "%lf %lf %lf", &e.v[0], &e.v[1], &e.v[2]) != 3) { rt_log("input: script line %d: GOTO needs east north height", ln); continue; }
@@ -259,7 +262,8 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         if (e->stick == 7) freecam_teleport(e->v);
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
         else if (e->stick == 9) {
-            if (!spawner_command(e->text + 6)) rt_log("input: script: the spawner refused %s", e->text + 6);
+            int ok = e->text[0] == 'A' ? actor_tools_command(e->text + 6) : spawner_command(e->text + 6);
+            if (!ok) rt_log("input: script: refused %s", e->text);
         } else if (e->stick == 10) true_pause_toggle();
         else if (e->stick == 12) freecam_path_command(e->text + 5);
         else if (e->stick == 11) teleport_to((float[3]){(float)e->v[0], (float)e->v[1], (float)e->v[2]});

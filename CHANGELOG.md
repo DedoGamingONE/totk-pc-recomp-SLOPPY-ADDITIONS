@@ -177,6 +177,17 @@ The latest setup includes the features below. Each dated entry records what chan
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
+  type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
+  default (`actor_watcher`).
+- **Enemy health on the screen:** *F1 › Game › HUD › Enemy health* shows a bar, numbers or both above the enemies near
+  Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
+- **Damage per second:** *F1 › Game › HUD › Damage per second* counts what the enemies near Link lose in a fight, with the
+  total and the last hit. Off by default (`damage_meter`).
+- **Stamina bar:** *F1 › Game › HUD › Stamina bar* keeps Link's stamina on the screen as a bar, numbers or both. Off by
+  default (`stamina_bar`).
+- **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
+  and shield on the screen. Off by default (`durability_hud`).
 
 ## 1.8.0 — 2026-12-23
 

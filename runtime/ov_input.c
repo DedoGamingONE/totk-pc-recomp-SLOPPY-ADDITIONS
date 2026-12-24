@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "actor_tools.h"
+#include "actors.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -108,6 +110,8 @@ static void npad_states(Cpu *c, uint32_t want) {
         world_env_guest(c);       // and the World group's time, weather and sky (world_env.c)
         spawner_guest(c);         // and the actor spawner's spawns and removals (spawner.c)
         actor_path_guest(c);      // and the actors that travel along a path (actor_path.c)
+        actors_guest(c);          // and the reading of the loaded actors, while something shows them (actors.c)
+        actor_tools_guest(c);     // and what the actor watcher does to one (actor_tools.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }
     *out = s;

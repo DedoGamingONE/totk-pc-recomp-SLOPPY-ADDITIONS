@@ -89,12 +89,14 @@ static const std::vector<DockPage> kDock = {
         {UI_MENU_ARMOR_FIND, "", false, TAB_INVENTORY, "TOTK_ARMOR_BROWSER", "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_HUD, {
         {UI_MENU_DOCK_GRP_ON_SCREEN, "HUD_HIDE_HEARTS HUD_HIDE_MINIMAP HUD_HIDE_CLOCK HUD_HIDE_WEATHER HUD_HIDE_TEMPERATURE HUD_HIDE_NOISE HUD_HIDE_SENSOR HUD_HIDE_GEAR HUD_HIDE_ABILITY", false},
+        {UI_MENU_DOCK_GRP_READOUTS, "ENEMY_HEALTH ENEMY_HEALTH_RANGE DAMAGE_METER STAMINA_BAR DURABILITY_HUD ACTOR_WATCHER", false},
         {UI_MENU_DOCK_GRP_POPUPS, "HIDE_RUPEE_POPUP HIDE_POE_POPUP HUD_HIDE_PICKUP HUD_HIDE_COUNTER", false},
         {UI_MENU_UI_LAYOUT, "HUD_WIDTH", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS", false}, {kNoText, "##play_time", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_CHEATS, {{kNoText, "", false, TAB_CHEATS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
+    {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
         {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
@@ -196,7 +198,7 @@ static const struct { const char *key; UiTextId name; bool hides; } kDockNames[]
 // A setting that does something only while another one is on: it stands under that one, indented, and only then.
 static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"HDR_PEAK_NITS", "HDR"}, {"HDR_GAME_NITS", "HDR"}, {"HDR_UI_NITS", "HDR"}, {"HDR_HUE", "HDR"},
-    {"PROFILER_VIEW", "PERF_OVERLAY"}, {"DLSS", "SCENE_UPSCALER"}, {"DLSS_PRESET", "SCENE_UPSCALER"},
+    {"PROFILER_VIEW", "PERF_OVERLAY"}, {"ENEMY_HEALTH_RANGE", "ENEMY_HEALTH"}, {"DLSS", "SCENE_UPSCALER"}, {"DLSS_PRESET", "SCENE_UPSCALER"},
     {"DLSS_CHAR_MASK", "SCENE_UPSCALER"}, {"FSR_SHARPNESS", "SCENE_UPSCALER"}, {"MSAA_SHADING", "MSAA"},
     {"GTAO_STRENGTH", "GTAO_QUALITY"}, {"GTAO_RADIUS", "GTAO_QUALITY"}, {"SSGI_BOUNCE", "SSGI_QUALITY"},
     {"SSR_STRENGTH", "SSR_QUALITY"}, {"WORLD_LIGHT_COLOR", "WORLD_LIGHTS"}, {"WORLD_LIGHT_BRIGHTNESS", "WORLD_LIGHTS"},
@@ -690,7 +692,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         g_search_focus = false;
         search_enter = ImGui::InputTextWithHint("##find", menu_text(UI_MENU_SEARCH_HINT), g_query, sizeof g_query,
                                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
-        g_typing = ImGui::IsItemActive();
+        g_typing = ImGui::IsItemActive() || actor_page_typing();
     }
     // the pages of the tab
     if (list_w > 0) {
