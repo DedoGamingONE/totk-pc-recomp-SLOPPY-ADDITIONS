@@ -73,6 +73,15 @@
 | ↳ Near-field blur | [`dof_near_blur`](../../totk.ini.example#L1161) | slider | 100 | 0 to 100 % |
 | ↳ Bokeh highlight gain | [`dof_bokeh_gain`](../../totk.ini.example#L1162) | slider | 35 | 0 to 100 % |
 
+## Poses
+
+| Row | ini key | Control | Default | What it does |
+|---|---|---|---|---|
+| **Animation** | | | | |
+| Anim loop | [`anim_loop`](../settings.md#gameplay-and-inventory) | row | 1 | Animation player (Camera tab, page Poses; game 1.2.1 and 1.4.3; docs/poses.md): Link plays one of his own animations or holds an expression, chosen on that page. |
+| Anim speed | [`anim_speed`](../settings.md#gameplay-and-inventory) | row | 100 | How fast it plays, in percent of the game's own speed (10..300). |
+| Anim no idle | [`anim_no_idle`](../settings.md#gameplay-and-inventory) | row | 0 | 1: Link stands still instead of yawning, stretching or shaking his hand when left alone. |
+
 ---
 
 Regenerate with `python tools/menu_map.py --write docs/settings-menu.md`; `--check` fails when a page is stale.
