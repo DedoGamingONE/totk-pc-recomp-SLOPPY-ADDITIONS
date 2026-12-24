@@ -418,10 +418,10 @@ The **Photos** rows on *Camera & photo* change what is saved, live:
 
 | Setting | What it does |
 |---|---|
-| `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out; `0` keeps them |
+| `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out, except the Inventory+ screens, which take the place of the game's own inventory; `0` keeps them all |
 | `screenshot_hide_hud = 1` | hides the game's HUD for the moment of the photo |
 | `screenshot_timer` | self-timer of up to 10 seconds with a countdown |
-| `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it |
+| `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it. A photo with an Inventory+ screen is the window's size |
 | `screenshot_crop` | `square`, `4x5`, `9x16`, `4x3` or `21x9`, cut from the middle; the free camera darkens what is cut off |
 
 Both settings live under **Port hotkeys** on the **Keybinds** tab and change live. `screenshot_pad` takes any single button

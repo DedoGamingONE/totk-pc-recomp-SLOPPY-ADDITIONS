@@ -1046,7 +1046,8 @@
 # screenshot_crop = off
 # Self-timer in seconds, 0 to 10, with a countdown on screen.
 # screenshot_timer = 0
-# 1 leaves the port's own overlays (FPS counter, messages, the mods list) out of screenshots, 0 keeps them.
+# 1 leaves the port's own overlays (FPS counter, messages, the mods list) out of screenshots, except the Inventory+
+# screens. 0 keeps them all.
 # screenshot_clean = 1
 # 1 hides the game's HUD for the moment a screenshot is taken.
 # screenshot_hide_hud = 0
