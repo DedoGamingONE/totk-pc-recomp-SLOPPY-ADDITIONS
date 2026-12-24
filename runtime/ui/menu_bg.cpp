@@ -217,8 +217,7 @@ struct MenuTexture {
     VkSampler sampler;
     VkDescriptorSet set;
 };
-static MenuTexture icons;
-static bool icon_upload_failed;
+static struct Shared : MenuTexture { bool failed; } shared[MENU_TEX_COUNT];
 static struct Background : MenuTexture {
     Job *job;                 // the load in flight, NULL when none
     char file[128];           // what the texture holds
@@ -373,27 +372,26 @@ static int g_shown;
 int menu_bg_shown(void) { return g_shown; }
 const char *menu_bg_error(void) { return g.error; }
 
-VkDescriptorSet menu_icon_texture(const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed) {
+VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed) {
+    Shared &tex = shared[id];
     if (changed) {
-        tex_free(icons);
-        icon_upload_failed = false;
+        tex_free(tex);
+        tex.failed = false;
     }
-    if (!icons.set && pixels && !icon_upload_failed) {
-        icons.device = t->device;
-        icons.queue = t->queue;
-        if (!tex_upload(t, pixels, width, height, icons)) {
-            tex_free(icons);
-            icon_upload_failed = true;
-            rt_log("armor browser: icon upload failed, showing names only");
+    if (!tex.set && pixels && !tex.failed) {
+        tex.device = t->device;
+        tex.queue = t->queue;
+        if (!tex_upload(t, pixels, width, height, tex)) {
+            tex_free(tex);
+            tex.failed = true;
+            rt_log("menu: upload of the %s texture failed", id == MENU_TEX_ART ? "letters and signs" : id == MENU_TEX_EFFECTS ? "effects" : "armor");
         }
     }
-    return icons.set;
+    return tex.set;
 }
 
 void menu_bg_release(void) {
-    tex_free(icons);
-    icons = {};
-    icon_upload_failed = false;
+    for (Shared &tex : shared) tex_free(tex), tex = {};
     tex_free();
     g.device = VK_NULL_HANDLE;
 }

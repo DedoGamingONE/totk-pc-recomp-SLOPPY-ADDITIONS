@@ -105,6 +105,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.
+- **Every effect of an armor piece in the inventory:** a piece with more than one effect, as many of ZGW's are, now shows
+  all of their icons in the armor grid, and the list beside Link names every effect of what he wears with its level. The
+  game itself showed one effect per piece. The effects always worked, only the inventory left them out. Works on game
+  1.2.1 and 1.4.3.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off

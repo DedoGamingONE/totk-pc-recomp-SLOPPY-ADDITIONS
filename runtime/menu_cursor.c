@@ -999,6 +999,22 @@ int menu_ui_panel_place(const char *layout, const char *name, float box[4], floa
     return 1;
 }
 
+int menu_ui_map(uint64_t scr, float map[4]) {
+    float lw = 1920, lh = 1080, x0, y0, x1, y1;
+    screen_layout_dims(scr, &lw, &lh);
+    ScreenXform xf = read_screen_xform(scr);
+    if (!xf.valid || !project_to_ndc(&xf, 0, 0, &x0, &y0) || !project_to_ndc(&xf, 1, 1, &x1, &y1))
+        x0 = y0 = 0, x1 = 2 / lw, y1 = 2 / lh;   // plain layout space, centre origin
+    map[0] = (x1 - x0) / 2, map[1] = (x0 + 1) / 2, map[2] = (y0 - y1) / 2, map[3] = (1 - y0) / 2;
+    return map[0] > 0 && map[2] < 0;
+}
+
+uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name) {
+    uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT), from = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
+    if (from && part) from = find_pane_by_name(from, part, 0);
+    return from ? find_pane_by_name(from, name, 0) : 0;
+}
+
 int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
 }
