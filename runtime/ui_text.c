@@ -2230,6 +2230,24 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SUN_SHAFTS] = "Sun rays",
     [UI_MENU_SUN_SHAFTS_DESC] = "Rays of sunlight in the air around the sun, with darker streaks behind trees, cliffs "
                                 "and clouds. They take their color from the sky. 0 turns them off.",
+    [UI_MENU_GRP_WATER] = "Water",
+    [UI_MENU_WATER_WAVES] = "Finer waves",
+    [UI_MENU_WATER_WAVES_DESC] = "Adds small waves of several sizes to the sea, lakes and rivers. Reflections and the "
+                                 "view of the bed move with them. 0 % is the game's own water.",
+    [UI_MENU_WATER_CLARITY] = "Clear water",
+    [UI_MENU_WATER_CLARITY_DESC] = "Lets you see deeper into the water, down to the bed. 0 % is the game's own water.",
+    [UI_MENU_WATER_TINT] = "Water tint",
+    [UI_MENU_WATER_TINT_DESC] = "How strongly the color below tints the water. Deep water takes more of it than shallow "
+                                "water. 0 % keeps the game's color.",
+    [UI_MENU_WATER_TINT_COLOR] = "Water tint: color",
+    [UI_MENU_WATER_TINT_COLOR_DESC] = "The color the water is tinted with.",
+    [UI_MENU_WATER_TURQUOISE] = "Turquoise", [UI_MENU_WATER_BROWN] = "Brown",
+    [UI_MENU_WATER_CAUSTICS] = "Light on the bed",
+    [UI_MENU_WATER_CAUSTICS_DESC] = "Moving bands of sunlight on the bed of shallow water, as waves gather the light. "
+                                    "Only where the sun reaches the water. 0 % turns them off.",
+    [UI_MENU_WATER_RAIN] = "Raindrops on water",
+    [UI_MENU_WATER_RAIN_DESC] = "Rings around raindrops on the water near you while it rains, not under bridges and "
+                                "roofs. 0 % turns them off.",
     [UI_MENU_LIGHT_BEAMS] = "Light beams",
     [UI_MENU_LIGHT_BEAMS_DESC] = "Beams of sunlight in the air under trees, past cliffs and through openings, made "
                                  "from the game's own shadows. They show whichever way you look, unlike Sun rays, "

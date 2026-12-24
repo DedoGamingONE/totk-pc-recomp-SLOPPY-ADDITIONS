@@ -24,6 +24,7 @@
 #include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
+#include "vk_water.h"
 #include "vk_wlight.h"
 
 #define HIZ_MAX_LEVELS 5
@@ -297,7 +298,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         const p_bind_buf *l = &ex->ubo[1][6];
         if (l->addr && l->size == VK_C9_BYTES) S.c9 = l->addr;
         const p_bind_buf *e = &ex->ubo[1][10];
-        if (e->addr && e->size == VK_C13_BYTES) S.c13 = e->addr;
+        if (e->addr && e->size == vk_frame_env_bytes()) S.c13 = e->addr;
         if (vk_pass_is_sky_cube(ex)) {
             // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
             // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
@@ -692,6 +693,7 @@ void vk_scene_release(void) {
     vk_shafts_release();
     vk_mblur_release();
     vk_beams_release();
+    vk_water_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

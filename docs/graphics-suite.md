@@ -208,6 +208,24 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Realistic water
+
+The sea, lakes and rivers, each part with a strength of its own (`runtime/vk_water.c`, `runtime/shaders/water.comp`).
+The change is made in the G-buffer after the game drew its water and before it lights it, so the game's own reflections,
+sun glint and fog follow.
+
+- **Finer waves** (`water_waves`): fourteen sizes of waves from 6 m to 30 cm on top of the game's, each at the speed waves
+  of that length have; they also bend the view of the bed.
+- **Clear water** (`water_clarity`): the same water lets more light of the bed through.
+- **Water tint** (`water_tint`, `water_tint_color`): turquoise, blue, green, brown, violet or red, deeper with the depth.
+- **Light on the bed** (`water_caustics`): sunlight gathered by the waves, computed from their curvature, where the sun
+  reaches the water.
+- **Raindrops on water** (`water_rain`): rings around drops within 40 m while it rains, under an open sky.
+- **On:** the *Water* group on the **Sky and weather** page, each 0 to 100, all 0 by default. `water_debug` shows the
+  light through the water before (red) and now (green) with the depth (blue), or the caustics alone (2).
+- **Cost:** 0.09 ms on an RTX 4090 at 2560x1440 output (a 2133x1199 scene) with every part at 100.
+- **Caveats:** the shape of the surface stays the game's: the waves change how it is lit, not its outline.
+
 ### Placed lights
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
@@ -611,6 +629,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_rain` `water_debug` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |

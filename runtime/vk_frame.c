@@ -63,12 +63,17 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
     return f->ok = 1;
 }
 
+uint32_t vk_frame_env_bytes(void) { return RT_V143 ? VK_C13_BYTES_143 : VK_C13_BYTES; }
+
 void vk_frame_read_env(uint64_t c13, VkFrame *f) {
     // Read in a village by day (2026-12-17); the Lightning Temple has 0.86 for the first
     static const float day[4] = {0.05f, 1.75f, 2.0f, 0.0f};
     memcpy(f->occ_curve, day, sizeof day);
-    if (c13 && mem_guest_readable(c13, VK_C13_BYTES))
-        memcpy(f->occ_curve, (const float *)(uintptr_t)c13 + VK_C13_OCC_CURVE * 4, sizeof f->occ_curve);
+    if (c13 && mem_guest_readable(c13, vk_frame_env_bytes())) {
+        const float *e = (const float *)(uintptr_t)c13;
+        memcpy(f->occ_curve, e + (RT_V143 ? VK_C13_OCC_CURVE_143 : VK_C13_OCC_CURVE) * 4, sizeof f->occ_curve);
+        f->rain = fminf(fmaxf(e[VK_C13_RAIN * 4 + 3], 0.0f) / 0.8f, 1.0f);
+    }
 }
 
 // ---- Live edits of the light block

@@ -22,7 +22,8 @@ profiler row is the name under *Base game* in the pipeline profiler (`perf_overl
 | 5 | Shadow cascades | four passes, each a layer of one square D16 array | `vk_pass_is_shadow_cascade` | Shadow Cascades |
 | 6 | Lighting | eight targets at half the scene's size, the first RGBA8 | `vk_pass_is_lighting` | Half-Res Lighting & Fog |
 | 7 | Lighting composite | the scene colour with a D16 depth of its size | `vk_pass_is_composite` | Lighting Composite |
-| 8 | Sky, water, particles, transparents | the scene colour and the G-buffer's depth | none | Forward 3D / Water / VFX |
+| 6b | Water | the G-buffer of row 3 again (its scene colour, classes, albedo, normal and linear depth), only with water in view, then row 6 a second time; see "Water" | `vk_water.c` `vk_water_plan` | G-Buffer Opaque |
+| 8 | Sky, particles, transparents | the scene colour and the G-buffer's depth | none | Forward 3D / Water / VFX |
 | 9 | Bloom chain | starts at a quarter of the scene's width or less, into a scene colour target | `vk_pass_is_bloom_start` | Bloom & Post Chain |
 | 10 | Tonemap | one draw whose fragment shader is the tonemap (`gfx_shader_is_tonemap`) | the *tonemap mark* draw hook | Tonemap Pass |
 | 11 | HUD and menus | the tonemapped picture | `vk_scene_after_tonemap` | HUD & UI |
@@ -34,7 +35,7 @@ world's tonemap from those.
 
 | Target | Format | Content |
 |---|---|---|
-| G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 pool water, red 51 the sea's surface. On a character red is the material type, which the lighting composite draws once per value with a depth test against a D16 copy of it (measured on the ZGW player model: 8 cloth and wood, 9 and 10 metals, 11 hair, 12 skin, 13 the eyes; a villager's eyes are 13 too). Each of those draws lies at depth (8 * type + 127.5) / 255, so its fragment shader can read the type from the fragment depth (`cel_off.frag`) |
+| G-buffer slot 0 | RGBA8 | object classes: green 125 or 253 a character, green 32 still pools but also placed objects like palms, bushes, planks and benches (the smoothness tells them apart: 0.94 and more on water, at most 0.71 on the objects in a dry view of Lurelin), red 51 the sea's surface. On a character red is the material type, which the lighting composite draws once per value with a depth test against a D16 copy of it (measured on the ZGW player model: 8 cloth and wood, 9 and 10 metals, 11 hair, 12 skin, 13 the eyes; a villager's eyes are 13 too). Each of those draws lies at depth (8 * type + 127.5) / 255, so its fragment shader can read the type from the fragment depth (`cel_off.frag`) |
 | G-buffer slot 1 | RGBA8 sRGB | albedo; alpha (not sRGB-encoded) holds material bits: `& 248` the metallic or SSS amount, `& 2` the SSS (skin) flag |
 | G-buffer slot 3 | RGBA8 | the packed shading normal and the smoothness, alpha `& 252` (missing in some eight-slot passes). On characters the smoothness carries strokes painted into the texture (ZGW's skin, some of the game's own skins and cloth): read raw they draw white hatching in a specular or reflection term; see "Adding an effect" |
 | Scene colour | B10G11R11 float | linear HDR light; the lighting composites into it and everything up to the bloom draws on it |
@@ -44,6 +45,8 @@ world's tonemap from those.
 | Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility |
 | Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here |
 | Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light |
+| Lighting target 5 | B10G11R11, half size | the lit scene: the first lighting pass's is the picture of the bed the water's shader reads |
+| Lighting target 7 | R32F, half size | the linear depth, with the water's surface only after the second lighting pass |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
@@ -52,10 +55,30 @@ the water classes.
 Every image the game renders stays in `VK_IMAGE_LAYOUT_GENERAL`, so an effect samples or writes a target without a
 layout change, between barriers.
 
+## Water
+
+The sea, lakes and rivers are part of the deferred scene, not transparents (frame dumps at Lurelin, 1600x900, heavy rain
+and clear, 1.2.1, 2026-12-23). In order:
+
+1. The G-buffer and the first half-size lighting pass, without the water.
+2. The water into the same G-buffer: a pass of 32 draws and one of 10, all with the fragment shader `bfa23547c3a731c4`
+   (vertex shaders `61abd2549cff3cdc`, `b7d0cd299f416738`, `f1b21d0211aa632c`, tessellated patches for the sea). It writes
+   the class red 51, its own colour with foam into the albedo, its normal into slot 3 (smoothness in the alpha), its
+   linear depth, and into the scene colour the lit bed below times what the water lets through. The bed is lighting
+   target 5 of step 1; what gets through falls with the distance the eye looks through water, from the bed's linear depth.
+3. The second half-size lighting pass (3 draws), which lights the water from that normal and albedo.
+4. The composite, which lights the water at full size like any surface: sun glint, reflections, fog.
+
+So the scene colour already holds the water at the scene stage, and what is changed in the G-buffer between steps 2 and
+3 is lit by the game itself (`vk_water.c`). The material block of the water draws (c11, 0x290 bytes) scales its normals
+(rows 14, 18, 19) and shapes the absorption (rows 29, 30); the normals come from an array texture read four times, two
+phases that fade into each other along the flow. Rain rings: before the G-buffer the game draws ring-shaped quads into a
+256x256 RGBA8 target and copies them to an RG8 map.
+
 ## The uniform blocks
 
 `runtime/vk_frame.h` names the rows and `vk_frame_read` decodes them once per scene into a `VkFrame`; an effect reads
-`j->fr` (`VkExecJob.fr`) and never a row number. Both blocks are arrays of four-float rows.
+`j->fr` (`VkExecJob.fr`) and never a row number. The blocks are arrays of four-float rows.
 
 **The camera block** (fragment uniform slot 1, 0x940 bytes; `c4` in the translated shaders):
 
@@ -95,6 +118,15 @@ switched by `rt_ab()`, and a picture series (`TOTK_SHOTS=w<lo>-<hi>:1`).
 Directions and the environment cube: the cube takes a world direction with z negated (`VkFrame.sun_cube` is the sun's
 direction ready for it).
 
+**The environment block** (fragment uniform slot 10, 0x3a0 bytes on 1.2.1, 0x370 on 1.4.3; `c13`), read by `vk_frame_read_env`:
+
+| Row | Content | `VkFrame` |
+|---|---|---|
+| 1, w | the rain falling now: 0.8 in heavy rain, 0.725 in rain and in a sunshower, 0 in snow, cloudy and clear weather; changes at once with the weather | `rain`, scaled to 1 in heavy rain |
+| 49 (46 on 1.4.3) | the curve a surface's baked occlusion goes through | `occ_curve` |
+
+Measured at Lurelin on both versions by switching `world_weather` in one run (2026-12-24).
+
 To find a row: dump a frame (`TOTK_DUMP=w<ms>`, [agents/running.md](agents/running.md)), take the pass's fragment
 shader from the shader cache, and read it with `spirv-cross --hlsl --shader-model 50` (the GLSL back end refuses the
 game's shadow sampling).
@@ -120,6 +152,7 @@ chunked replay's scan and the job runner.
 | Point | When | Scene colour holds | What runs there |
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
+| Water (`VK_JOB_WATER`) | between the water's G-buffer pass and the second lighting pass; without water in view, right before the composite | the bed seen through the water | `vk_water.c` |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: light beams, sun rays, motion blur |
 | Scaling | where the game scales the scene | | DLSS and FSR (`vk_dlaa.c`) |

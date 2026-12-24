@@ -1707,6 +1707,19 @@ static void tab_lighting(float scale) {
     opt_slider("TOTK_MOTION_BLUR", UI_MENU_MOTION_BLUR, 0, 100, UI_MENU_MOTION_BLUR_DESC, 10, "%.0f %%");
     opt_toggle("TOTK_HIDE_LENS_FLARE", UI_MENU_HIDE_LENS_FLARE, UI_MENU_HIDE_LENS_FLARE_DESC);
 
+    // vk_water.c: the sea, lakes and rivers
+    opt_group(UI_MENU_GRP_WATER);
+    opt_slider("TOTK_WATER_WAVES", UI_MENU_WATER_WAVES, 0, 100, UI_MENU_WATER_WAVES_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_WATER_CLARITY", UI_MENU_WATER_CLARITY, 0, 100, UI_MENU_WATER_CLARITY_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_WATER_TINT", UI_MENU_WATER_TINT, 0, 100, UI_MENU_WATER_TINT_DESC, 10, "%.0f %%");
+    if (cfg_double("TOTK_WATER_TINT") > 0) {
+        static const UiTextId wt_col[] = {UI_MENU_WATER_TURQUOISE, UI_MENU_WLIGHT_BLUE, UI_MENU_WLIGHT_GREEN,
+                                          UI_MENU_WATER_BROWN, UI_MENU_WLIGHT_PURPLE, UI_MENU_WLIGHT_RED};
+        opt_choice("TOTK_WATER_TINT_COLOR", UI_MENU_WATER_TINT_COLOR, wt_col, 6, UI_MENU_WATER_TINT_COLOR_DESC);
+    }
+    opt_slider("TOTK_WATER_CAUSTICS", UI_MENU_WATER_CAUSTICS, 0, 100, UI_MENU_WATER_CAUSTICS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_WATER_RAIN", UI_MENU_WATER_RAIN, 0, 100, UI_MENU_WATER_RAIN_DESC, 10, "%.0f %%");
+
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
     opt_group(UI_MENU_GRP_WLIGHT);
     opt_toggle("TOTK_WORLD_LIGHTS", UI_MENU_WLIGHT, UI_MENU_WLIGHT_DESC);

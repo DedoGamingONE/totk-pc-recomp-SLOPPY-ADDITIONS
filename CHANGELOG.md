@@ -93,6 +93,9 @@ The latest setup includes the features below. Each dated entry records what chan
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Realistic water:** finer waves, clearer water, a tint in six colors, sunlight dancing on the bed of shallow water
+  and rings around raindrops, each with its own strength. All off by default, under *F1 › Graphics › Sky and weather*.
+  ([details](docs/graphics-suite.md#realistic-water))
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
   next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
   button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
@@ -151,6 +154,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Fixed: ray-traced lighting on 1.4.3** now follows the game's own curve for dark corners where the place has one of
+  its own, as it already did on 1.2.1.
 - **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
 
 ## 1.8.0 — 2026-12-23

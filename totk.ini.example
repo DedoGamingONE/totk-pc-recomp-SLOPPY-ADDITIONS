@@ -643,6 +643,14 @@
 # camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
 # light_beams = 0
 # light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
+# Realistic water: the sea, lakes and rivers, each part with its own strength in percent (0 = the game's own water)
+# water_waves = 0                    # finer waves on top of the game's
+# water_clarity = 0                  # how much deeper one sees down to the bed
+# water_tint = 0                     # how strongly water_tint_color colors the water
+# water_tint_color = turquoise       # turquoise, blue, green, brown, violet or red
+# water_caustics = 0                 # bands of sunlight on the bed of shallow water
+# water_rain = 0                     # rings around raindrops while it rains
+# water_debug = 0                    # 1 = light through the water before and now, and its depth; 2 = the caustics alone
 # Placed lights: up to four lights set down in the world with world_light_key (F3) or world_light_pad, each above the
 # character at the moment of the press (at the free camera while that is on). A press while standing at a light
 # takes it away; a fifth replaces the oldest.

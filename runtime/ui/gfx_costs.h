@@ -99,6 +99,10 @@ static const char kGfxCostLensFlare[] =
     "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWater[] =
+    "GPU cost: low, and only with water in view.";
+static const char kGfxCostWaterParam[] =
+    "GPU cost: none (picks the color).";
 static const char kGfxCostWorldLights[] =
     "GPU cost: none until a light is placed, then tiny — one pass at the game's resolution.";
 static const char kGfxCostWorldLightParam[] =
@@ -234,6 +238,12 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WATER_WAVES", kGfxCostWater},
+    {"TOTK_WATER_CLARITY", kGfxCostWater},
+    {"TOTK_WATER_TINT", kGfxCostWater},
+    {"TOTK_WATER_CAUSTICS", kGfxCostWater},
+    {"TOTK_WATER_RAIN", kGfxCostWater},
+    {"TOTK_WATER_TINT_COLOR", kGfxCostWaterParam},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
     {"TOTK_WORLD_LIGHT_BRIGHTNESS", kGfxCostWorldLightParam},
