@@ -8,24 +8,29 @@ do not have raises Unsupported, and recomp/module.py makes a trap of it, so a mi
 """
 import simd_c
 from arm64 import Encodings, Unsupported, bitmask_immediate, bits, ones, rotated, sext
-from ctext import (condition, extended, general, number, plain, plus, set_general, set_x_or_sp, w as wreg, w_or_sp, x,
-                   x_or_sp)
+from ctext import (condition, extended, general, general_only, number, plain, plus, set_general, set_x_or_sp, w as wreg,
+                   w_or_sp, x, x_or_sp)
 
 
 class Insn:
     """An instruction in C. kind: 'op' (falls through), 'b', 'bcond', 'bl', 'blr', 'br', 'ret' or 'trap'. text: the
-    statements of an op or trap, with register slots; code: the same on the Cpu's fields. target: of a direct branch the
-    address, of a blr or br the C of the register. cond: when a bcond is taken, as C."""
-    __slots__ = 'kind', 'text', 'target', 'cond', '_code'
+    statements of an op or trap, with register slots; code: the same on the Cpu's fields; open_v: with only the V registers
+    left open, as recomp/gen.py works on it. target: of a direct branch the address, of a blr or br the C of the register.
+    cond: when a bcond is taken, as C."""
+    __slots__ = 'kind', 'text', 'target', 'cond', '_open_v'
 
     def __init__(self, kind, text='', target=None, cond=None):
-        self.kind, self.text, self.target, self.cond, self._code = kind, text, target, cond, None
+        self.kind, self.text, self.target, self.cond, self._open_v = kind, text, target, cond, None
+
+    @property
+    def open_v(self):
+        if self._open_v is None:
+            self._open_v = general_only(self.text)
+        return self._open_v
 
     @property
     def code(self):
-        if self._code is None:
-            self._code = plain(self.text)
-        return self._code
+        return plain(self.text)
 
 
 def _need(allocated):

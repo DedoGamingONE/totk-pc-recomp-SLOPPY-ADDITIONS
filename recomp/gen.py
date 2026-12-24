@@ -81,23 +81,23 @@ import replace  # noqa: E402
 import vlocals  # noqa: E402
 from check_content import GENERATED_MARKER  # noqa: E402
 from layout import layout, plugin_files, write as write_layout  # noqa: E402
-from ctext import number as hx  # noqa: E402
+from ctext import CALL, CALLED, EXIT, EXITED, fill_v, number as hx  # noqa: E402
 from lifter import Insn, lift  # noqa: E402
 from module import Module  # noqa: E402
 from nso import Nso  # noqa: E402
 
 TERMINATORS = ('b', 'br', 'ret', 'trap')
 MUSTTAIL = '__attribute__((musttail)) return'
+DISPATCH = 'rt_dispatch(CPUB(c));'
+TAIL_DISPATCH = f'{MUSTTAIL} {DISPATCH}'
+HELPER = re.compile(regs.ESCAPE.pattern + '[^;]*;')   # such a call as a statement
 
 # A PLT stub: adrp x16, page; ldr x17, [x16, #slot]; add x16, x16, #slot; br x17, the words runtime/loader.c find_plt
-# tests (the add is not among them). gen.py --plt-direct: the stub's tail call carries PLT_MARK inside its parentheses
-# until Emitter.function turns it into runtime/pltdirect.h RT_PLT_DIRECT, after the register and V-locals rewrites
-# have placed their syncs before the exit they find by its `return`.
+# tests (the add is not among them). gen.py --plt-direct: runtime/pltdirect.h RT_PLT_DIRECT takes the place of the stub's
+# tail call.
 PLT_ADRP_MASK, PLT_ADRP = 0x9F00001F, 0x90000010   # adrp x16
 PLT_LDR_MASK, PLT_LDR = 0xFFC003FF, 0xF9400211     # ldr x17, [x16, #imm12 * 8]
 PLT_BR = 0xD61F0220                                 # br x17
-PLT_MARK = '/*plt*/'
-PLT_TAIL = f'{MUSTTAIL} rt_dispatch(CPUB(c) {PLT_MARK});'
 R_JUMP_SLOT = 1026
 
 # Estimated bytes of C per instruction, by class, for chunking (estimate_sizes()).
@@ -129,8 +129,23 @@ def code_name(k, a, orig=False):
 
 def fn_head(name, static=False):
     """Opening line of an emitted function. The caller passes CPUB(c) (runtime/cpu.h: the pointer and the calling
-    convention of lifted functions), the body works with c. recomp/vlocals.py FN matches this line."""
+    convention of lifted functions), the body works with c."""
     return f'{"static " if static else ""}void RT_LIFTED {name}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb);'
+
+
+def calling(call):
+    """A call of guest code or of a helper that looks at the whole Cpu, marked for recomp/vlocals.py."""
+    return f'{CALL}{call}{CALLED}'
+
+
+def leaving(statement):
+    """A return or tail call, marked likewise."""
+    return f'{EXIT}{statement}{EXITED}'
+
+
+def helper(code):
+    """The lifter's call of rt_svc, rt_brk or rt_udf in code, marked as a call."""
+    return HELPER.sub(lambda call: calling(call[0]), code)
 
 
 def fn_proto(name, static=False):
@@ -582,7 +597,7 @@ class Emitter:
                     if any(w.kind == 'hook' for w in words):
                         hooks.add(i)
             else:
-                effects.append(flags.effect(ins.cond if k == 'bcond' else ins.code or ''))
+                effects.append(flags.effect(ins.cond if k == 'bcond' else ins.open_v))
         effects.append((False, None))
         return flags.plan(effects, succ, calls, exits, through=calls if self.mod.plugin else (), hooks=hooks)
 
@@ -594,7 +609,7 @@ class Emitter:
         (flags.plan), and nothing after the site in this function sees it."""
         alts = []
         for k, words in enumerate([[ins]] + self.replacements(a)):
-            fx = [flags.effect(w.code or '') if w.kind == 'op' else flags.effect(w.cond) for w in words
+            fx = [flags.effect(w.open_v) if w.kind == 'op' else flags.effect(w.cond) for w in words
                   if w.kind in ('op', 'bcond')]
             fx = [e for e in fx if e[0] or e[1]]
             if len(fx) > 1:
@@ -761,14 +776,14 @@ class Emitter:
                 return f'goto L_{t:x};'
             if direct(t):
                 refs.add(t)
-                return f'{publish(i)}{spill}{MUSTTAIL} {fname(t)}(CPUB(c));'
+                return f'{publish(i)}{spill}{leaving(f"{MUSTTAIL} {fname(t)}(CPUB(c));")}'
             self.stats['external_branches'] += 1
-            return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(CPUB(c));'
+            return f'{publish(i)}{spill}c->pc = {hx(t)}; {leaving(TAIL_DISPATCH)}'
 
         enter = self.enter(entry) if self.copying is None else []
         if self.copying is None and entry in self.copies:
             # the copies with a plugin's new code (recomp/patches.py `code`): the first set that is on runs its own
-            enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(CPUB(c)); }}'
+            enter += [f'    if (rt_patch_on[{k}]) {{ {leaving(f"{MUSTTAIL} {code_name(k, entry, self.orig_copy)}(CPUB(c));")} }}'
                       for k in self.copies[entry]]
             self.uses_patches = True
         if all_labels:
@@ -778,32 +793,35 @@ class Emitter:
             fb = f'fb_{entry:x}'
             cases = ' '.join(f'case {hx(t)}: goto L_{t:x};' for t in range(entry, end, 4))
             redispatch = f'{MUSTTAIL} {fb}(CPUB(c));'
-            out = [fn_proto(fb, static=True),
-                   fn_head(fname(entry)), *enter, f'    c->pc = {hx(entry)};',
-                   f'    {redispatch}', '}',
-                   fn_head(fb, static=True), f'    switch (c->pc) {{ {cases} default: break; }}',
-                   f'    {MUSTTAIL} rt_dispatch(CPUB(c));']
+            # f_<entry> itself touches no V register: its exits have nothing to store
+            head = [fn_proto(fb, static=True),
+                    fn_head(fname(entry)), *map(fill_v, enter), f'    c->pc = {hx(entry)};',
+                    f'    {redispatch}', '}',
+                    fn_head(fb, static=True)]
+            redispatch = leaving(redispatch)
+            out = [f'    switch (c->pc) {{ {cases} default: break; }}', f'    {leaving(TAIL_DISPATCH)}']
         else:
-            redispatch = f'{MUSTTAIL} rt_dispatch(CPUB(c));'
-            out = [fn_head(fname(entry)), *enter]
+            redispatch = leaving(TAIL_DISPATCH)
+            head = [fn_head(fname(entry))]
+            out = [*enter]
             if fp.used:
                 out.append('    ' + fp.decl())
 
         def call(t, a, i):
             if direct(t):
                 refs.add(t)
-                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{fname(t)}(CPUB(c));{reload_call}{take(i)}'
+                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{calling(f"{fname(t)}(CPUB(c));")}{reload_call}{take(i)}'
             self.stats['external_calls'] += 1
-            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; rt_dispatch(CPUB(c));{reload_call}{take(i)}'
+            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; {calling(DISPATCH)}{reload_call}{take(i)}'
 
         def op(i, code):
             code = fx(i, code)
-            return f'{spill}{code}{reload}' if regs.ESCAPE.search(code) else code
+            return f'{spill}{helper(code)}{reload}' if regs.ESCAPE.search(code) else code
 
         def one(i, r, a):
             """C of one lifted word of a patched site."""
             if r.kind == 'op':
-                return op(i, r.code)
+                return op(i, r.open_v)
             if r.kind == 'bl':
                 return call(r.target, a, i)
             if r.kind == 'b':
@@ -811,9 +829,9 @@ class Emitter:
             if r.kind == 'bcond':
                 return f'if ({fx(i, r.cond)}) {{ {jump(r.target, i)} }}'
             if r.kind == 'ret':
-                return f'{spill}return;'
+                return f'{spill}{leaving("return;")}'
             if r.kind == 'blr':   # an original call through a register (a plugin hooks Zonai Fieldworks' blr x8 sites)
-                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
+                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}{calling(DISPATCH)}{reload_call}'
                         f'{take(i)}')
             if r.kind == 'hook':
                 # a call that writes no x30, the whole Cpu current before it and read back after it: the stub saves and
@@ -822,7 +840,7 @@ class Emitter:
                 refs.add(r.target)
                 self.stats['plugin_hook_calls'] += 1
                 arg = 'c' if r.target in self.hosts else 'CPUB(c)'
-                return f'{give(i)}{spill}{fname(r.target)}({arg});{reload}{take(i)}'
+                return f'{give(i)}{spill}{calling(f"{fname(r.target)}({arg});")}{reload}{take(i)}'
             raise patches.PatchError(f'{a:#x}: patched instruction is a {r.kind}')
 
         def fcmp_cond(i, a):
@@ -835,7 +853,7 @@ class Emitter:
             prev = insns[i - 1]
             if prev.kind != 'op':
                 return None
-            e = flags.fcmp_cond(prev.code, insns[i].cond)
+            e = flags.fcmp_cond(prev.open_v, insns[i].cond)
             if e:
                 self.stats['fcmp_bcond_direct'] += 1
             return e
@@ -861,7 +879,6 @@ class Emitter:
             body.append((i, line))
 
         k = None
-        plt = None   # this function is a bound PLT stub: the function its call reaches
         for i, ins in enumerate(insns):
             a = entry + 4 * i
             if a in labels:
@@ -870,19 +887,19 @@ class Emitter:
             if a in self.patched:
                 emit(i, patch(i, ins, a))
             elif k == 'op':
-                emit(i, '    ' + op(i, ins.code))
+                emit(i, '    ' + op(i, ins.open_v))
             elif k == 'trap':
-                emit(i, f'    {spill}{fx(i, ins.code)}')
+                emit(i, f'    {spill}{helper(fx(i, ins.open_v))}')
             elif k in ('b', 'bcond'):
                 j = jump(ins.target, i)
                 if self.spins.get(a) == ins.target and entry <= ins.target < end:
-                    j = f'rt_spin_gate(c, {hx(ins.target)}); {j}'   # a pass of a spin wait
+                    j = f'{calling(f"rt_spin_gate(c, {hx(ins.target)});")} {j}'   # a pass of a spin wait
                     self.stats['spin_gates'] += 1
                 emit(i, '    ' + j if k == 'b' else f'    if ({fx(i, fcmp_cond(i, a) or ins.cond)}) {{ {j} }}')
             elif k == 'bl':
                 emit(i, '    ' + call(ins.target, a, i))
             elif k == 'blr':
-                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
+                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}{calling(DISPATCH)}{reload_call}'
                         f'{take(i)}')
             elif k == 'br':
                 jt = tables.get(a)
@@ -893,13 +910,16 @@ class Emitter:
                     emit(i, f'    switch ({ins.target}) {{ {cases} default: break; }}')
                     emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {redispatch}')
                 elif self.copying is None and i == 3 and entry in self.plt and ins.target == 'c->x[17]':
-                    # the br x17 of a bound PLT stub (plt_bindings): marked here, turned into RT_PLT_DIRECT below
-                    plt = self.plt[entry]
-                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {PLT_TAIL}')
+                    plt = self.plt[entry]   # the br x17 of a bound PLT stub (plt_bindings)
+                    refs.add(plt)
+                    self.uses_plt = True
+                    self.stats['plt_direct'] += 1
+                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; '
+                            f'{leaving(f"RT_PLT_DIRECT(c, {fname(plt)}, {hx(plt)});")}')
                 else:
-                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {MUSTTAIL} rt_dispatch(CPUB(c));')
+                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {leaving(TAIL_DISPATCH)}')
             elif k == 'ret':
-                emit(i, f'    {publish(i)}{spill}return;')
+                emit(i, f'    {publish(i)}{spill}{leaving("return;")}')
             else:
                 raise ValueError(f'{a:#x}: unknown instruction kind {k!r}')
         n = len(insns)
@@ -907,7 +927,7 @@ class Emitter:
             if end < mod.hi:
                 emit(n, '    ' + jump(end, n))
             else:
-                emit(n, f'    {spill}rt_udf(c, {hx(end)});')
+                emit(n, f'    {spill}{calling(f"rt_udf(c, {hx(end)});")}')
         if local:
             texts = [''] * (n + 1)
             for i, line in body:
@@ -923,17 +943,14 @@ class Emitter:
             out += [line if i is None else rp.resolve(i, line) for i, line in body]
         else:
             out += [line for _, line in body]
-        out.append('}')
+        text, last = '\n'.join(out), ''
         if self.v_locals:
-            out = vlocals.rewrite('\n'.join(out), self.v_locals, self.v_trust, self.stats).split('\n')
-        if plt is not None:
-            text = '\n'.join(out)
-            if text.count(PLT_TAIL) != 1:
-                raise ValueError(f'{entry:#x}: the PLT stub\'s marked tail call did not survive the rewrites')
-            out = text.replace(PLT_TAIL, f'RT_PLT_DIRECT(c, {fname(plt)}, {hx(plt)});').split('\n')
-            refs.add(plt)
-            self.uses_plt = True
-            self.stats['plt_direct'] += 1
+            declarations, text, last = vlocals.fill(text, self.v_locals, self.v_trust, self.stats)
+            if declarations:
+                head.append('    ' + declarations)
+        else:
+            text = fill_v(text)
+        out = [*head, text, *(['', f'    {last}}}'] if last else ['}'])]
         self.stats['functions'] += 1
         self.stats['instructions'] += len(insns)
         return out, refs

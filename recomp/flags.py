@@ -204,7 +204,7 @@ def plan(effects, succ, calls, exits, through=(), hooks=()):
 # ---- FCMP and the branch behind it
 
 # FCMP and FCMPE in the C of recomp/simd_c.py. FCCMP has its condition in front of cmp_, so it does not match.
-FCMP = re.compile(r'c->nzcv = cmp_(?P<type>[sd])\(c, (?P<a>VSF(?:32|64)\(\d+\)), (?P<b>VSF(?:32|64)\(\d+\)|0)\);')
+FCMP = re.compile(r'c->nzcv = cmp_(?P<type>[sd])\(c, (?P<a>VSF(?:32|64)\([^)]+\)), (?P<b>VSF(?:32|64)\([^)]+\)|0)\);')
 
 
 def _fcmp_conditions():

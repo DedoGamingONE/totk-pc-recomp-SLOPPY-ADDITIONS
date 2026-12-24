@@ -183,11 +183,12 @@ def main():
             tgt = CODE + r.randrange(0, (len(pick) * 4 + 0x1000) & ~3, 4)
             pick[i] = (w & ~(0x7FFFF << 5)) | ((((tgt - pc) >> 2) & 0x7FFFF) << 5)
     code_bytes = struct.pack(f'<{len(pick)}I', *pick) + bytes(0x1000 + 64)
-    bodies = [lift(w, CODE + 4 * i).code for i, w in enumerate(pick)]
+    insns = [lift(w, CODE + 4 * i) for i, w in enumerate(pick)]
+    bodies = [insn.code for insn in insns]
     prelude = ''
     if args.v_locals:
         stats = Counter()
-        bodies = [vlocals.rewrite_one(b, args.v_locals, False, stats) for b in bodies]
+        bodies = [' '.join(vlocals.fill(insn.open_v, args.v_locals, False, stats)) for insn in insns]
         prelude = '#define RT_VLOCALS 1\n'
         print(f'v-locals {args.v_locals}: {dict(stats)}')
     work = ROOT / 'build' / 'test' / ('simd-vloc' if args.v_locals else 'simd')

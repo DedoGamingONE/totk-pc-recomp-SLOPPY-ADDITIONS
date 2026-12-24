@@ -13,7 +13,8 @@ operations are constants in it, so the compiler reduces a helper to the few host
 from collections import namedtuple
 
 from arm64 import Unsupported, bits, ones, sext
-from ctext import condition, extended, general, number, plus, set_general, set_x_or_sp, w as wreg, x, x_or_sp
+from ctext import (condition, extended, general, number, plus, set_general, set_v, set_v_lane, set_x_or_sp, v, v4, v4_out,
+                   v_lane, v_out, v_whole, w as wreg, x, x_or_sp)
 
 
 class Fields:
@@ -46,7 +47,6 @@ UNSIGNED = 'vu8', 'vu16', 'vu32', 'vu64'      # vector types by element size
 SIGNED = 'vs8', 'vs16', 'vs32', 'vs64'
 ELEMENT = 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t'
 SIGNED_ELEMENT = 'int8_t', 'int16_t', 'int32_t'
-LANE = 'uint8_t', 'sa16', 'sa32', 'sa64'      # element types that may alias a register
 
 # What differs between single and double precision: the name in the helpers, the vector types of values and of their bits,
 # how to read element 0 as a value and as bits, how to write it, and the sign bit
@@ -57,21 +57,17 @@ PRECISION = (Precision('s', 'vf32', 'vu32', 'VSF32', 'VS32', 'FP_SETS', '0x80000
 
 def _vreg(vector, r):
     """Register r as a vector of all its lanes."""
-    return f'VREG({vector}, {r})'
+    return f'VREG({vector}, {v(r)})'
 
 
 def _vreg_q(vector, q, r):
     """The same for FP operands: a 64-bit operation has zeros in the upper half, which raise no exceptions."""
-    return _vreg(vector, r) if q else f'VQ({vector}, 0, {r})'
+    return _vreg(vector, r) if q else f'VQ({vector}, 0, {v(r)})'
 
 
 def _write(vector, q, d, value):
     """Vd = value; a 64-bit operation clears the upper half."""
-    return f'VW({vector}, {q}, {d}, {value});'
-
-
-def _write_scalar(d, value):
-    return f'c->v[{d}] = {value};'
+    return f'VW({vector}, {q}, {v_out(d)}, {value});'
 
 
 def _mask(condition):
@@ -92,7 +88,8 @@ NONE = -1, 0, 0   # no operand
 def _lane_op(op, size, count, d, a, b=NONE, keep=0, index=-1, imm=0):
     """count lanes of the operation op of runtime/simd.h. d, a and b are (register, element size, first lane); keep: the
     other half of Vd stays; index: b is this element for all lanes; imm: a shift."""
-    operands = ', '.join(map(str, (*d, keep, *a, *b, index)))
+    (d, *to), (a, *of_a), (b, *of_b) = d, a, b
+    operands = ', '.join(map(str, (v_out(d), *to, keep, v(a), *of_a, v(b) if b >= 0 else b, *of_b, index)))
     return f'sl_gen(c, {op}, {size}, {count}, {operands}, {number(imm)});'
 
 
@@ -146,16 +143,12 @@ def _copy_element(i):
     return size, imm5 >> size + 1
 
 
-def _element(size, r, index):
-    return f'(({LANE[size]} *)&c->v[{r}])[{index}]'
-
-
 def copy(i):
     size, index = _copy_element(i)
     imm4, vector = bits(i.w, 11, 4), UNSIGNED[size]
     if i.u:   # INS (element)
         _need(i.q)
-        return f'{_element(size, i.d, index)} = {_element(size, i.n, imm4 >> size)};'
+        return set_v_lane(size, i.d, index, v_lane(size, i.n, imm4 >> size))
     if imm4 in (0, 1):   # DUP (element), DUP (general)
         _need(size < 3 or i.q)
         if imm4:
@@ -164,18 +157,18 @@ def copy(i):
         return _write(vector, i.q, i.d, _shuffle(vector, size, a, a, [index] * (16 >> size)))
     if imm4 == 3:   # INS (general)
         _need(i.q)
-        return f'{_element(size, i.d, index)} = ({ELEMENT[size]}){x(i.n)};'
+        return set_v_lane(size, i.d, index, f'({ELEMENT[size]}){x(i.n)}')
     if imm4 == 5:   # SMOV, to a longer register than the element
         _need(size < 2 + i.q)
-        return set_general(i.q, i.d, f'(uint64_t)(int64_t)({SIGNED_ELEMENT[size]}){_element(size, i.n, index)}')
+        return set_general(i.q, i.d, f'(uint64_t)(int64_t)({SIGNED_ELEMENT[size]}){v_lane(size, i.n, index)}')
     _need(imm4 == 7 and (size == 3) == bool(i.q))   # UMOV
-    return set_general(i.q, i.d, _element(size, i.n, index))
+    return set_general(i.q, i.d, v_lane(size, i.n, index))
 
 
 def copy_scalar(i):
     size, index = _copy_element(i)
     _need(not i.u and not bits(i.w, 11, 4))   # DUP
-    return _write_scalar(i.d, _element(size, i.n, index))
+    return set_v(i.d, v_lane(size, i.n, index))
 
 
 def permute(i):
@@ -198,7 +191,7 @@ def extract(i):
 
 
 def table(i):
-    return f'sv_tbl(c, {i.q}, {bits(i.w, 13, 2)}, {bits(i.w, 12, 1)}, {i.d}, {i.n}, {i.m});'
+    return f'sv_tbl(c, {i.q}, {bits(i.w, 13, 2)}, {bits(i.w, 12, 1)}, {v_out(i.d)}, {v4(i.n)}, {v(i.m)});'
 
 
 # ---------------------------------------------------------------- integer vectors
@@ -260,7 +253,7 @@ THREE_SAME_SCALAR = {
 def _operands(i, size):
     """The operands for the expressions of the tables."""
     if i.scalar:
-        a, b = f'VS64({i.n})', f'VS64({i.m})'
+        a, b = f'VS64({v(i.n)})', f'VS64({v(i.m)})'
         x = {'a': a, 'b': b, 'sa': f'(int64_t){a}', 'sb': f'(int64_t){b}'}
     else:
         x = {'T': UNSIGNED[size], 'S': SIGNED[size], 'o': _vreg(UNSIGNED[size], i.d),
@@ -275,7 +268,7 @@ def _compute(i, code, size, b=-1):
     if code.startswith('LOP_'):
         return _same(i, code, size, b)
     value = code.format(**_operands(i, size))
-    return _write_scalar(i.d, value) if i.scalar else _write(UNSIGNED[size], i.q, i.d, value)
+    return set_v(i.d, value) if i.scalar else _write(UNSIGNED[size], i.q, i.d, value)
 
 
 def _pairs(i, vector, size, a, b):
@@ -332,7 +325,7 @@ def three_different(i):
     _need(not i.scalar)
     if opcode == 0b1110:   # PMULL
         _need(not i.u and size in (0, 3))
-        return _longer(i, _lop('PMULL'), 0, i.m) if not size else f'sl_pmull64(c, {i.q}, {i.d}, {i.n}, {i.m});'
+        return _longer(i, _lop('PMULL'), 0, i.m) if not size else f'sl_pmull64(c, {i.q}, {v_out(i.d)}, {v(i.n)}, {v(i.m)});'
     _need(size < 3)
     if opcode in WIDE:
         count = 8 >> size
@@ -388,7 +381,7 @@ def two_registers(i):
     _need(size < 3 or i.q)
     if opcode in (0b00010, 0b00110):   # ADDLP, ADALP
         _need(size < 3)
-        return f'sl_addlp(c, {i.u}, {opcode >> 2}, {i.q}, {size}, {i.d}, {i.n});'
+        return f'sl_addlp(c, {i.u}, {opcode >> 2}, {i.q}, {size}, {v_out(i.d)}, {v(i.n)});'
     if key == (1, 0b00101):   # NOT, RBIT
         _need(size < 2)
         return _same(i, _lop('RBIT'), 0) if size else _write('vu64', i.q, i.d, f'~{_vreg("vu64", i.n)}')
@@ -409,21 +402,21 @@ def across_lanes(i):
     opcode = bits(i.w, 12, 5)
     if opcode in (0b01100, 0b01111):
         _need(i.u and i.q and not i.double)
-        return f'sv_fred_s(c, {FP_REDUCE[opcode, i.size >> 1]}, {i.d}, {i.n});'
+        return f'sv_fred_s(c, {FP_REDUCE[opcode, i.size >> 1]}, {v_out(i.d)}, {v(i.n)});'
     op = _row(ACROSS, (i.u, opcode))
     _need(i.size < 2 or i.size == 2 and i.q)
-    return f'sl_across(c, {op}, {i.u}, {i.q}, {i.size}, {i.d}, {i.n});'
+    return f'sl_across(c, {op}, {i.u}, {i.q}, {i.size}, {v_out(i.d)}, {v(i.n)});'
 
 
 def pairwise_scalar(i):
     opcode = bits(i.w, 12, 5)
     if not i.u:   # ADDP
         _need(opcode == 0b11011 and i.size == 3)
-        return _write_scalar(i.d, f'(uint64_t)(VS64({i.n}) + VHI64({i.n}))')
+        return set_v(i.d, f'(uint64_t)(VS64({v(i.n)}) + VHI64({v(i.n)}))')
     op = _row({**FP_REDUCE, (0b01101, 0): 'FOP_ADD'}, (opcode, i.size >> 1))
     p = PRECISION[i.double]
     a = _vreg(p.vector, i.n)
-    return f'{p.write}({i.d}, pair_{p.name}(c, {op}, {a}[0], {a}[1]));'
+    return f'{p.write}({v_out(i.d)}, pair_{p.name}(c, {op}, {a}[0], {a}[1]));'
 
 
 # (U, opcode): (operation, whether it also works on one element), shifts right that narrow
@@ -476,7 +469,7 @@ def shift_immediate(i):
             value = f'({vector}){{}}'
         if opcode:
             value = f'{_vreg(vector, i.d)} + {value}'
-    return _write_scalar(i.d, f'(uint64_t)(({value})[0])') if i.scalar else _write(vector, i.q, i.d, value)
+    return set_v(i.d, f'(uint64_t)(({value})[0])') if i.scalar else _write(vector, i.q, i.d, value)
 
 
 # (U, opcode) of the integer instructions with an element as second operand
@@ -527,22 +520,22 @@ FP_SCALAR = {'FOP_MULX', 'FOP_ABD', *STEPS}
 
 
 def _fp_vector(i, p, op, a, b, c=None):
-    return f'SV_FOP_{p.name.upper()}({op}, {i.q}, {i.d}, {a}, {b}, {c or f"({p.vector}){{}}"});'
+    return f'SV_FOP_{p.name.upper()}({op}, {i.q}, {v_out(i.d)}, {a}, {b}, {c or f"({p.vector}){{}}"});'
 
 
 def _fp_scalar(i, p, op, a, b, c='0'):
-    return f'{p.write}({i.d}, op_{p.name}(c, {op}, {a}, {b}, {c}));'
+    return f'{p.write}({v_out(i.d)}, op_{p.name}(c, {op}, {a}, {b}, {c}));'
 
 
 def _fp_compare(i, p, op, a, b):
     """All bits of an element set where the comparison holds. For one element the operands are vectors of only that."""
     if i.scalar:
-        return _write_scalar(i.d, f'({ELEMENT[2 + i.double]})vcmp_{p.name}(c, {op}, {a}, {b})[0]')
+        return set_v(i.d, f'({ELEMENT[2 + i.double]})vcmp_{p.name}(c, {op}, {a}, {b})[0]')
     return _write(p.bits, i.q, i.d, f'vcmp_{p.name}(c, {op}, {a}, {b})')
 
 
 def _fp_compare_operand(i, p, r):
-    return f'({p.vector}){{{p.read}({r})}}' if i.scalar else _vreg_q(p.vector, i.q, r)
+    return f'({p.vector}){{{p.read}({v(r)})}}' if i.scalar else _vreg_q(p.vector, i.q, r)
 
 
 def fp_three_same(i, opcode):
@@ -554,8 +547,8 @@ def fp_three_same(i, opcode):
     op = FP_THREE_SAME.get(key)
     if i.scalar:
         _need(op in FP_SCALAR)
-        a = f'{p.read}({i.n})'
-        return _fp_scalar(i, p, op, f'neg_{p.name}({a})' if op in STEPS else a, f'{p.read}({i.m})')
+        a = f'{p.read}({v(i.n)})'
+        return _fp_scalar(i, p, op, f'neg_{p.name}({a})' if op in STEPS else a, f'{p.read}({v(i.m)})')
     a, b = _vreg_q(p.vector, i.q, i.n), _vreg_q(p.vector, i.q, i.m)
     if key in FP_PAIRWISE:
         return _fp_vector(i, p, FP_PAIRWISE[key], *_pairs(i, p.vector, 2 + i.double, a, b))
@@ -570,10 +563,10 @@ def _fp_by_element(i, opcode, index):
     p = PRECISION[i.double]
     multiply = 'FOP_MULX' if i.u else 'FOP_MUL'
     if i.scalar:
-        a, b = f'{p.read}({i.n})', f'{_vreg(p.vector, i.m)}[{index}]'
+        a, b = f'{p.read}({v(i.n)})', f'{_vreg(p.vector, i.m)}[{index}]'
         if opcode == 0b1001:
             return _fp_scalar(i, p, multiply, a, b)
-        return _fp_scalar(i, p, 'FOP_MADD', f'{p.read}({i.d})', a if opcode == 0b0001 else f'neg_{p.name}({a})', b)
+        return _fp_scalar(i, p, 'FOP_MADD', f'{p.read}({v(i.d)})', a if opcode == 0b0001 else f'neg_{p.name}({a})', b)
     a, b = _vreg_q(p.vector, i.q, i.n), f'vsplat_{p.name}({_vreg(p.vector, i.m)}, {index}, {i.q})'
     if opcode == 0b1001:
         return _fp_vector(i, p, multiply, a, b)
@@ -585,7 +578,7 @@ def _to_integer(i, double, rounding, fraction=0):
     nearest with ties away from zero, 5 and 6 as FPCR says (FRINTX, FRINTI)."""
     p = PRECISION[double]
     if i.scalar:
-        return _write_scalar(i.d, f'({ELEMENT[2 + double]})toint_{p.name}(c, {p.read}({i.n}), {rounding}, {fraction}, '
+        return set_v(i.d, f'({ELEMENT[2 + double]})toint_{p.name}(c, {p.read}({v(i.n)}), {rounding}, {fraction}, '
                                   f'{32 << double}, {i.u})')
     return _write(p.bits, i.q, i.d, f'vtoint_{p.name}(c, {_vreg_q(p.vector, i.q, i.n)}, {rounding}, {fraction}, {i.u})')
 
@@ -593,7 +586,7 @@ def _to_integer(i, double, rounding, fraction=0):
 def _from_integer(i, double, fraction=0):
     p = PRECISION[double]
     if i.scalar:
-        return f'{p.write}({i.d}, fromint_{p.name}(c, {p.read_bits}({i.n}), {32 << double}, {i.u}, {fraction}));'
+        return f'{p.write}({v_out(i.d)}, fromint_{p.name}(c, {p.read_bits}({v(i.n)}), {32 << double}, {i.u}, {fraction}));'
     return _write(p.vector, i.q, i.d, f'vfromint_{p.name}(c, {_vreg(p.bits, i.n)}, {fraction}, {i.u})')
 
 
@@ -633,11 +626,11 @@ def fp_two_registers(i, opcode):
     if opcode == 0b11101:   # FRECPE, FRSQRTE
         helper = f'{"rsqrte" if i.u else "recpe"}_{p.name}'
         if i.scalar:
-            return f'{p.write}({i.d}, {helper}(c, {p.read}({i.n})));'
+            return f'{p.write}({v_out(i.d)}, {helper}(c, {p.read}({v(i.n)})));'
         return _write(p.vector, i.q, i.d, f'v{helper}(c, {a})')
     _need(opcode == 0b11111 and i.scalar != bool(i.u))
     if i.scalar:   # FRECPX
-        return f'{p.write}({i.d}, recpx_{p.name}(c, {p.read}({i.n})));'
+        return f'{p.write}({v_out(i.d)}, recpx_{p.name}(c, {p.read}({v(i.n)})));'
     return _fp_vector(i, p, 'FOP_SQRT', a, a)
 
 
@@ -646,11 +639,11 @@ def _fp_resize(i, opcode):
     _need(i.size < 2)
     if opcode == 0b10111:
         _need(not i.u and not i.scalar)
-        return f'sv_fcvtl(c, {i.double}, {i.q}, {i.d}, {i.n});'
+        return f'sv_fcvtl(c, {i.double}, {i.q}, {v_out(i.d)}, {v(i.n)});'
     _need(i.double if i.u else not i.scalar)
     if i.scalar:
-        return f'FP_SETS({i.d}, simd_d2s_odd(c, VSF64({i.n})));'
-    return f'sv_fcvtn(c, {i.double}, {i.q}, {i.u}, {i.d}, {i.n});'
+        return f'FP_SETS({v_out(i.d)}, simd_d2s_odd(c, VSF64({v(i.n)})));'
+    return f'sv_fcvtn(c, {i.double}, {i.q}, {i.u}, {v_out(i.d)}, {v(i.n)});'
 
 
 # ---------------------------------------------------------------- immediates
@@ -688,7 +681,7 @@ def modified_immediate(i):
     if cmode < 12 and cmode & 1:   # ORR, BIC
         return _write('vu64', i.q, i.d, f'{_vreg("vu64", i.d)} {"&" if i.u else "|"} {number(value)}')
     upper = i.q and value
-    return _write_scalar(i.d, f'((u128){number(value)} << 64 | {number(value)})' if upper else number(value))
+    return set_v(i.d, f'((u128){number(value)} << 64 | {number(value)})' if upper else number(value))
 
 
 # ---------------------------------------------------------------- crypto and CRC32
@@ -696,12 +689,12 @@ def modified_immediate(i):
 def aes(i):
     opcode = bits(i.w, 12, 5)
     _need(4 <= opcode <= 7)   # AESE, AESD, AESMC, AESIMC
-    return f'sv_aes(c, {opcode - 4}, {i.d}, {i.n});'
+    return f'sv_aes(c, {opcode - 4}, {v_out(i.d)}, {v(i.n)});'
 
 
 def sha_three_registers(i):
     opcode = bits(i.w, 12, 3)
-    operands = f'{i.d}, {i.n}, {i.m}'
+    operands = f'{v_out(i.d)}, {v(i.n)}, {v(i.m)}'
     if opcode < 3:   # SHA1C, SHA1P, SHA1M
         return f'sv_sha1hash(c, {opcode}, {operands});'
     if opcode in (4, 5):   # SHA256H, SHA256H2
@@ -710,7 +703,7 @@ def sha_three_registers(i):
 
 
 def sha_two_registers(i):
-    return f'sv_sha_misc(c, {_row({0: 4, 1: 1, 2: 2}, bits(i.w, 12, 5))}, {i.d}, {i.n}, 0);'   # SHA1H, SHA1SU1, SHA256SU0
+    return f'sv_sha_misc(c, {_row({0: 4, 1: 1, 2: 2}, bits(i.w, 12, 5))}, {v_out(i.d)}, {v(i.n)}, {v(0)});'   # SHA1H, SHA1SU1, SHA256SU0
 
 
 # ---------------------------------------------------------------- scalar FP
@@ -723,7 +716,7 @@ def _precision(i):
 def fp_multiply_add(i):
     """FMADD, FMSUB, FNMADD, FNMSUB: a + n * m with a (o1) and the product (o0) negated."""
     p, o1, o0 = _precision(i), bits(i.w, 21, 1), bits(i.w, 15, 1)
-    return f'fp_fma_{p.name}(c, {o1}, {o1 ^ o0}, {i.d}, {i.n}, {i.m}, {bits(i.w, 10, 5)});'
+    return f'fp_fma_{p.name}(c, {o1}, {o1 ^ o0}, {v_out(i.d)}, {v(i.n)}, {v(i.m)}, {v(bits(i.w, 10, 5))});'
 
 
 FP_TWO_SOURCES = 'MUL', 'DIV', 'ADD', 'SUB', 'MAX', 'MIN', 'MAXNM', 'MINNM', 'NMUL'
@@ -732,12 +725,12 @@ FP_TWO_SOURCES = 'MUL', 'DIV', 'ADD', 'SUB', 'MAX', 'MIN', 'MAXNM', 'MINNM', 'NM
 def fp_two_sources(i):
     p, opcode = _precision(i), bits(i.w, 12, 4)
     _need(opcode < len(FP_TWO_SOURCES))
-    return f'fp_op_{p.name}(c, FOP_{FP_TWO_SOURCES[opcode]}, {i.d}, {i.n}, {i.m});'
+    return f'fp_op_{p.name}(c, FOP_{FP_TWO_SOURCES[opcode]}, {v_out(i.d)}, {v(i.n)}, {v(i.m)});'
 
 
 # (from, to) as the type fields say: 0 single, 1 double, 3 half precision
-FP_CONVERT = {(0, 1): 'FP_SETD({d}, simd_s2d(c, VSF32({n})));', (0, 3): 'c->v[{d}] = simd_s2h(c, VSF32({n}));',
-              (1, 0): 'FP_SETS({d}, simd_d2s(c, VSF64({n})));', (1, 3): 'c->v[{d}] = simd_dd2h(c, VSF64({n}));',
+FP_CONVERT = {(0, 1): 'FP_SETD({d}, simd_s2d(c, VSF32({n})));', (0, 3): 'simd_s2h(c, VSF32({n}))',
+              (1, 0): 'FP_SETS({d}, simd_d2s(c, VSF64({n})));', (1, 3): 'simd_dd2h(c, VSF64({n}))',
               (3, 0): 'FP_SETS({d}, simd_h2s(c, VS16({n})));', (3, 1): 'FP_SETD({d}, simd_h2d(c, VS16({n})));'}
 FP_ROUND_SCALAR = {0b001000: 0, 0b001001: 1, 0b001010: 2, 0b001011: 3, 0b001100: 4, 0b001110: 5, 0b001111: 6}
 
@@ -745,36 +738,37 @@ FP_ROUND_SCALAR = {0b001000: 0, 0b001001: 1, 0b001010: 2, 0b001011: 3, 0b001100:
 def fp_one_source(i):
     opcode = bits(i.w, 15, 6)
     if opcode >> 2 == 1:   # FCVT
-        return _row(FP_CONVERT, (i.size, opcode & 3)).format(d=i.d, n=i.n)
+        code = _row(FP_CONVERT, (i.size, opcode & 3)).format(d=v_out(i.d), n=v(i.n))
+        return code if code[-1] == ';' else set_v(i.d, code)   # the half precision ones are values
     p = _precision(i)
     if opcode < 3:   # FMOV, FABS, FNEG
-        return _write_scalar(i.d, f'{p.read_bits}({i.n})' + ('', f' & ~{p.sign}', f' ^ {p.sign}')[opcode])
+        return set_v(i.d, f'{p.read_bits}({v(i.n)})' + ('', f' & ~{p.sign}', f' ^ {p.sign}')[opcode])
     if opcode == 3:
-        return f'fp_op_{p.name}(c, FOP_SQRT, {i.d}, {i.n}, {i.n});'
-    return f'{p.write}({i.d}, frint_{p.name}(c, {p.read}({i.n}), {_row(FP_ROUND_SCALAR, opcode)}));'
+        return f'fp_op_{p.name}(c, FOP_SQRT, {v_out(i.d)}, {v(i.n)}, {v(i.n)});'
+    return f'{p.write}({v_out(i.d)}, frint_{p.name}(c, {p.read}({v(i.n)}), {_row(FP_ROUND_SCALAR, opcode)}));'
 
 
 def fp_compare(i):
     p = _precision(i)
     _need(not bits(i.w, 14, 2) and not i.d & 7)
-    return f'c->nzcv = cmp_{p.name}(c, {p.read}({i.n}), {0 if i.d & 8 else f"{p.read}({i.m})"});'
+    return f'c->nzcv = cmp_{p.name}(c, {p.read}({v(i.n)}), {0 if i.d & 8 else f"{p.read}({v(i.m)})"});'
 
 
 def fp_conditional_compare(i):
     p = _precision(i)
-    return (f'c->nzcv = {condition(bits(i.w, 12, 4))} ? cmp_{p.name}(c, {p.read}({i.n}), {p.read}({i.m})) : '
+    return (f'c->nzcv = {condition(bits(i.w, 12, 4))} ? cmp_{p.name}(c, {p.read}({v(i.n)}), {p.read}({v(i.m)})) : '
             f'{number((i.w & 15) << 28)};')
 
 
 def fp_conditional_select(i):
     p = _precision(i)
-    return _write_scalar(i.d, f'{condition(bits(i.w, 12, 4))} ? {p.read_bits}({i.n}) : {p.read_bits}({i.m})')
+    return set_v(i.d, f'{condition(bits(i.w, 12, 4))} ? {p.read_bits}({v(i.n)}) : {p.read_bits}({v(i.m)})')
 
 
 def fp_move_immediate(i):
     _precision(i)
     _need(not i.n)
-    return _write_scalar(i.d, number(_fp_immediate(bits(i.w, 13, 8), 32 << i.size)))
+    return set_v(i.d, number(_fp_immediate(bits(i.w, 13, 8), 32 << i.size)))
 
 
 def fp_fixed_point(i):
@@ -783,9 +777,9 @@ def fp_fixed_point(i):
     width = 64 if sf else 32
     _need(fraction <= width)
     if opcode in (0b00010, 0b00011):   # SCVTF, UCVTF
-        return f'{p.write}({i.d}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, {fraction}));'
+        return f'{p.write}({v_out(i.d)}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, {fraction}));'
     _need(opcode in (0b11000, 0b11001))   # FCVTZS, FCVTZU
-    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), 3, {fraction}, {width}, {opcode & 1})')
+    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({v(i.n)}), 3, {fraction}, {width}, {opcode & 1})')
 
 
 def fp_general(i):
@@ -793,20 +787,19 @@ def fp_general(i):
     sf, rounding, opcode = i.w >> 31, bits(i.w, 19, 2), bits(i.w, 16, 3)
     if opcode >= 6:   # FMOV
         if (sf, i.size, rounding) == (1, 2, 1):
-            # The upper half of a vector. The write stays in the lane form: recomp/vlocals.py turns it into VLSET, while
-            # VHI64 under RT_VLOCALS reads a lane of a vector value and cannot be assigned.
-            return set_general(1, i.d, f'VHI64({i.n})') if opcode == 6 else f'((sa64 *)&c->v[{i.d}])[1] = {x(i.n)};'
+            # The upper half of a vector; VHI64 cannot be assigned under RT_VLOCALS
+            return set_general(1, i.d, f'VHI64({v(i.n)})') if opcode == 6 else set_v_lane(3, i.d, 1, x(i.n))
         _need(not rounding and i.size == sf)
-        return (set_general(sf, i.d, f'{PRECISION[sf].read_bits}({i.n})') if opcode == 6
-                else _write_scalar(i.d, general(sf, i.n)))
+        return (set_general(sf, i.d, f'{PRECISION[sf].read_bits}({v(i.n)})') if opcode == 6
+                else set_v(i.d, general(sf, i.n)))
     p, width = _precision(i), 64 if sf else 32
     if opcode in (2, 3):   # SCVTF, UCVTF
         _need(not rounding)
-        return f'{p.write}({i.d}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, 0));'
+        return f'{p.write}({v_out(i.d)}, fromint_{p.name}(c, {general(sf, i.n)}, {width}, {opcode & 1}, 0));'
     if opcode >= 4:   # FCVTAS, FCVTAU
         _need(not rounding)
         rounding = 4
-    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({i.n}), {rounding}, 0, {width}, {opcode & 1})')
+    return set_general(sf, i.d, f'toint_{p.name}(c, {p.read}({v(i.n)}), {rounding}, 0, {width}, {opcode & 1})')
 
 
 # ---------------------------------------------------------------- loads and stores
@@ -825,13 +818,13 @@ def _loaded(scale):
 
 def _stored(scale, address, r):
     """The store of the low 1 << scale bytes of register r."""
-    return f'ST{8 << scale}({address}, {f"VS{8 << scale}({r})" if scale < 4 else f"c->v[{r}]"});'
+    return f'ST{8 << scale}({address}, {f"VS{8 << scale}({v(r)})" if scale < 4 else v_whole(r)});'
 
 
 def load_literal(i):
     scale = 2 + (i.w >> 30)
     _need(scale < 5)
-    return _write_scalar(i.d, f'{_loaded(scale)}({number(i.pc + 4 * sext(bits(i.w, 5, 19), 19) & ones(64))})')
+    return set_v(i.d, f'{_loaded(scale)}({number(i.pc + 4 * sext(bits(i.w, 5, 19), 19) & ones(64))})')
 
 
 def load_store_pair(i):
@@ -841,7 +834,7 @@ def load_store_pair(i):
     offset = sext(bits(i.w, 15, 7), 7) * size
     if bits(i.w, 22, 1):
         load = _loaded(scale)   # both before the first write, as the base may not change in between
-        body = [f'u128 a = {load}(ea), b = {load}(ea + {size});', f'c->v[{i.d}] = a; c->v[{second}] = b;']
+        body = [f'u128 a = {load}(ea), b = {load}(ea + {size});', f'{set_v(i.d, "a")} {set_v(second, "b")}']
     else:
         body = [_stored(scale, 'ea', i.d), _stored(scale, f'ea + {size}', second)]
     if mode == 1:   # post-index
@@ -854,7 +847,7 @@ def load_store(i):
     opc, size, base = bits(i.w, 22, 2), i.w >> 30, x_or_sp(i.n)
     _need(opc < 2 or not size)
     scale = 4 if opc & 2 else size
-    body = [_write_scalar(i.d, f'{_loaded(scale)}(ea)') if opc & 1 else _stored(scale, 'ea', i.d)]
+    body = [set_v(i.d, f'{_loaded(scale)}(ea)') if opc & 1 else _stored(scale, 'ea', i.d)]
     if bits(i.w, 24, 1):   # unsigned offset
         return _access(f'{base} + {number(bits(i.w, 10, 12) << scale)}', body)
     if bits(i.w, 21, 1):   # register offset
@@ -887,10 +880,10 @@ def load_store_structures(i):
         body = []
         for k in range(groups):
             r, address = (i.d + k) % 32, f'ea + {k * width}'
-            body.append(_write_scalar(r, f'{_loaded(scale)}({address})') if load else _stored(scale, address, r))
+            body.append(set_v(r, f'{_loaded(scale)}({address})') if load else _stored(scale, address, r))
     else:
         _need(size < 3 or i.q)
-        body = [f'sl_{"ldm" if load else "stm"}(c, {i.q}, {size}, {registers}, {groups}, {i.d}, ea);']
+        body = [f'sl_{"ldm" if load else "stm"}(c, {i.q}, {size}, {registers}, {groups}, {(v4_out if load else v4)(i.d)}, ea);']
     return _access(x_or_sp(i.n), body, i, _after_structures(i, width * registers * groups))
 
 
@@ -903,12 +896,12 @@ def load_store_element(i):
     if scale == 3:
         _need(load and not lane & 4)
         scale = size
-        body = f'sl_ldr(c, {i.q}, {size}, {registers}, {i.d}, ea);'
+        body = f'sl_ldr(c, {i.q}, {size}, {registers}, {v4_out(i.d)}, ea);'
     else:
         if scale == 2 and size == 1:   # 64-bit elements
             scale, lane = 3, lane ^ 1
         _need(not lane & (1 << scale) - 1)
-        body = f'sl_{"lds" if load else "sts"}(c, {scale}, {registers}, {lane >> scale}, {i.d}, ea);'
+        body = f'sl_{"lds" if load else "sts"}(c, {scale}, {registers}, {lane >> scale}, {(v4_out if load else v4)(i.d)}, ea);'
     return _access(x_or_sp(i.n), [body], i, _after_structures(i, registers << scale))
 
 

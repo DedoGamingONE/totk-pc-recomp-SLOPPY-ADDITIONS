@@ -2,13 +2,17 @@
 every kind give the C they should. Needs no game files."""
 import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'recomp'))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / 'recomp'), str(ROOT / 'tools')]
 import arm64  # noqa: E402
 import ctext  # noqa: E402
+import gen  # noqa: E402
 import lifter  # noqa: E402
 import symexec  # noqa: E402
+import vlocals  # noqa: E402
 
 
 def overlaps(rows):
@@ -82,6 +86,44 @@ class Lift(unittest.TestCase):
     def test_slots_say_read_and_write(self):
         text = lifter.lift(0x8B020020, self.PC).text   # add x0, x1, x2
         self.assertEqual([ord(slot) for slot in ctext.SLOT.findall(text)], [ctext.WRITE, ctext.READ + 1, ctext.READ + 2])
+
+
+class VectorLocals(unittest.TestCase):
+    """recomp/vlocals.py on the slots of V registers."""
+    PC = 0x7100000000
+
+    def fill(self, words, count=8, trust=False):
+        self.stats = Counter()
+        return vlocals.fill(' '.join(lifter.lift(w, self.PC).open_v for w in words), count, trust, self.stats)
+
+    def test_forms(self):
+        for word, code, local in (
+                (0x1E604020, 'c->v[0] = VS64(1);', 'VSET(0, VS64(1))'),                                    # fmov d0, d1
+                (0x9EAF0020, '((sa64 *)&c->v[0])[1] = c->x[1];', 'VLSET(0, vu64, 1, c->x[1])'),            # fmov v0.d[1], x1
+                (0x6E0C0420, '((sa32 *)&c->v[0])[1] = ((sa32 *)&c->v[1])[0];',                             # mov v0.s[1], v1.s[0]
+                 'VLSET(0, vu32, 1, VLANE(1, vu32, 0))')):
+            self.assertEqual(lifter.lift(word, self.PC).code, code)
+            self.assertEqual(self.fill([word])[1], local + ';')
+
+    def test_four_registers_wrap_round(self):
+        declarations, _, last = self.fill([0x4C40043F])   # ld4 {v31.8h-v2.8h}, [x1]
+        self.assertIn('VMASK = 0x80000007u', declarations)
+        self.assertEqual(last.count('VSYNC_OUT_D'), 4)
+
+    def test_most_named_registers_win(self):
+        declarations, _, last = self.fill([0x1E622820, 0x1E632820], count=1)   # fadd d0, d1, d2; fadd d0, d1, d3
+        self.assertIn('VMASK = 0x1u', declarations)                            # v0 and v1 twice: the lower number
+        self.assertEqual(last, 'VSYNC_OUT_D(0);')
+
+    def test_calls_and_exits(self):
+        body = lifter.lift(0x1E604028, self.PC).open_v + gen.calling('f(c);') + gen.leaving('return;')   # fmov d8, d1
+        stats = Counter()
+        self.assertEqual(vlocals.fill(body, 8, True, stats)[1],
+                         'VSET(8, VS64(1));{ VSYNC_OUT_D(8); f(c); VSYNC_IN(1); vd_ = 0; }{ VSYNC_OUT_D(8); return; }')
+        self.assertEqual((stats['v_call_syncs'], stats['v_exit_syncs']), (1, 1))
+
+    def test_no_vector_registers(self):
+        self.assertEqual(vlocals.fill(gen.leaving('return;'), 8, False, Counter()), ('', 'return;', ''))
 
 
 if __name__ == '__main__':
