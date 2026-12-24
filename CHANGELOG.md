@@ -121,6 +121,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
   textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
   and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
@@ -151,7 +154,8 @@ The latest setup includes the features below. Each dated entry records what chan
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
-  Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
+  Type an exact value on any slider or number row; it shows the range it takes. Enter, a click elsewhere or moving to
+  another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
   It replaces the old menu. ([guide](docs/menu.md))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
@@ -336,6 +340,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **TAA without DLSS or FSR (off by default):** Graphics → Image quality → Upscaler → *TAA (built in)*
   (`scene_upscaler = taa`) smooths edges and shimmer over several frames on any graphics card. It also takes the smaller
   scene sizes of the Quality to Ultra performance modes. After a restart.
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
 ## 1.8.0 — 2026-12-23
 

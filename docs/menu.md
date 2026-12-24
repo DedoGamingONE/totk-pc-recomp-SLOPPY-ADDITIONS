@@ -28,9 +28,10 @@ On a **selector** with more than two choices, press `A` or `Enter` or click the 
 D-pad or arrow keys, then press `A` or `Enter` to choose. Press `Esc` to close the list and stay in the menu. You can
 also step through the choices with left and right on the row itself.
 
-To set a **slider** precisely, focus the row and start typing, or click the value. Press `Enter` to apply the number
-or `Esc` to keep the old value; or drag its track with the mouse. Screen also accepts a custom window size and game
-resolution, and Image quality an exact 3D render scale.
+To set a **slider** precisely, focus the row and start typing, or click the value. `Enter`, a click elsewhere or moving to
+another row applies the number, and `Esc` keeps the old value; or drag its track with the mouse. Screen also accepts a
+custom window size and game resolution, and Image quality an exact 3D render scale. A name, such as an armor set's, is
+only taken with `Enter`, `A` or a click on its row.
 
 The description carries a note when it matters:
 

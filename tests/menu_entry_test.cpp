@@ -201,19 +201,21 @@ int main(void) {
     key(ImGuiKey_Enter);
     CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "120"));
 
-    // moving to another row, or to another page, ends it
+    // moving to another row sets the number, and turning to another page drops it
     focus("##fps");
-    key(ImGuiKey_3);
+    key(ImGuiKey_9);
+    key(ImGuiKey_0);
     CHECK(opt_entry_active());
     key(ImGuiKey_DownArrow);
     CHECK(!opt_entry_active());
+    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "90"));
     focus("##fps");
     key(ImGuiKey_3);
     g_page = 1;
     frame();
     frame();
     CHECK(!opt_entry_active());
-    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "120"));
+    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "90"));
 
     ImGui::DestroyContext();
     printf("menu_entry_test: %d checks, %d failures\n", g_checks, g_failed);
