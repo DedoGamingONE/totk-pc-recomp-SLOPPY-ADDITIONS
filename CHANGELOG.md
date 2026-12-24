@@ -111,6 +111,9 @@ The latest setup includes the features below. Each dated entry records what chan
   shows and Link goes there, at once when it is near and with a loading screen when it is far. Save the spot he stands
   on, name your places, go to them again or delete them; *Go back* undoes the last trip. The list is `teleports.txt`
   next to `totk.exe`, plain text you can share.
+- **See Link while you change settings:** turn on *Show Link beside the menu* under *F1 › Camera › Game camera*,
+  and the camera moves in front of him when the menu opens and back when it closes. Set the side, height, distance and
+  zoom, blur what is behind him, and keep or hide the HUD. Off by default (`menu_cam`).
 - **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
   rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
   screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,

@@ -19,6 +19,7 @@
 
 #include "cfg.h"
 #include "first_person.h"
+#include "menu_cam.h"
 #include "host.h"
 #include "input.h"
 #include "input_map.h"
@@ -385,6 +386,7 @@ static int mouse_shake_step(MouseShake *s, float deg, uint64_t now) {
 // perform the displaced store of x at [x20 + 0x420].
 static void camera_input(Cpu *c) {
     first_person_before_camera_step();
+    menu_cam_before_camera_step();
     const unsigned rx = mouse_layout()->input_x;
     mouse_input_object = 0;
     uint32_t flags = (uint32_t)c->x[21];

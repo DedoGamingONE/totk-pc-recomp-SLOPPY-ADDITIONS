@@ -186,6 +186,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_FOV", "field of view fov zoom"},
         {"TOTK_KEEP_PLAYER_VISIBLE", "player link zelda fade transparent see-through camera close wall visible"},
         {"TOTK_FIRST_PERSON", "first person fpv pov"},
+        {"TOTK_MENU_CAM", "settings menu camera link view portrait background blur"},
         {"FIRST_PERSON_KEY#0", "first person fpv pov key hotkey toggle"},
         {"RAGDOLL_KEY#0", "ragdoll rag doll limp fall tumble flop trip silly key hotkey button"},
         {"PAUSE_KEY#0", "pause freeze stop time world photo mode key hotkey button"},

@@ -35,6 +35,7 @@
 #include "host.h"
 #include "input.h"
 #include "layout.h"
+#include "menu_cam.h"
 #include "platform/platform.h"
 #include "screenshot.h"
 #include "true_pause.h"
@@ -150,6 +151,7 @@ int freecam_state(void) { return (int)(__atomic_load_n(&generation, __ATOMIC_ACQ
 // keeps meaning exactly what it said.
 int freecam_hide_hud_active(void) {
     if (screenshot_hides_hud()) return 1;   // a screenshot about to be taken (TOTK_SCREENSHOT_HIDE_HUD)
+    if (menu_cam_hides_hud()) return 1;      // the settings menu's camera shows Link (TOTK_MENU_CAM_HIDE_HUD)
     FcCfg s = read_fc_cfg();
     if (s.hide_hud == 2) return 1;
     if (__atomic_load_n(&hud_hidden, __ATOMIC_ACQUIRE)) return 1;
@@ -1069,6 +1071,11 @@ static void drive(uint64_t cam, int idx, uint64_t now) {
     plat_mutex_unlock(&P.lock);
 }
 
+// The free camera is off: the settings menu's camera (menu_cam.c) or first person may have the view
+static void own_camera(uint64_t cam) {
+    if (!menu_cam_hook(cam)) first_person_camera_hook(cam);
+}
+
 static void freecam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     memcpy(&c->x[8], (const void *)(uintptr_t)(cam + OFF_LINK), sizeof c->x[8]);
@@ -1076,7 +1083,7 @@ static void freecam_hook(Cpu *c) {
     int state = (int)(gen % 3), active = state != FREECAM_OFF;
     uint64_t level_until = __atomic_load_n(&force_level_until, __ATOMIC_ACQUIRE);
     if (!active && !fc.n && !level_until) {
-        first_person_camera_hook(cam);
+        own_camera(cam);
         return;
     }
     uint64_t now = plat_now_ns();
@@ -1090,7 +1097,7 @@ static void freecam_hook(Cpu *c) {
         } else {
             __atomic_store_n(&force_level_until, 0, __ATOMIC_RELEASE);
             if (!active && !fc.n) {
-                first_person_camera_hook(cam);
+                own_camera(cam);
                 return;
             }
         }
@@ -1115,7 +1122,7 @@ static void freecam_hook(Cpu *c) {
         P.telem.started = 0;
         P.telem.roll_deg = 0.0;
         plat_mutex_unlock(&P.lock);
-        first_person_camera_hook(cam);
+        own_camera(cam);
         return;
     }
     if (!mem_guest_readable(cam + OFF_EYE, SPAN)) return;

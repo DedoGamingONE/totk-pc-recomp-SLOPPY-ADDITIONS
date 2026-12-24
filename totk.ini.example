@@ -394,6 +394,17 @@
 # fade capsule of its ActiveCameraAlphaParam set to 0 (runtime/player_fade.c), so a change applies after a restart. The
 # Purah Pad camera, the scope and first person hide the character another way and still do.
 # keep_player_visible = 0
+# Settings menu camera: while the F1 menu is open in play, the camera moves in front of Link and shows him beside the
+# menu, and goes back when the menu closes. 0 (off, the default) or 1. The rest sets the view: how far to the side (-3
+# to 3 m) and up (-2 to 3 m) from him it aims, its distance (-8 to 8 m, below 0 from behind), its vertical field of view (10 to 100 degrees),
+# a blur of what is behind him (0 to 100 %) and whether the game's HUD hides meanwhile. All change while the game runs.
+# menu_cam = 0
+# menu_cam_side = 0.5
+# menu_cam_height = 0
+# menu_cam_distance = 2.3
+# menu_cam_fov = 30
+# menu_cam_blur = 0
+# menu_cam_hide_hud = 1
 # Anisotropic filtering of surface textures: game (the level the game asks for, as on the Switch) or 2, 4, 8, 16. Keeps
 # ground, roads and walls seen at a shallow angle sharp into the distance. Only filtered, mipmapped textures that tile
 # are raised; shadow maps, data maps and screen-sized buffers keep the game's setting. Read at start.

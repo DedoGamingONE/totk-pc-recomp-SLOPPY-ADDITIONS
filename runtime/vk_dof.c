@@ -11,6 +11,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
+#include "menu_cam.h"
 #include "photo_dof_spv.h"
 #include "platform/platform.h"
 #include "ui/menu.h"
@@ -66,9 +67,11 @@ static DofSnap read_snap(void) {
     return P.snap[__atomic_load_n(&P.cur, __ATOMIC_ACQUIRE)];
 }
 
-int vk_dof_any_enabled(void) { return read_snap().mode != 0; }
+int vk_dof_any_enabled(void) { return read_snap().mode != 0 || menu_cam_blur_set(); }
 
 int vk_dof_wanted(void) {
+    float focus;
+    if (menu_cam_blur(&focus) > 0.0f) return 1;
     DofSnap s = read_snap();
     if (s.mode == 2) return 1;
     if (s.mode == 1) return freecam_state() != FREECAM_OFF;
@@ -306,6 +309,12 @@ void vk_dof_exec(VkExec *ex, const VkExecJob *j) {
     // behind it) the centre auto-focus stands in.
     float link_z = s.on_link ? freecam_link_depth() : 0.0f;
     if (link_z > 0.0f) s.auto_focus = 0, s.focus_dist = clampf(link_z, 0.5f, 200.0f);
+    // The settings menu's camera blurs what is behind Link by its own strength, whatever the photo settings say
+    float menu_focus = 0.0f, menu_blur = menu_cam_blur(&menu_focus);
+    if (menu_blur > 0.0f) {
+        s.auto_focus = 0, s.style = 0, s.focus_dist = clampf(menu_focus, 0.5f, 200.0f);
+        s.aperture = 1.4f + (1.0f - menu_blur) * 6.0f, s.max_blur = 4.0f + 28.0f * menu_blur, s.near_blur = 0.0f;
+    }
     VkCommandBuffer cb = ex->cb;
     VkProfSpan p_dof = vk_prof_begin(cb, PROF_DOF_BOKEH);
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,

@@ -73,6 +73,7 @@ extern "C" {
 #include "ui_text_user.h"
 #include "input_map.h"
 #include "map_chests.h"
+#include "menu_cam.h"
 #include "mods.h"
 #include "texpacks.h"
 #include "native_cheats.h"
@@ -2283,6 +2284,17 @@ static void tab_camera(float scale) {
     opt_slider("TOTK_FOV", UI_MENU_FOV, 70, 140, UI_MENU_FOV_DESC, 5, "%.0f %%");
     opt_toggle("TOTK_VERT_PLUS", UI_MENU_VERT_PLUS, UI_MENU_VERT_PLUS_DESC);
     opt_toggle("TOTK_KEEP_PLAYER_VISIBLE", UI_MENU_KEEP_PLAYER_VISIBLE, UI_MENU_KEEP_PLAYER_VISIBLE_DESC);
+
+    if (menu_cam_available()) {
+        opt_group(UI_MENU_GRP_MENU_CAM);
+        opt_toggle("TOTK_MENU_CAM", UI_MENU_MENU_CAM, UI_MENU_MENU_CAM_DESC);
+        opt_slider("TOTK_MENU_CAM_SIDE", UI_MENU_MENU_CAM_SIDE, -3, 3, UI_MENU_MENU_CAM_SIDE_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_HEIGHT", UI_MENU_MENU_CAM_HEIGHT, -2, 3, UI_MENU_MENU_CAM_HEIGHT_DESC, 0.05f, "%.2f m");
+        opt_slider("TOTK_MENU_CAM_DISTANCE", UI_MENU_MENU_CAM_DISTANCE, -8, 8, UI_MENU_MENU_CAM_DISTANCE_DESC, 0.1f, "%.1f m");
+        opt_slider("TOTK_MENU_CAM_FOV", UI_MENU_MENU_CAM_FOV, 10, 100, UI_MENU_MENU_CAM_FOV_DESC, 1, "%.0f deg");
+        opt_slider("TOTK_MENU_CAM_BLUR", UI_MENU_MENU_CAM_BLUR, 0, 100, UI_MENU_MENU_CAM_BLUR_DESC, 5, "%.0f %%");
+        opt_toggle("TOTK_MENU_CAM_HIDE_HUD", UI_MENU_MENU_CAM_HUD, UI_MENU_MENU_CAM_HUD_DESC);
+    }
 
     if (first_person_available()) {
         opt_group(UI_MENU_GRP_FIRST_PERSON);
