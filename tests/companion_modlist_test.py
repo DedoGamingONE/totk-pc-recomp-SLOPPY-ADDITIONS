@@ -105,6 +105,21 @@ class ModListTest(Base):
         self.assertEqual(set(odd['mods'][0]), {'name', 'fingerprint', 'no_code'}, 'unknown fields and a bad source are left out')
         self.assertEqual(self.states(dict(good, mods=[dict(mod, name='../B', fingerprint='0')])), {'../B': ('missing', None)})
 
+    def test_an_edit_that_keeps_the_size_is_another_version(self):
+        f = self.inst / 'mods' / 'A' / 'romfs' / 'x.bin'
+        f.parent.mkdir(parents=True, exist_ok=True)
+        seen = set()
+        for data in (b'1' * 9, b'2' * 9, b'1' * (1 << 20), b'2' + b'1' * ((1 << 20) - 1), b'1' * ((1 << 20) - 1) + b'2'):
+            f.write_bytes(data)
+            seen.add(modlist.fingerprint(self.inst / 'mods' / 'A'))
+        self.assertEqual(len(seen), 5)
+
+    def test_a_list_from_main_suggests_a_free_name(self):
+        data = modlist.share(self.inst, play.MAIN)
+        self.assertEqual(modlist.compare(self.inst, data)['name'], 'Main 2')
+        play.create(self.inst, 'Main 2')
+        self.assertEqual(modlist.compare(self.inst, data)['name'], 'Main 3')
+
 
 if __name__ == '__main__':
     unittest.main()

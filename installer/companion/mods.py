@@ -535,7 +535,8 @@ def stage(install, archive, game_version, title=None, source=None):
 def install_staged(install, sid, index, name=None, replace=False, keep=False, on=True):
     """Move candidate index of a stage into the mods folder (only an 'ok' one). replace moves an installed mod of the
     same name to mods-removed first. The new mod goes to the top of the order, switched on unless on is False (a mod
-    fetched for another profile's list). keep leaves the rest of the stage for another candidate (a package with several variants). A TKMM project is packed into a .tkcl."""
+    fetched for another profile's list). keep leaves the rest of the stage for another candidate (a package with several
+    variants). A TKMM project is packed into a .tkcl."""
     folder = mods_dir(install)
     if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}', sid or ''):
         raise Refused('no such stage')

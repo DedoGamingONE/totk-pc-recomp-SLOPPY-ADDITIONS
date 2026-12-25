@@ -23,31 +23,46 @@ from .mods import Refused
 FORMAT, VERSION = 'totk-recomp-mod-list', 1
 SOURCES = 'mod-sources.json'
 MAX_MODS, MAX_TEXT, MAX_OPTIONS = 500, 200, 2000
+PART = 64 << 10   # bytes read at each end of a big file
+SMALL = 1000      # files of a mod whose content is read
 JUNK = {'thumbs.db', 'desktop.ini', '.ds_store'}
 
 
+def _files(folder, rel):
+    """(path in the mod, size, file) of every file. The sizes come with the folder listing: on Windows asking for each of
+    ZGW's files apart takes ten times as long."""
+    with os.scandir(folder) as entries:
+        for e in entries:
+            if e.is_dir(follow_symlinks=False):
+                yield from _files(e.path, f'{rel}{e.name.lower()}/')
+            elif e.is_file() and e.name.lower() not in JUNK:
+                yield rel + e.name.lower(), e.stat().st_size, e.path
+
+
 def fingerprint(path):
-    """What tells two versions of a mod apart without reading gigabytes: every file's path and size, and the content of
-    what the game runs or the setup merges (exefs, cheats, a .tkcl archive)."""
+    """What tells two versions of a mod apart without reading gigabytes: every file's path, size and content, of a big file
+    in romfs only its first and last part. A mod of more than SMALL files counts by paths and sizes: opening ZGW's 37000
+    files takes minutes, and a new version of such a mod changes some size. What the game runs or the setup merges
+    (exefs, cheats, a .tkcl archive) is always read whole."""
     path, out = Path(path), hashlib.sha256()
 
-    def content(f):
+    def content(f, size=0):
         with open(f, 'rb') as src:
+            if size > 2 * PART:
+                out.update(src.read(PART))
+                src.seek(-PART, os.SEEK_END)
             while chunk := src.read(1 << 20):
                 out.update(chunk)
     if path.is_file():
         content(path)
         return out.hexdigest()[:32]
-    found = []
-    for folder, _, files in os.walk(path):
-        for name in files:
-            if name.lower() not in JUNK:
-                f = Path(folder) / name
-                found.append((f.relative_to(path).as_posix().lower(), f))
-    for rel, f in sorted(found):
-        out.update(f'{rel}\0{f.stat().st_size}\0'.encode())
+    found = sorted(_files(path, ''))
+    for rel, size, f in found:
+        out.update(f'{rel}\0{size}\0'.encode())
         if {'exefs', 'cheats', 'exefs_patches'} & set(rel.split('/')[:-1]):
             content(f)
+        elif len(found) <= SMALL:
+            content(f, size)
     return out.hexdigest()[:32]
 
 
@@ -169,6 +184,10 @@ def compare(install, data):
         if 'source' in m:
             m['url'] = f'https://gamebanana.com/mods/{m["source"]["mod"]}'
     here = _game(install)
+    taken, name = {e['name'].casefold() for e in play.load(install)}, wanted['name']   # most lists come from a "Main"
+    n = 2
+    while wanted['name'].casefold() in taken:
+        wanted['name'], n = f'{name[:play.MAX_NAME - 5]} {n}', n + 1
     wanted.update(here=here, other_game=bool(wanted['game'] and here and wanted['game'] != here),
                   others=len(set(have) - {m['have'] for m in wanted['mods']}))
     return wanted

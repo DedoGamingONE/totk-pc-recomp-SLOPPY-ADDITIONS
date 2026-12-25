@@ -104,6 +104,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Zelda's navel sits in its hollow with Cel shading off:** ZGW draws it as a grey dot over a pale patch, a little below
   the hollow in her body's shape, so smooth lighting showed two marks. The recomp no-cel-shading changes for ZGW's Zelda now
   shade the hollow itself, on all 18 skin tones. Run Setup again to rebuild her skin. Her original model is the ZGW team's work.
+- **Share your mods as a list:** *Share mods* on the companion's Play page saves a small file with a profile's mods, their
+  order and options. *Load a mod list* makes a profile from one, says what is missing and downloads what it can from
+  GameBanana. No mod files are shared.
+- **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
+  the game with it. ([guide](docs/companion.md#start-a-profile-directly))
+- **The companion with a controller:** move, press and change pages from the couch.
 
 ## 1.9.0 — 2026-12-25
 
@@ -457,12 +463,6 @@ Highlights:
   setting stops the game from starting.
 - **A rebuild keeps your language:** when mods made the game rebuild, the setup put the language back to the one chosen
   at the first install.
-- **Share your mods as a list:** *Share mods* on the companion's Play page saves a small file with a profile's mods, their
-  order and options. *Load a mod list* makes a profile from one, says what is missing and downloads what it can from
-  GameBanana. No mod files are shared.
-- **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
-  the game with it. ([guide](docs/companion.md#start-a-profile-directly))
-- **The companion with a controller:** move, press and change pages from the couch.
 
 ## 1.8.0 — 2026-12-23
 
