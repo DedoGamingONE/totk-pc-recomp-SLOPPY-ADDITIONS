@@ -439,6 +439,7 @@ static const char *const known[] = {
     "FREECAM_AIM_HEIGHT",
     "FREECAM_BACK_KEY",
     "FREECAM_BACK_PAD",
+    "FREECAM_CYCLE",
     "FREECAM_DOLLY_ZOOM",
     "FREECAM_EXIT_KEY",
     "FREECAM_EXIT_PAD",
@@ -1227,6 +1228,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FREECAM_PATCH", "input"},
     {"FREECAM_PAD", "input"},
     {"FREECAM_KEY", "input"},
+    {"FREECAM_CYCLE", "input"},
     {"FREECAM_EXIT_PAD", "input"},
     {"FREECAM_EXIT_KEY", "input"},
     {"FREECAM_WARP_PAD", "input"},
@@ -1935,6 +1937,7 @@ static const CfgMeta metas[] = {
     {"FREECAM_PAD", "capture", NULL, LIVE},
     {"FREECAM_KEY", "none", NULL, LIVE},
     // input.c FCH_EXIT: a combo and key that only leave the free camera, flying or locked
+    {"FREECAM_CYCLE", "0", "0|1", LIVE},
     {"FREECAM_EXIT_PAD", "none", NULL, LIVE},
     {"FREECAM_EXIT_KEY", "none", NULL, LIVE},
     // freecam.c freecam_warp_request: the combo and key that teleport Link to the flying free camera

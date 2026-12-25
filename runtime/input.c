@@ -1738,6 +1738,9 @@ static void freecam_hotkeys_gate(int layout, int act) {
         int combo = fch_mask[i] && pad_combo_down(fch_mask[i], layout) == fch_mask[i];
         int key = keys && fch_key[i] != KEY_NONE && ikb_down(fch_key[i]);
         int fresh_pad = combo && !(pad_held & bit), fresh_key = key && !(key_held & bit);
+        // Set to the free camera's own button or key, the exit would leave at the press that is to lock the view
+        if (i == FCH_EXIT && fch_mask[i] == freecam_pad_mask()) fresh_pad = 0;
+        if (i == FCH_EXIT && fch_key[i] == freecam_key()) fresh_key = 0;
         pad_held = combo ? pad_held | bit : pad_held & ~bit;
         key_held = key ? key_held | bit : key_held & ~bit;
         if (act && (((i == FCH_EXIT ? on : flying) && (fresh_pad || fresh_key)) || (i == FCH_UNDO && fresh_key))) g_fch_press |= bit;
@@ -1804,6 +1807,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
     if (g_fch_press >> FCH_EXIT & 1) {
         g_fch_press &= ~(1u << FCH_EXIT);
         exit_mute = freecam_leave();
+        pad_press.armed = key_press.armed = 0;   // the exit may share buttons with the combo: its release is no tap now
     }
     // Track shortcut edges through the menu and text entry, including their release wait. Leave their inputs
     // intact and stop the last flight command until play resumes.
@@ -1891,6 +1895,7 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
 // The screenshot key and combo (screenshot.c): a press of either asks for the next presented frame, in play and in the
 // free camera. The key reaches no binding while it is set (cleared in the foreground keyboard poll); the combo is the
 // gamepad's as the free camera's is (Home counts) and the buttons keep their own function, unlike the free camera's.
+// The free camera's own button, and while it is on the one that leaves it, take no picture: Home can be all of them.
 // act: no menu or text entry is open. Under lock.
 static void input_screenshot_gate(int key_down, int act) {
     static int key_held, combo_held;
@@ -1903,7 +1908,10 @@ static void input_screenshot_gate(int key_down, int act) {
         if (pad_seen[p]) raw |= 1u << p;   // Home has no Switch button; the input script cannot press any of them
     }
     int combo = act && mask && raw == mask;
-    if (combo && !combo_held) screenshot_request();
+    freecam_hotkeys_read();
+    int freecam_takes = freecam_available() &&
+                        (mask == freecam_pad_mask() || (mask == fch_mask[FCH_EXIT] && freecam_state() != FREECAM_OFF));
+    if (combo && !combo_held && !freecam_takes) screenshot_request();
     combo_held = combo;
 }
 

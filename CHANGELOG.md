@@ -89,6 +89,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
+  default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
+  also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot
+  as well.
+
 ## 1.9.0 — 2026-12-25
 
 In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.

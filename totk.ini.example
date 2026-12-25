@@ -1238,9 +1238,12 @@
 # the keys of ZR and ZL go up and down, those of R and L change the speed, and the mouse turns. none turns it off.
 # Default: none (for example f2).
 # freecam_key = none
+# 1: a tap of that combo or key on a locked view leaves the free camera, so one button goes through fly, lock and off.
+# 0, the default: it flies on from the same view, and only holding the button leaves. Changes while the game runs.
+# freecam_cycle = 0
 # A combo and a key that only leave the free camera, flying or locked, for a button that cannot be held (docs/controls.md).
-# Written as the two above; the menu offers zl+zr+back and l+r+back (both shoulders or triggers and Minus). Both change
-# while the game runs.
+# Written as the two above; the menu offers guide (the Home button), capture, rstick, lstick+rstick, zl+zr+back and
+# l+r+back (back is Minus). The same button as freecam_pad does nothing here. Both change while the game runs.
 # freecam_exit_pad = none
 # freecam_exit_key = none
 # Teleport Link to the free camera: while the view flies, a press of this combo or key puts Link where the camera is
