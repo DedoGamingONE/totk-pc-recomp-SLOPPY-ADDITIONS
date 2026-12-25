@@ -93,6 +93,9 @@ The latest setup includes the features below. Each dated entry records what chan
   enemies, people and animals, items, and the environment's stone, ground, wood, metal, cloth and plants, with one more for
   other objects. 0 % leaves a type as the game has it, which is where all of them start. Higher makes it shinier, lower
   duller, and it changes while you look. With screen-space reflections on, glossy stone also mirrors its surroundings.
+- **Make the surface you look at glossy:** set a *Gloss key* or *Gloss button* (*Controls › Keybinds*, none by default), point
+  the middle of the screen at a floor, a wall or a piece of an outfit and press it: satin, polished, wet, then back to
+  normal. The Materials page lists what you picked, and `glossy-surfaces.txt` keeps it.
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
   default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
   also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot
