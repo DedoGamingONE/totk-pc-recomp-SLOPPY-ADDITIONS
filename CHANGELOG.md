@@ -104,6 +104,8 @@ Highlights:
 - **No-cel-shading changes for ZGW's Zelda,** by courtesy of the ZGW team: no line across the forehead, metal and gems that look it.
 - **Faster game code and a Setup that recovers from crashes.** The first update builds the game's code again, so allow time for it.
 
+- **Mod merging with our own file code:** the part of Setup that merges TKMM mods reads and writes the game's archives, data
+  and messages with code written for this project. Mods merge as before, checked with ZGW on 1.2.1 and 1.4.3.
 - **Every color preset in one list, and a new one:** *Color profile* (*F1 › Graphics › Color*) now holds the built-in presets, the
   eight looks from Setup and your own files from `color-presets`, where the files had a row of their own further down. A file
   you put in the folder shows up without a restart, and the row keeps the name of the preset you picked. New among them is

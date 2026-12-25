@@ -315,7 +315,8 @@ Notes:
   game asks for that merge at its next start after you pick Portuguese, add the import or change a mod; in another
   language the mods' text merges onto the game's own text for that language instead (see above).
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
-  [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
+  [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`), with our
+  own code for the archive, data and message files (`tools/tkformats`).
 
 ## Code patches (ExeFS)
 
