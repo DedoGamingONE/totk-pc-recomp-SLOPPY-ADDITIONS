@@ -482,8 +482,10 @@ static const GfxShader *copy_of(const GfxShader *fs) {
 }
 
 // The fragment texture slots that tell what a draw is made of: 15 to 23 hold a surface's own maps, its colour first
-// (vk_matlayer.c slots_of), the ones above also the terrain's arrays.
-typedef struct { const GfxShader *fs; uint8_t n, slot[17]; } Slots;
+// (vk_matlayer.c slots_of), the ones above also the terrain's arrays. The ground near the camera has those arrays below 15,
+// at 13 and 14, so there the slots of 2D arrays count.
+enum { OWN_MAPS = 15 };
+typedef struct { const GfxShader *fs; uint8_t n, slot[32]; } Slots;
 static const Slots *slots_of(const GfxShader *fs) {
     static _Thread_local Slots memo[1024];
     Slots *m = &memo[(uint32_t)((uintptr_t)fs * 0x9E3779B97F4A7C15ull >> 54)];
@@ -491,9 +493,9 @@ static const Slots *slots_of(const GfxShader *fs) {
     const GfxShaderRes *r;
     int n = gfx_shader_resources(fs, GFX_RES_TEX, &r);
     m->fs = fs, m->n = 0;
-    for (int s = 15; s < 32; s++)
+    for (int s = 0; s < 32; s++)
         for (int k = 0; k < n; k++)
-            if (!r[k].separate && r[k].slot == s) {
+            if (!r[k].separate && r[k].slot == s && (s >= OWN_MAPS || (r[k].type & 0x50f) == 0x103)) {   // 2D array, no shadow
                 m->slot[m->n++] = (uint8_t)s;
                 break;
             }
@@ -512,11 +514,12 @@ static int draw_type(VkExec *ex, const Slots *m, int *at) {
         if (!h || (h & 0xfffff) >= VK_MATL_OWN_ID) continue;
         const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL);
         if (!img) continue;
-        if (*at < 0) *at = m->slot[i];
         if (img->layers >= GROUND_LAYERS) {
-            type = VK_ITEM_TERRAIN;
+            type = VK_ITEM_TERRAIN, *at = m->slot[i];
             break;
         }
+        if (m->slot[i] < OWN_MAPS) continue;
+        if (*at < 0) *at = m->slot[i];
         int t = m->slot[i] < 24 ? vk_texture_item_locked(img) : VK_ITEM_NONE;
         if (t < VK_ITEM_OBJECT ? t < type : type == VK_ITEM_NONE) type = t;
     }
