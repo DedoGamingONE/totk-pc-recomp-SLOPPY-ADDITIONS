@@ -562,8 +562,6 @@ Choose **Get it on Nexus Mods** for HDPacks, then **Import a downloaded pack** f
 
 #### Make a 1440p copy
 
-[![Texture packs showing Make a 1440p copy for the installed 4K pack](images/focus/texture-copy.png)](images/focus/texture-copy.png)
-
 Install the HDPacks 4K pack to see **Make a 1440p copy**. When the copy finishes, the 4K pack switches off.
 Restart to load the smaller textures. Keep only one version enabled under **Installed texture packs**.
 [Space requirements and pack switching](mods.md#hd-texture-packs)
@@ -652,7 +650,7 @@ AppImage. [Rows and defaults](settings-menu/system.md#general)
 
 #### Read What’s new
 
-[![Read What’s new](images/focus/notes.png)](images/focus/notes.png)
+[![The Updates group on General](images/focus/notes.png)](images/focus/notes.png)
 
 After an update check, select **What's new** to see changes since the installed release.
 
