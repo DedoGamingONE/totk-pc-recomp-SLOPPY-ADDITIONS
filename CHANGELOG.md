@@ -396,6 +396,16 @@ The latest setup includes the features below. Each dated entry records what chan
   scene sizes of the Quality to Ultra performance modes. After a restart.
 - **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
   read it from a place in memory where it only usually is. Nobody reported a wrong number.
+- **A new look for the TotK Companion:** it wears the colours of your F1 menu theme, your own colours included. The Play
+  page and the save slots show the picture of where you left Link, and the pages lost their clutter.
+- **Start settings before the game starts:** the companion's new page sets the resolution, upscaler, ray tracing, HDR,
+  language and more, and each profile keeps its own. **Fill in for this PC** picks them for your graphics card.
+- **Before you start:** the Play page says when your mods make the game rebuild and can do it ahead of time, backs up your
+  save, and finds and installs updates.
+- **Safe start:** starts once without mods and with plain settings on a copy of your save, to find out whether a mod or a
+  setting stops the game from starting.
+- **A rebuild keeps your language:** when mods made the game rebuild, the setup put the language back to the one chosen
+  at the first install.
 
 ## 1.8.0 — 2026-12-23
 
