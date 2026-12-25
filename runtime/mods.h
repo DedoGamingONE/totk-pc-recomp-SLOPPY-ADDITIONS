@@ -181,7 +181,7 @@ long mods_exefs_data(const ModInfo *m, uint64_t base, uint64_t size, uint64_t co
 // fresh scan at the next mods_scan.
 void mods_probe_cache(const char *status, const char *data);
 void mods_rescan(void);
-// The ExeFS patch files of the enabled mods that the build lacks, their FNV-1a mixed into *key (cheats.c starts the
+// The ExeFS patch files of the enabled mods that the build lacks, their FNV-1a mixed into *key (mods_rebuild.c starts the
 // rebuild for them).
 int mods_exefs_pending(uint32_t *key);
 // Enabled .tkcl archives whose merged cache (build-cache/mods-merged) is missing or stale, and enabled folder mods whose

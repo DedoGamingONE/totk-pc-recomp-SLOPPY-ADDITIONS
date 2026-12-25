@@ -517,7 +517,7 @@ void plat_ipc_close(PlatIpc *p);
 // process. 1 when it started; the caller then exits.
 int plat_restart(void);
 // Starts argv[0] with the arguments argv[1..] (NULL-terminated, UTF-8) in folder cwd, detached from this process: no
-// console, no handle of this one. 1 when it started (the setup window that rebuilds the game, runtime/cheats.c).
+// console, no handle of this one. 1 when it started (the setup window that rebuilds the game, runtime/mods_rebuild.c).
 int plat_spawn(const char *const *argv, const char *cwd);
 // Unpacks the archive (zip, 7z, rar, tar; the formats libarchive reads) into the folder dest, which exists, and waits
 // until that is done: Windows' own tar.exe (System32, libarchive), bsdtar elsewhere. No console window. 1 when the

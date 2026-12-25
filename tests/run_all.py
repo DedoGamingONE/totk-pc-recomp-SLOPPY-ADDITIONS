@@ -92,6 +92,7 @@ TESTS = {
     'color_float_check':        ('system', 'cc', ['--cc', '<cc>'], 'compiles color settings conversion with clang'),
     'input_motion_source_test': ('.venv', 'cc', [], 'compiles the production motion-source selector'),
     'cheats_vm_check':          ('.venv', 'cc', ['--cc', '<cc>'], 'compiles runtime/cheats.c into a harness with clang'),
+    'cheats_files_check':       ('.venv', 'cc', ['--cc', '<cc>'], 'reads folders of made up cheat files, and starts pretended rebuilds'),
     'present_submit_check':     ('system', 'cc', ['--cc', '<cc>'], 'checks presentation queue submission failures'),
     'sha256_check':             ('.venv', 'cc', ['--cc', '<cc>'], 'compares runtime/sha256.c with Python, with the SHA instructions and in plain C'),
     'gameplay_tweaks_check':    ('.venv', 'cc', ['--cc', '<cc>', '--mutants'], 'plays the wheel and A / D tweaks against a pretended game'),

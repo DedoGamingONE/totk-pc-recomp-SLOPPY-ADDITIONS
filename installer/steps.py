@@ -26,7 +26,7 @@ Install folder build-cache/: cheats.status (tools/cheats.py), exefs.status and e
 plugins.status (tools/exefs_plugins.py; plugins.stale is the game's list of plugins whose start differed) and
 rebuild.txt, the command that starts this setup in its rebuild mode on the install folder (installer/gui.py --rebuild),
 one argument per line, relative to the install folder for the build kit; totk.exe runs it at start when an enabled mod
-has code cheats the build lacks (runtime/cheats.c).
+has code cheats the build lacks (runtime/mods_rebuild.c).
 """
 import filecmp
 import glob
@@ -2316,7 +2316,7 @@ def note_skipped(ctx, reasons, crashed):
     run tries again (code_skipped) until two runs in a row fail for the same reasons without a crash: such a mod really
     cannot be built, and trying it at every run would only cost minutes. A change of the mods or the release changes the
     lift's key and tries again anyway. The game starts a rebuild by itself only once for the same mods
-    (build-cache/rebuild.skip, runtime/cheats.c rebuild_if_needed), so this makes no loop."""
+    (build-cache/rebuild.skip, runtime/mods_rebuild.c mods_rebuild_start), so this makes no loop."""
     path = skipped_file(ctx)
     if not reasons:
         path.unlink(missing_ok=True)

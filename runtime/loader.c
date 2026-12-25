@@ -93,8 +93,8 @@ static uint8_t *read_path_verified(const char *path, const char *want, size_t *l
     return p;
 }
 
-// Mod plugins of the layout whose file is gone (their mod was removed): a rebuild without them is due (cheats.c
-// rebuild_if_needed), keyed by their paths.
+// Mod plugins of the layout whose file is gone (their mod was removed): a rebuild without them is due (mods_rebuild.c
+// mods_rebuild_start), keyed by their paths.
 static int plugins_gone;
 static uint32_t plugins_gone_key = 0x811C9DC5u;
 

@@ -698,8 +698,8 @@ def set_options(install, name, chosen):
     have = set(_entries(mods_dir(install)))
     value = '|'.join(f'{n}={",".join(ids)}' for n, ids in stored.items() if n in have)
     _store_shared(install, 'mods_options', value)
-    # The game does not start the same rebuild twice after a failed or cancelled one (runtime/cheats.c
-    # rebuild_if_needed). Saving options asks for the merge, so let the next start try it.
+    # The game does not start the same rebuild twice after a failed or cancelled one (runtime/mods_rebuild.c
+    # mods_rebuild_start). Saving options asks for the merge, so let the next start try it.
     (Path(install) / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
     return options(install, name)
 
