@@ -1054,6 +1054,10 @@ static const char *const known[] = {
     "XLATE_KEEP",
     "XLATE_PROCS",
     "ZGW_CLEAN_SKIN",
+    "ZGW_MIMICS",
+    "ZGW_POSES",
+    "ZGW_POSE_KEY",
+    "ZGW_POSE_PAD",
     "ZSTD_CHECK",
     "ZSTD_NATIVE",
 };
@@ -1148,6 +1152,10 @@ static const struct { const char *key, *section; } sections[] = {
     {"MOD_PATCHES_ON", "mods"},
     {"MOD_HEAP_ROOM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
+    {"ZGW_MIMICS", "mods"},
+    {"ZGW_POSES", "input"},
+    {"ZGW_POSE_KEY", "input"},
+    {"ZGW_POSE_PAD", "input"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
     {"TEX_HEAP_GUARD", "mods"},
     {"MENU_LANG", "language"},
@@ -1984,6 +1992,11 @@ static const CfgMeta metas[] = {
     {"ANIM_LOOP", "1", "0|1", LIVE},
     {"ANIM_SPEED", "100", "10..300", LIVE},
     {"ANIM_NO_IDLE", "0", "0|1", LIVE},
+    // zgw_play.c: the key and combo of the next ZGW pose, and the favorites they step through; the chest mimics (romfs.c)
+    {"ZGW_POSE_KEY", "none", NULL, LIVE},
+    {"ZGW_POSE_PAD", "none", NULL, LIVE},
+    {"ZGW_POSES", "", NULL, LIVE},
+    {"ZGW_MIMICS", "normal", "normal|fewer|more|off", RESTART},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE},
     // input.c / vk_wlight.c: the key and gamepad combo that set down or take away a placed light

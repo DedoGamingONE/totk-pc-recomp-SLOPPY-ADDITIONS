@@ -71,6 +71,7 @@ extern "C" {
 #include "teleport.h"
 #include "true_pause.h"
 #include "anim_player.h"
+#include "zgw_play.h"
 #include "inv_cam.h"
 #include "fs.h"
 #include "input.h"
@@ -3225,6 +3226,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HOOD_KEY", UI_MENU_HOOD_KEY},
         {"TOTK_PAUSE_KEY", UI_MENU_PAUSE_KEY},
         {"TOTK_ANIM_KEY", UI_MENU_ANIM_KEY},
+        {"TOTK_ZGW_POSE_KEY", UI_MENU_ZGW_POSE_KEY},
         {"TOTK_DOF_MEASURE_KEY", UI_MENU_DOF_MEASURE_KEY},
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
@@ -3259,7 +3261,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
         "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_HOOD_KEY", "TOTK_PAUSE_KEY", "TOTK_EFFECTS_BYPASS_KEY",
-        "TOTK_EMITTER_KEY",
+        "TOTK_EMITTER_KEY", "TOTK_ANIM_KEY", "TOTK_ZGW_POSE_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
         "TOTK_COOP_TEAM_KEY",
         "TOTK_SPAWN_AGAIN_KEY",
@@ -3329,6 +3331,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_HOOD_PAD", UI_MENU_HOOD_PAD},
         {"TOTK_PAUSE_PAD", UI_MENU_PAUSE_PAD},
         {"TOTK_ANIM_PAD", UI_MENU_ANIM_PAD},
+        {"TOTK_ZGW_POSE_PAD", UI_MENU_ZGW_POSE_PAD},
         {"TOTK_DOF_MEASURE_PAD", UI_MENU_DOF_MEASURE_PAD},
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
@@ -3711,6 +3714,19 @@ static void rows_anim_keys(void) {
     binds_key_row("TOTK_ANIM_KEY", UI_MENU_ANIM_KEY, UI_MENU_ANIM_KEY_DESC, key_taken("TOTK_ANIM_KEY", note, sizeof note));
 }
 
+// The next ZGW pose's key and combo (zgw_play.c zgw_pose_next), shown while ZGW runs
+static void rows_zgw_pose_keys(void) {
+    if (!zgw_poses_available()) return;
+    static const char *const combos[] = {"none", "l+r+west", "zl+zr+west"};
+    static char lr[128], zlzr[128], pad_note[64], note[64];
+    snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(PAD_WEST));
+    snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR), binds_pad_label(PAD_WEST));
+    const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+    opt_choice_list("TOTK_ZGW_POSE_PAD", UI_MENU_ZGW_POSE_PAD, combos, names, 3, UI_MENU_ZGW_POSE_PAD_DESC, -1,
+                    pad_taken("TOTK_ZGW_POSE_PAD", pad_note, sizeof pad_note));
+    binds_key_row("TOTK_ZGW_POSE_KEY", UI_MENU_ZGW_POSE_KEY, UI_MENU_ZGW_POSE_KEY_DESC, key_taken("TOTK_ZGW_POSE_KEY", note, sizeof note));
+}
+
 static void row_spawn_again_key(void) {
     static char note[64];
     binds_key_row("TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY, UI_MENU_SPAWN_AGAIN_KEY_DESC,
@@ -4062,6 +4078,7 @@ static void tab_keybinds(float scale) {
     rows_hood_keys();
     rows_pause_keys();
     rows_anim_keys();
+    rows_zgw_pose_keys();
     {
         static const char *const combos[] = {"none", "l+r+north", "zl+zr+north"};
         static char lr[128], zlzr[128], note[64];
@@ -4120,6 +4137,7 @@ static void tab_keybinds(float scale) {
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "HOOD_KEY", "HOOD_PAD", "ANIM_KEY", "ANIM_PAD",
+            "ZGW_POSE_KEY", "ZGW_POSE_PAD",
             "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
             "COOP_QUICK_PAD", "COOP_LOCAL_PAD", "COOP_PRIVATE_PAD", "COOP_TEAM_PAD",
             "PAUSE_KEY", "PAUSE_PAD",
@@ -5107,6 +5125,7 @@ static void tab_mods(float scale) {
     }
     opt_toggle("TOTK_MODS_OVERLAY", UI_MENU_MODS_OVERLAY, UI_MENU_MODS_OVERLAY_DESC);
     static std::vector<int> expanded;   // the mods (by id) whose options are listed
+    bool mimics_shown = false;
     int n = mods_count();
     if (!n) opt_text(UI_MENU_MODS_NONE);
     const char *after = mods_changed() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr;
@@ -5246,18 +5265,36 @@ static void tab_mods(float scale) {
             }
         }
         // under a mod the setup made patches for (mods.c, mod patches): each patch's switch, the winning one first
+        // The texts of the port's own ones, by ModPatch.code
+        static const struct { UiTextId label, desc; } code_patch_texts[] = {
+            {},
+            {UI_MENU_MODS_POSE_WHEEL, UI_MENU_MODS_POSE_WHEEL_DESC},
+            {UI_MENU_MODS_POSE_PLAY, UI_MENU_MODS_POSE_PLAY_DESC},
+            {UI_MENU_MODS_FACE_PLAY, UI_MENU_MODS_FACE_PLAY_DESC},
+            {UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC},
+            {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
+            {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
+        };
+        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_IDLE_POSES + 1);
+        bool zgw = false;
         for (int k = m->patch_count - 1; k >= 0; k--) {
             const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
             snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(p->code == MOD_PATCH_POSE_PLAY ? UI_MENU_MODS_POSE_PLAY : UI_MENU_MODS_POSE_WHEEL) : p->label);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(code_patch_texts[p->code].label) : p->label);
             bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = p->desc[0] ? p->desc : menu_text(p->code == MOD_PATCH_POSE_PLAY ? UI_MENU_MODS_POSE_PLAY_DESC : p->code ? UI_MENU_MODS_POSE_WHEEL_DESC : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->code ? code_patch_texts[p->code].desc : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
             if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
                 mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
             }
+            zgw = zgw || p->code;
+        }
+        if (zgw && !mimics_shown) {   // once, also when two mods hold ZGW
+            mimics_shown = true;
+            static const UiTextId names[] = {UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE, UI_MENU_OFF};
+            opt_choice("TOTK_ZGW_MIMICS", UI_MENU_ZGW_MIMICS, names, 4, UI_MENU_ZGW_MIMICS_DESC);
         }
     }
     bool rebuild =

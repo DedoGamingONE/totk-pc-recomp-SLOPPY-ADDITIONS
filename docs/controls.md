@@ -255,6 +255,9 @@ tab and live.
 favorite on the Poses page (Camera tab), or stops the one that plays ([poses.md](poses.md)). Both are on the Keybinds
 tab and live.
 
+`zgw_pose_key` or `zgw_pose_pad` (`none`, `l+r+west` or `zl+zr+west`), both `none` by default, steps through ZGW's poses
+while you play with ZGW ([poses.md](poses.md#zgws-poses)). Both are on the Keybinds tab and live.
+
 `hood_key` or `hood_pad` (`none`, `l+r+east` or `zl+zr+east`), both `none` by default, lowers or raises
 the Hylian Hood in play, on game 1.2.1 and 1.4.3, at every upgrade level and without a visit to Cece in Hateno Village.
 Other headgear gets a short message. The change is part of your save, as when Cece does it. Both are on *Controls › Keybinds* and live.

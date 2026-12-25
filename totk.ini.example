@@ -1422,6 +1422,10 @@
 # removes the patch). The setup's Options & details tick box writes it. Read by the setup; switch the patch off and
 # on in the Mods tab.
 # zgw_clean_skin = 1
+# ZGW's treasure chests that turn out to be monsters: normal (as in ZGW), fewer (about half are taken out), more (some
+# plain crates and barrels in the same areas become mimics too; real chests are never touched) or off (none). The Mods tab shows it
+# under ZGW. Read at start. Default: normal.
+# zgw_mimics = normal
 # 1: the resource size table merged from the mods' files at start is kept in <profile>/mods/ and served again at the
 # next start when no mod file, shipped table, the mod list or order, the game files or totk.exe changed (a file counts
 # as changed when its size, write time or file id did). It saves the merge at start. A tool that rewrites a mod file
@@ -1756,6 +1760,16 @@
 # 1: Link stands still instead of yawning, stretching or shaking his hand when left alone. 0: the game's idle
 # animations. Default: 0.
 # anim_no_idle = 0
+
+# ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. The character
+# holds the pose whenever she stands still; after the last one she stands as in the game again. The key is a key name of
+# the bind_ lines, the combo none, l+r+west or zl+zr+west; the game does not see its buttons while they are held
+# together. The Keybinds tab sets them.
+# zgw_pose_key = none
+# zgw_pose_pad = none
+# The favorites among them, by number: 001|014. The key and the poses when left alone (a switch under ZGW on the Mods
+# tab) use only these; empty: all of ZGW's poses. The Poses page (Camera) sets it. Default: empty.
+# zgw_poses = 001|014
 
 # Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as
 # Cece in Hateno Village does. The key is a key name of the bind_ lines; none by default. The combo is none, l+r+east or
