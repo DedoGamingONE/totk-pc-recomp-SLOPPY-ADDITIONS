@@ -543,18 +543,26 @@ static void test_busy(void) {
 #ifdef _WIN32
 // ---- a file that another program holds for a moment, as a virus scanner does
 static HANDLE held;
-static void let_go_main(void *arg) { (void)arg; plat_sleep_ms(8); CloseHandle(held); }
+static uint64_t let_go_at;
+static void let_go_main(void *arg) { (void)arg; plat_sleep_ms(8); CloseHandle(held); let_go_at = plat_now_ns(); }
 static void test_moment(void) {
     const char *path = in_top("moment.txt");
     wchar_t w[300];
     MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 300);
-    for (int i = 0; i < 5; i++) {
+    int saved = 0;
+    for (int i = 0; i < 100 && saved < 5; i++) {
         plat_file_write(path, "old", 3);
+        uint64_t t0 = plat_now_ns();
         held = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
         PlatThread *t = plat_thread_new(let_go_main, NULL, "moment");
-        CHECK(plat_file_write_atomic(path, "new", 3) && same(path, "new", 3), "not saved because of a moment");
+        int ok = plat_file_write_atomic(path, "new", 3);
         plat_thread_join(t);
+        // on a starved machine the holder lets go too late to count
+        CHECK(ok || let_go_at - t0 > 25000000, "not saved because of a moment of %u us", (unsigned)((let_go_at - t0) / 1000));
+        CHECK(same(path, ok ? "new" : "old", 3), "neither the old nor the new contents");
+        saved += ok;
     }
+    CHECK(saved == 5, "saved only %d times beside a holder that lets go", saved);
     held = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     CHECK(!plat_file_write_atomic(path, "never", 5) && same(path, "new", 3), "replaced a held file");
     CloseHandle(held);
