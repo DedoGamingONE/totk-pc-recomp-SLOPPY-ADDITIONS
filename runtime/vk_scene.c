@@ -9,6 +9,7 @@
 #include "vk_msaa.h"
 #include "vk_particles.h"
 #include "vk_prof.h"
+#include "vk_pad_photo.h"
 #include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
@@ -58,6 +59,7 @@ static struct {
     int composited;                    // a composite pass ran since the last G-buffer pass
     int logged_old_depth;
     VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
+    VkExecTarget fog_in, fog_t, half_depth;   // VkExecJob.fog_in, .fog_t and .half_depth of this frame
     VkExecTarget interior;             // VkExecJob.interior of this frame
     int lit;                           // a lighting pass ran and its composite has not started yet
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
@@ -304,8 +306,10 @@ static int is_lighting(const VkExec *ex) {
     int ok = vk_pass_is_lighting(ex, &S.scene);
     if (ok && !S.logged_light) {
         S.logged_light = 1;
-        rt_log("vk_scene: audit half-res lighting pass %ux%u (8 targets, [0]=fmt:%d)", ex->pass_w, ex->pass_h,
-               (int)ex->color[0].format);
+        rt_log("vk_scene: audit half-res lighting pass %ux%u (8 targets, fmt %d %d %d %d %d %d %d %d)", ex->pass_w,
+               ex->pass_h, (int)ex->color[0].format, (int)ex->color[1].format, (int)ex->color[2].format,
+               (int)ex->color[3].format, (int)ex->color[4].format, (int)ex->color[5].format,
+               (int)ex->color[6].format, (int)ex->color[7].format);
     }
     return ok;
 }
@@ -382,7 +386,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // An eight-slot G-buffer pass can omit slot 3. Never reuse another pass's material.
             S.normal = g.normal ? *g.normal : (VkExecTarget){0};
             if (g.obj_id) S.obj_id = *g.obj_id;
-            S.sun = S.amb = (VkExecTarget){0};
+            S.sun = S.amb = S.fog_in = S.fog_t = S.half_depth = (VkExecTarget){0};
             // The game can draw more of the G-buffer after its lighting pass and then light again (two lighting
             // passes in a frame; seen with the free camera inside a house). The lamp image and the interior mask
             // are drawn once, before the first lighting pass, and stay those of the frame.
@@ -417,6 +421,16 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             const VkExecTarget *a = &ex->color[2];
             S.amb = a->image && a->img && !a->level && a->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 ? *a
                                                                                                     : (VkExecTarget){0};
+            // The fog of the composite (read from a frame dump, 2026-12-25: the composite's textures 0x2a, 0x2c
+            // and 0x12 are these targets): it writes surface light * fog_t.a + fog_in, the same as cel_off.glsl
+            // main. Ambient occlusion keeps the fog's own light with them (gtao_denoise.comp).
+            const VkExecTarget *fi = &ex->color[1], *ft = &ex->color[4], *hd = &ex->color[7];
+            int fog_ok = fi->image && fi->img && !fi->level && fi->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32 &&
+                         ft->image && ft->img && !ft->level && ft->format == VK_FORMAT_R8G8B8A8_UNORM &&
+                         hd->image && hd->img && !hd->level && hd->format == VK_FORMAT_R32_SFLOAT;
+            S.fog_in = fog_ok ? *fi : (VkExecTarget){0};
+            S.fog_t = fog_ok ? *ft : (VkExecTarget){0};
+            S.half_depth = fog_ok ? *hd : (VkExecTarget){0};
             return 0;
         }
         if (is_composite(ex)) {
@@ -543,6 +557,9 @@ static int fill_job(VkExecJob *j) {
     j->hw_depth = S.hw_depth;
     j->sun = S.sun;
     j->amb = S.amb;
+    j->fog_in = S.fog_in;
+    j->fog_t = S.fog_t;
+    j->half_depth = S.half_depth;
     j->lamps = S.lamps;
     j->interior = S.interior;
     // This frame's shadow cascades, for the probes' rays (vk_hwrt.c probes_frame)
@@ -790,6 +807,7 @@ void vk_scene_release(void) {
     vk_skycolor_release();
     vk_particles_release();
     vk_rain_lens_release();
+    vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

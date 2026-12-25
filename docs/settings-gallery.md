@@ -301,7 +301,7 @@ person on and off in play, set **First-person camera key** or **First-person cam
 While the free camera flies, **A** takes a photo, **Y** steps through your colour looks and **X** through the framing
 guides. **Photo size** can save the game's own resolution when that is above your window's, **Photo shape** cuts to square,
 4:5, 9:16, 4:3 or 21:9, and **Self-timer** waits up to 10 seconds. **Clean photos** leaves out the port's own overlays except Inventory+ screens,
-such as the FPS counter. To place the camera exactly, press **L** to halve its speed (**R** doubles it), or hold the left
+such as the FPS counter. **Full-size Purah Pad photos** also saves the photos you keep on the Purah Pad at the game's resolution. To place the camera exactly, press **L** to halve its speed (**R** doubles it), or hold the left
 stick's click or **Left Shift** for slow, fine movement.
 
 ### Let the camera follow Link

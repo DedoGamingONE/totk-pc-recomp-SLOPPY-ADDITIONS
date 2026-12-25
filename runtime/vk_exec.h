@@ -97,6 +97,11 @@ typedef struct VkExecJob {
                                          // those lights were rendered into (vk_pass.c vk_pass_is_lamp_light); no
                                          // img: none in this frame; water: the first lighting pass's lit scene and
                                          // linear depth, half size, both without the water
+    VkExecTarget fog_in, fog_t, half_depth; // scene_fx: the lighting pass's second target (R11G11B10F, the light its
+                                         // fog adds), its fifth (RGBA8, alpha: the share of the surface's light the
+                                         // fog lets through) and its eighth (R32F, the linear depth at half size).
+                                         // The composite writes surface * fog_t + fog_in (vk_scene.c vk_scene_plan);
+                                         // no img: none in this frame
     VkExecTarget interior;               // scene_fx: the game's mask of the places it lights as an interior, green 1
                                          // inside (vk_pass.c vk_pass_is_interior_mask); no img: none in this frame
     VkExecTarget albedo, normal;         // scene_fx: G-buffer albedo (slot 1) & packed normal/smoothness (slot 3)
