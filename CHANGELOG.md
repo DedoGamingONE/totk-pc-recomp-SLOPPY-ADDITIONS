@@ -110,6 +110,8 @@ The latest setup includes the features below. Each dated entry records what chan
   copy the outfit as a line of text. Others load it from the picture, a copied image or the text. Dyes and ZGW's skin,
   hair, eye and nail colors go along if you want. A loaded outfit can be tried on in the inventory, put on or saved as an
   armor set. Share cards in the Discord server's outfit forums, where a bot reads every card.
+- **No more square blocks on lava falls:** the foot of a lava fall flickered in small squares, with ray tracing on or off.
+  The game draws it as overlapping pieces that blend with each other, and each piece now waits for the one below it.
 
 ## 1.9.1 — 2026-12-25
 
