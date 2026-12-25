@@ -6,8 +6,8 @@
 
 record keeps the sound runs of an interrupted record of the same build and settings. It measures
 how much unchanged runs differ and stores that as the baseline; check runs every scene once and exits with 1 when a run
-differs from the baseline by more than that, and with 2 when only the frame time could not be judged. Saves, pictures and profiles come from the game: the scene file and the
-store belong outside the repository.
+differs from the baseline by more than that, and with 2 when only the frame time could not be judged. Saves, pictures and
+profiles come from the game: the scene file and the store belong outside the repository.
 
 One launch gives everything, in separate windows of the world clock, so no measurement disturbs another:
 frame time ("time"), the critical path ("crit"), the CPU profile ("prof"), then the pictures ("shots", read back from
@@ -15,7 +15,9 @@ the GPU, which stalls the frame).
 
 The scene file (JSON):
   run_game     another checkout's tools/run_game.py whose profile and save backups to use (optional)
-  turn         a command that takes "take <name>" and "give <name>" around every launch (optional)
+  turn         a command that takes "take <name> <minutes>m <limit>" and "give <name>" around the runs of a scene (optional)
+  turn_name    that name (default scene-check); turn_limit: how long the wait may last (default 1h)
+  shared       true: other games may be open meanwhile, so every frame time is only a rough number
   env, ini     environment and totk.ini lines of every run
   quiet_load   the share of the processors other programs may use, on average until the time window ends, for a run's
                times to count (default 0.15)
@@ -32,6 +34,8 @@ import contextlib
 import ctypes
 import hashlib
 import json
+import math
+import os
 import re
 import shutil
 import statistics
@@ -47,6 +51,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
 MAX_ODD = 25       # a baseline whose unchanged runs differ by more lasting odd blocks than this could not show a missing object
+RUN_EXTRA = 35     # seconds a run needs besides its own: the start, the save load, the reports
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
 PERF = re.compile(r'perf: frame (\d+): interval avg ([\d.]+) ms max ([\d.]+) ms.*?replay avg ([\d.]+) ms; ab \d+/(\d+); '
                   r'world (-?[\d.]+) s; main avg ([\d.]+) ms; workers avg ([\d.]+) ms')
@@ -73,6 +78,22 @@ def process_time(handle):
     return v[2].value + v[3].value
 
 
+def open_process(exe):
+    """A handle (query only) of the running process of this file, or None: other games of the same name may be open."""
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    out = subprocess.run(['tasklist', '/FI', f'IMAGENAME eq {exe.name}', '/NH', '/FO', 'CSV'], capture_output=True,
+                         text=True).stdout
+    for pid in re.findall(r'^"[^"]+","(\d+)"', out, re.M):
+        if handle := k.OpenProcess(0x1000, False, int(pid)):
+            path, size = ctypes.create_unicode_buffer(1024), ctypes.c_uint32(1024)
+            if (k.QueryFullProcessImageNameW(ctypes.c_void_p(handle), 0, path, ctypes.byref(size))
+                    and Path(path.value).resolve() == exe.resolve()):
+                return handle
+            k.CloseHandle(ctypes.c_void_p(handle))
+    return None
+
+
 def cpu_load(seconds=2.0):
     """The share of all logical processors in use, by every process, over the next seconds."""
     a = system_times()
@@ -82,12 +103,12 @@ def cpu_load(seconds=2.0):
 
 
 class OtherLoad(threading.Thread):
-    """Measures the share of the processors that programs other than the game use, from the start of the world clock to the
+    """Measures the share of the processors that programs other than the game in exe use, from the start of the world clock to the
     end of the time window. The start of the game, the later measurements and the clean-up do not touch the times."""
 
-    def __init__(self, log, scene, step=1.0):
+    def __init__(self, exe, log, scene, step=1.0):
         super().__init__(daemon=True)
-        self.log, self.end, self.frames, self.step = log, scene['time'][1], scene.get('frames'), step
+        self.exe, self.log, self.end, self.frames, self.step = log, scene['time'][1], scene.get('frames'), step
         self.done, self.share = threading.Event(), 1.0   # 1: not measured, which counts as busy
 
     def position(self):
@@ -107,12 +128,7 @@ class OtherLoad(threading.Thread):
         while (at := self.position()) is None or at >= self.end:   # a log of an earlier run is gone before the start
             if self.done.wait(self.step):
                 return
-        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq totk.exe', '/NH', '/FO', 'CSV'], capture_output=True,
-                             text=True).stdout
-        if not (m := re.search(r'"totk\.exe","(\d+)"', out)):
-            return
-        ctypes.windll.kernel32.OpenProcess.restype = ctypes.c_void_p
-        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(m[1]))   # query only
+        handle = open_process(self.exe)
         if not handle:
             return
         first = system_times(), process_time(handle)
@@ -213,16 +229,25 @@ def scene_ids(cfg, versions, only):
 
 
 @contextlib.contextmanager
-def turn(cfg):
+def turn(cfg, seconds):
     """Holds the machine's game turn, when the scene file names a command for it: one turn covers a scene's runs."""
-    cmd = cfg.get('turn')
+    cmd, name = cfg.get('turn'), cfg.get('turn_name', 'scene-check')
     if cmd:
-        subprocess.run([*cmd, 'take', 'scene-check'], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([*cmd, 'take', name, f'{math.ceil(seconds / 60)}m', cfg.get('turn_limit', '1h')], check=True,
+                       stdout=subprocess.DEVNULL, env=dict(os.environ, **({'GAME_TURN': 'share'} if cfg.get('shared') else {})))
     try:
         yield
     finally:
         if cmd:
-            subprocess.run([*cmd, 'give', 'scene-check'], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([*cmd, 'give', name], check=True, stdout=subprocess.DEVNULL)
+
+
+def about(cfg, build, mod, name):
+    """What a baseline was made from: the exe, the note its maker left in about.txt, and every setting of the runs."""
+    note = build / 'about.txt'
+    return {'exe': str(build / 'totk.exe'), 'sha256': hashlib.sha256((build / 'totk.exe').read_bytes()).hexdigest(),
+            'note': note.read_text(encoding='utf-8').strip() if note.exists() else '',
+            'env': cfg.get('env', {}), 'ini': cfg.get('ini', []), 'mods': cfg['mods'][mod], 'scene': cfg['scenes'][name]}
 
 
 def fingerprint(cfg, build, mod, name):
@@ -260,7 +285,8 @@ def launch(cfg, build, key, version, mod, name, out):
     env.update(s.get('env', {}))
     runner = cfg.get('run_game') or str(ROOT / 'tools' / 'run_game.py')
     cmd = [sys.executable, runner, str(build), '--save', s['save'][version], '--script', str(script),
-           '--seconds', str(s['seconds']), '--tag', tag, '--log', str(out / 'game.log')]
+           '--seconds', str(s['seconds']), '--tag', tag, '--log', str(out / 'game.log'),
+           '--load-timeout', '240']
     for k, v in env.items():
         cmd += ['--env', f'{k}={v}']
     ini = build / 'totk.ini'
@@ -268,12 +294,12 @@ def launch(cfg, build, key, version, mod, name, out):
     old = ini.read_bytes() if ini.exists() else None
     try:
         ini.write_text('\n'.join(cfg.get('ini', []) + mods.get('ini', []) + s.get('ini', [])) + '\n', encoding='utf-8')
-        for _ in range(cfg.get('quiet_tries', 5)):   # a short wait; the turn is held meanwhile
+        for _ in range(cfg.get('quiet_tries', 1 if cfg.get('shared') else 5)):   # a short wait; the turn is held meanwhile
             load = cpu_load()
             if load < limit:
                 break
             time.sleep(4)
-        started, others = time.time(), OtherLoad(out / 'game.log', s)
+        started, others = time.time(), OtherLoad(build / 'totk.exe', out / 'game.log', s)
         others.start()
         subprocess.run(cmd, stdout=subprocess.DEVNULL)
         during = others.stop()
@@ -285,7 +311,7 @@ def launch(cfg, build, key, version, mod, name, out):
     text = (out / 'game.log').read_text(encoding='utf-8', errors='replace')
     r = parse_log(text, s, mods)
     r.update(key=key, fingerprint=fingerprint(cfg, build, mod, name), wall=round(time.time() - started), cpu_before=round(load, 3),
-             cpu_others=round(during, 3), quiet=load < limit and during < limit, shots=len(picture_paths(out / 'shots')))
+             cpu_others=round(during, 3), quiet=not cfg.get('shared') and load < limit and during < limit, shots=len(picture_paths(out / 'shots')))
     want = int((s['shots'][1] - s['shots'][0]) / s['shots'][2] + 1e-6) + 1
     if r['shots'] < want:
         r['bad'].append(f'{r["shots"]} pictures, {want} expected')
@@ -333,6 +359,7 @@ def make_baseline(results, folders, still):
          'one_limit': max(15, 2 * max(max(c) for c, _ in seen))}
     timed = [r for r in results if r['quiet'] and 'interval' in r]
     b['quiet_runs'] = len(timed)
+    b['rough'] = {k: [min(v), statistics.median(v), max(v)] for k in TIMES if (v := [r[k] for r in results if k in r])}
     for k in TIMES:
         v = [r[k] for r in timed if k in r]
         if len(v) >= 2:
@@ -356,7 +383,8 @@ def judge(r, folder, base, refs):
     elif max(got):
         notes.append(text)
     if not base['time']:
-        notes.append('frame time not judged: the baseline has fewer than two quiet runs')
+        notes.append('frame time not judged: the baseline has fewer than two quiet runs; its rough interval was '
+                     '{:.2f}-{:.2f} ms'.format(*(base.get('rough', {}).get('interval') or [0, 0, 0])[::2]))
     elif not r['quiet']:
         notes.append(f'frame time not judged: other work ran on the machine (load before {r["cpu_before"]:.0%}, '
                      f'{r["cpu_others"]:.0%} beside the game)')
@@ -408,7 +436,7 @@ def main():
             mark = fingerprint(cfg, builds[v], m, name)
             todo = [out / key / f'r{i + 1}' for i in range(a.repeat)]
             missing = [f for f in todo if not kept_run(f, mark)]
-            with turn(cfg) if missing else contextlib.nullcontext():
+            with turn(cfg, len(missing) * (cfg['scenes'][name]['seconds'] + RUN_EXTRA)) if missing else contextlib.nullcontext():
                 for f in missing:
                     r = launch(cfg, builds[v], key, v, m, name, f)
                     print(f'{key} {f.name}: {line(r)}' + ''.join(f'\n    FAIL {b}' for b in r['bad']), flush=True)
@@ -425,6 +453,7 @@ def main():
                 print(f'{key}: NO BASELINE, unchanged runs differ too much: odd blocks {b["seen"]}', flush=True)
                 failed += 1
                 continue
+            b['about'] = about(cfg, builds[v], m, name)
             shutil.rmtree(store, ignore_errors=True)
             store.mkdir(parents=True)
             for i, f in enumerate(folders):
@@ -441,14 +470,15 @@ def main():
             base = json.loads((store / 'baseline.json').read_text(encoding='utf-8'))
             refs = [[blocks(p) for p in picture_paths(d)] for d in sorted(store.glob('ref*'))]
             f = out / key / 'check'
-            with turn(cfg):
+            with turn(cfg, cfg['scenes'][name]['seconds'] + RUN_EXTRA):
                 r = launch(cfg, builds[v], key, v, m, name, f)
             fails, notes = judge(r, f / 'shots', base, refs)
             (f / 'result.json').write_text(json.dumps(dict(r, fails=fails, notes=notes), indent=1), encoding='utf-8')
             failed += bool(fails)
             untimed = not fails and any('not judged' in n for n in notes)
             unjudged += untimed
-            print(f'{key}: {"FAIL" if fails else "PICTURES AND LOG PASS, TIME NOT JUDGED" if untimed else "PASS"}  {line(r)}' + ''.join(f'\n    FAIL {x}' for x in fails)
+            verdict = 'FAIL' if fails else 'PICTURES AND LOG PASS, TIME NOT JUDGED' if untimed else 'PASS'
+            print(f'{key}: {verdict}  {line(r)}' + ''.join(f'\n    FAIL {x}' for x in fails)
                   + ''.join(f'\n    note {x}' for x in notes), flush=True)
     if unjudged:
         print(f'{unjudged} scenes had no judged frame time: the machine or the baseline was not quiet')
