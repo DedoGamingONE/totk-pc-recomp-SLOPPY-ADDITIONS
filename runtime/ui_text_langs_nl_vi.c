@@ -150,12 +150,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "Verscherping na het gebruik van AMD FSR 1, waarbij het beeld wordt aangepast aan de grootte van het venster ('Schalen naar het venster' hierboven); 0 schakelt dit uit. De 3D-beeldverbeteringsfuncties (beeldkwaliteit) hebben hun eigen verscherpingsinstellingen.",
     [UI_MENU_COLOR] = "Kleur",
     [UI_MENU_COLOR_PRESET] = "Kleurenprofiel",
-    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) gebruikt automatische kleurcorrectie, gloed en begrensde verscherping. Ook FXAA en SMAA Hoog gaan aan. Zet de kleurregelaars hieronder voor het profiel in gebruik (SDR, of HDR zolang "
-                                  "HDR-uitvoer aan staat). Standaard van het spel: het eigen uiterlijk van het spel. "
-                                  "Neutraal: de kleurcorrectie van het spel uit, een schone basis voor je eigen. "
-                                  "Krachtig: meer contrast en kleur. Filmisch: een zachtere filmcurve die de hoge "
-                                  "lichten behoudt. Een regelaar verschuiven maakt het profiel Aangepast. Alleen de "
-                                  "3D-scène verandert; de HUD en dit menu niet.",
+    [UI_MENU_COLOR_PRESET_DESC] = "Alle kleurpresets in één lijst: het uiterlijk van het spel, de ingebouwde presets en de bestanden in de map color-presets naast totk.ini, ook die van jezelf. Een keuze zet de schuiven hieronder goed; verschuif je er een, dan wordt het Aangepast. Lulu Preset en Nostalgic Daydream zijn voor SDR, en Lulu Preset zet ook FXAA en SMAA Hoog aan. Alleen de 3D-scène verandert, de HUD en dit menu niet.",
     [UI_MENU_COLOR_DEFAULT] = "Van het spel",
     [UI_MENU_COLOR_VIVID] = "Levendig (OLED)",
     [UI_MENU_COLOR_CLARITY] = "Duidelijkheid",
@@ -1172,7 +1167,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_CG_RESET] = "Profiel naar spelstandaard",
     [UI_MENU_CG_RESET_DESC] = "Zet de actieve SDR- of HDR-instellingen voor kleurcorrectie terug naar de standaardwaarden.",
     [UI_MENU_CG_SAVE_PRESET] = "Gebruikersinstelling opslaan",
-    [UI_MENU_CG_SAVE_PRESET_DESC] = "De SDR- en HDR-kleurcorrectie-instellingen worden opgeslagen als een nieuw bestand in de map met kleurprofielen, naast het bestand totk.ini, onder de weergegeven naam. Het opgeslagen profiel kan hieronder opnieuw worden geladen.",
+    [UI_MENU_CG_SAVE_PRESET_DESC] = "Slaat de SDR- en HDR-kleurcorrectie op als nieuw bestand in de map color-presets naast totk.ini, onder de getoonde naam. Daarna staat het in Kleurenprofiel.",
     [UI_MENU_CG_SCENE_TEMP] = "Temperatuur (van de scène)",
     [UI_MENU_CG_SCENE_TEMP_DESC] = "Lineaire scène: witbalans-temperatuur vóór het toepassen van tonemapping (negatief = koeler, positief = warmer).",
     [UI_MENU_CG_SCENE_TINT] = "Tint (scène)",
@@ -1193,8 +1188,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_CG_TEMP_DESC] = "Fijne, subtiele aanpassing van de warme/koele witbalans in het weergavegebied.",
     [UI_MENU_CG_TINT] = "Tint (fijnafstelling)",
     [UI_MENU_CG_TINT_DESC] = "Fijne bijstelling tussen groen en magenta, op het uiteindelijke beeld.",
-    [UI_MENU_CG_USER_PRESET] = "Opgeslagen instelling",
-    [UI_MENU_CG_USER_PRESET_DESC] = "Laadt een vooraf ingestelde waarde die is opgeslagen met de functie ‘Gebruikersinstelling opslaan’, of plaats deze in de map ‘kleurinstellingen’ naast het bestand ‘totk.ini’. Druk op A om de lijst te openen en kies een instelling om deze te laden.",
     [UI_MENU_CG_VIBRANCE] = "Levendigheid",
     [UI_MENU_CG_VIBRANCE_DESC] = "Versterkt of vermindert selectief de intensiteit van gedempte kleuren, terwijl de reeds verzadigde kleuren behouden blijven.",
     [UI_MENU_CG_WHITE] = "Wit punt",
@@ -3331,6 +3324,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "Lensflares wanneer je naar de zon en naar felle lichten kijkt.",
     [UI_MENU_SHD_BLOOM] = "Gloed",
     [UI_MENU_SHD_BLOOM_DESC] = "De gloed rond heldere plekken.",
+    [UI_MENU_CG_PRESET_DAYDREAM] = "Nostalgic Daydream",
 };
 
 const char *const text_vi[UI_TEXT_COUNT] = {
@@ -3449,11 +3443,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "Điều chỉnh độ sắc nét sau khi AMD FSR 1 điều chỉnh kích thước hình ảnh cho phù hợp với cửa sổ (mục co giãn theo cửa sổ ở trên); giá trị 0 sẽ tắt tính năng này. Các bộ tăng độ phân giải cho cảnh 3D (chất lượng hình ảnh) có các cài đặt độ sắc nét riêng.",
     [UI_MENU_COLOR] = "Màu sắc",
     [UI_MENU_COLOR_PRESET] = "Hồ sơ màu sắc",
-    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset (SDR) bật tự động chỉnh màu, quầng sáng, giới hạn tăng nét, FXAA và SMAA mức cao. Đặt các thanh chỉnh màu bên dưới cho hồ sơ đang dùng (SDR, hoặc HDR khi bật xuất "
-                                  "HDR). Mặc định của game: vẻ ngoài gốc của game. Trung tính: tắt chỉnh màu của "
-                                  "game, làm nền sạch để tự chỉnh. Rực rỡ: tăng tương phản và màu. Điện ảnh: đường "
-                                  "cong phim mềm hơn, giữ vùng sáng. Di chuyển một thanh sẽ chuyển hồ sơ sang Tùy "
-                                  "chỉnh. Chỉ cảnh 3D thay đổi; HUD và menu này thì không.",
+    [UI_MENU_COLOR_PRESET_DESC] = "Mọi preset màu trong một danh sách: màu gốc của trò chơi, các preset có sẵn và các tệp trong thư mục color-presets cạnh totk.ini, kể cả của bạn. Chọn một preset sẽ đặt các thanh trượt bên dưới; di chuyển một thanh trượt sẽ chuyển thành Tùy chỉnh. Lulu Preset và Nostalgic Daydream dành cho SDR, và Lulu Preset cũng bật FXAA và SMAA mức cao. Chỉ cảnh 3D thay đổi, còn HUD và menu này thì không.",
     [UI_MENU_COLOR_DEFAULT] = "Của game", [UI_MENU_COLOR_VIVID] = "Sống động (OLED)", [UI_MENU_COLOR_CLARITY] = "Rõ nét",
     [UI_MENU_COLOR_CUSTOM] = "Tùy chỉnh",
     [UI_MENU_COLOR_BRIGHTNESS] = "Độ sáng", [UI_MENU_COLOR_BRIGHTNESS_DESC] = "Thêm vào mọi màu; giá trị 0 sẽ không thay đổi.",
@@ -4398,7 +4388,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_CG_RESET] = "Đặt lại hồ sơ về mặc định của trò chơi",
     [UI_MENU_CG_RESET_DESC] = "Khôi phục các cài đặt điều chỉnh màu SDR hoặc HDR hiện tại về giá trị mặc định ban đầu.",
     [UI_MENU_CG_SAVE_PRESET] = "Lưu preset người dùng",
-    [UI_MENU_CG_SAVE_PRESET_DESC] = "Lưu các cài đặt SDR và HDR dưới dạng một tệp mới trong thư mục color-presets, nằm cạnh tệp totk.ini, với tên được hiển thị. Tệp cài đặt đã lưu sẽ được tải lại khi chọn.",
+    [UI_MENU_CG_SAVE_PRESET_DESC] = "Lưu phần chỉnh màu SDR và HDR thành một tệp mới trong thư mục color-presets cạnh totk.ini, với tên được hiển thị. Sau đó tệp này có trong Hồ sơ màu sắc.",
     [UI_MENU_CG_SCENE_TEMP] = "Nhiệt độ (cảnh)",
     [UI_MENU_CG_SCENE_TEMP_DESC] = "Điều chỉnh nhiệt độ cân bằng trắng của cảnh trước khi áp dụng hiệu ứng tonemapping (giá trị âm = tông màu lạnh hơn, giá trị dương = tông màu ấm hơn).",
     [UI_MENU_CG_SCENE_TINT] = "Điều chỉnh màu (cảnh)",
@@ -4419,8 +4409,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_CG_TEMP_DESC] = "Tinh chỉnh cân bằng trắng (tông màu ấm/lạnh) một cách chi tiết trên màn hình.",
     [UI_MENU_CG_TINT] = "Sắc thái (tinh chỉnh)",
     [UI_MENU_CG_TINT_DESC] = "Tinh chỉnh sắc xanh lục/đỏ tía trong không gian hiển thị.",
-    [UI_MENU_CG_USER_PRESET] = "Preset đã lưu",
-    [UI_MENU_CG_USER_PRESET_DESC] = "Tải một cấu hình đã lưu bằng tùy chọn \"Lưu cấu hình người dùng\", hoặc đặt trong thư mục \"color-presets\" cùng với tệp \"totk.ini\". Nhấn A để mở danh sách; chọn một cấu hình để tải.",
     [UI_MENU_CG_VIBRANCE] = "Độ tươi màu",
     [UI_MENU_CG_VIBRANCE_DESC] = "Tăng cường hoặc giảm bớt các màu sắc nhạt trong khi vẫn giữ nguyên độ bão hòa của các màu sắc đã có độ bão hòa cao.",
     [UI_MENU_CG_VIGNETTE] = "Làm tối viền (vignette)",
@@ -6405,4 +6393,5 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "Lóa khi nhìn vào mặt trời và các nguồn sáng mạnh.",
     [UI_MENU_SHD_BLOOM] = "Bloom",
     [UI_MENU_SHD_BLOOM_DESC] = "Quầng sáng quanh các vùng sáng.",
+    [UI_MENU_CG_PRESET_DAYDREAM] = "Nostalgic Daydream",
 };

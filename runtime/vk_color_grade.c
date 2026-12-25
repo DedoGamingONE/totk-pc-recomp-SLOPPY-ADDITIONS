@@ -1537,6 +1537,46 @@ void vk_color_apply_builtin_preset(const char *name, int hdr_profile) {
             cfg_set("TOTK_COLOR_BLOOM_WIDTH", "30");
             cfg_set("TOTK_FXAA", "1");
             cfg_set("TOTK_SMAA", "high");
+        } else if (!strcmp(name, "daydream")) {
+            cfg_set("TOTK_COLOR_SDR_EXPOSURE", "-0.25");
+            cfg_set("TOTK_COLOR_SDR_SCENE_TEMP", "10");
+            cfg_set("TOTK_COLOR_SDR_SCENE_TINT", "20");
+            cfg_set("TOTK_COLOR_SDR_BLACK", "20");
+            cfg_set("TOTK_COLOR_SDR_CONTRAST", "94");
+            cfg_set("TOTK_COLOR_SDR_SHADOWS", "50");
+            cfg_set("TOTK_COLOR_SDR_HIGHLIGHTS", "30");
+            cfg_set("TOTK_COLOR_SDR_SCURVE", "72");
+            cfg_set("TOTK_COLOR_SDR_BRIGHTNESS", "-12");
+            cfg_set("TOTK_COLOR_SDR_SATURATION", "68");
+            cfg_set("TOTK_COLOR_SDR_VIBRANCE", "14");
+            cfg_set("TOTK_COLOR_SDR_CHROMA", "94");
+            cfg_set("TOTK_COLOR_SDR_TEMP", "14");
+            cfg_set("TOTK_COLOR_SDR_GAIN_R", "1.2");
+            cfg_set("TOTK_COLOR_SDR_GAIN_G", "1.07");
+            cfg_set("TOTK_COLOR_SDR_GAIN_B", "1.1");
+            cfg_set("TOTK_COLOR_CLARITY", "80");
+            cfg_set("TOTK_COLOR_CLARITY_RADIUS", "1");
+            cfg_set("TOTK_COLOR_CLARITY_THRESH", "0");
+            cfg_set("TOTK_COLOR_CLARITY_LIMIT", "3.5");
+            cfg_set("TOTK_COLOR_AUTO_BLACK", "100");
+            cfg_set("TOTK_COLOR_AUTO_WHITE", "100");
+            cfg_set("TOTK_COLOR_AUTO_MID", "50");
+            cfg_set("TOTK_COLOR_BLOOM", "50");
+            cfg_set("TOTK_COLOR_VIGNETTE", "5");
+            cfg_set("TOTK_COLOR_GRAIN", "40");
+            cfg_set("TOTK_COLOR_RED_HUE", "1");
+            cfg_set("TOTK_COLOR_RED_SAT", "130");
+            cfg_set("TOTK_COLOR_YELLOW_HUE", "8");
+            cfg_set("TOTK_COLOR_GREEN_HUE", "20");
+            cfg_set("TOTK_COLOR_CYAN_HUE", "1");
+            cfg_set("TOTK_COLOR_BLUE_HUE", "10");
+            cfg_set("TOTK_COLOR_BLUE_SAT", "105");
+            cfg_set("TOTK_COLOR_MAGENTA_SAT", "155");
+            cfg_set("TOTK_COLOR_SPLIT_SHADOW_HUE", "210");
+            cfg_set("TOTK_COLOR_SPLIT_SHADOWS", "65");
+            cfg_set("TOTK_COLOR_SPLIT_HIGHLIGHT_HUE", "30");
+            cfg_set("TOTK_COLOR_SPLIT_BALANCE", "-45");
+            cfg_set("TOTK_COLOR_FADE", "5");
         }
     } else {
         if (!strcmp(name, "neutral")) {
@@ -1626,7 +1666,7 @@ int vk_color_preset_load(const char *name) {
         cfg_set(fk, v);
     }
     fclose(f);
-    cfg_set("TOTK_COLOR_PRESET", "custom");
+    cfg_set("TOTK_COLOR_PRESET", name);
     cfg_save();
     return 1;
 }

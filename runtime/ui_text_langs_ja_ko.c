@@ -130,9 +130,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "AMD FSR 1で画像をウィンドウサイズに合わせて拡大した後に行われるシャープネス処理。（上の「ウィンドウへのスケーリング」）。値は0でオフにできます。3Dシーンのアップスケーラー（画質）には、それぞれ独自のシャープネス設定があります。",
     [UI_MENU_COLOR] = "色",
     [UI_MENU_COLOR_PRESET] = "カラープロファイル",
-    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset（SDR）は自動色補正、ブルーム、上限付きのシャープ処理、FXAA、SMAA（高）を有効にします。 使用中のプロファイル (SDR、または HDR 出力がオンの間は HDR) について、下のカラーグレーディングのスライダーを設定します。ゲーム既定: "
-                                  "ゲーム本来の見た目。ニュートラル: ゲームのカラーグレードをオフにし、自分で調整するための素の状態。パンチ: コントラストと色を強めます。フィルム調: "
-                                  "ハイライトを残す柔らかなフィルムカーブ。スライダーを動かすとプロファイルはカスタムになります。変わるのは 3D シーンだけで、HUD とこのメニューは変わりません。",
+    [UI_MENU_COLOR_PRESET_DESC] = "色のプリセットをすべて1つのリストにまとめました。ゲーム本来の見た目、内蔵のプリセット、totk.iniの隣にあるcolor-presetsフォルダのファイル（自分で保存したものも含む）から選べます。選ぶと下のスライダーが設定され、スライダーを動かすと「カスタム」になります。Lulu PresetとNostalgic DaydreamはSDR用で、Lulu PresetはFXAAとSMAA（高）もオンにします。変わるのは3Dシーンだけで、HUDとこのメニューは変わりません。",
     [UI_MENU_COLOR_DEFAULT] = "ゲーム標準",
     [UI_MENU_COLOR_VIVID] = "ビビッド (OLED)",
     [UI_MENU_COLOR_CLARITY] = "明瞭度",
@@ -1019,7 +1017,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_CG_RESET] = "プロファイルをゲーム既定に戻す",
     [UI_MENU_CG_RESET_DESC] = "現在適用されているSDRまたはHDRのカラーグレーディング設定を、初期状態に戻します。",
     [UI_MENU_CG_SAVE_PRESET] = "ユーザー設定を保存",
-    [UI_MENU_CG_SAVE_PRESET_DESC] = "SDRおよびHDRのグレーディング設定を、totk.iniファイルと同じフォルダにある「カラープリセット」フォルダ内に、指定された名前で新しいファイルとして保存します。保存したプリセットを読み込むと、その設定が適用されます。",
+    [UI_MENU_CG_SAVE_PRESET_DESC] = "SDRとHDRの色調整を、totk.iniの隣にあるcolor-presetsフォルダに、表示されている名前の新しいファイルとして保存します。以後は「カラープロファイル」のリストに表示されます。",
     [UI_MENU_CG_SCENE_TEMP] = "温度（シーン）",
     [UI_MENU_CG_SCENE_TEMP_DESC] = "トーンマッピング前のリニアシーンにおけるホワイトバランスの温度（負の値は青みがかった色、正の値は赤みがかった色）。",
     [UI_MENU_CG_SCENE_TINT] = "色調（シーン）",
@@ -1040,8 +1038,6 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_CG_TEMP_DESC] = "表示領域において、きめ細かい暖色/寒色バランスの調整が可能。",
     [UI_MENU_CG_TINT] = "色調（トリム）",
     [UI_MENU_CG_TINT_DESC] = "最終的な画面で、緑とマゼンタの間の色かぶりを細かく補正します。",
-    [UI_MENU_CG_USER_PRESET] = "保存されたプリセット",
-    [UI_MENU_CG_USER_PRESET_DESC] = "「ユーザープリセットを保存」で保存したプリセットを読み込むか、totk.iniファイルと同じフォルダにある「カラープリセット」フォルダにプリセットを入れます。Aキーを押すとリストが表示され、そこから読み込むプリセットを選択できます。",
     [UI_MENU_CG_VIBRANCE] = "鮮やかさ",
     [UI_MENU_CG_VIBRANCE_DESC] = "彩度が低い色を強調したり、逆に彩度が高い色の鮮やかさを損なわずに調整したりすることができます。",
     [UI_MENU_CG_WHITE] = "白色基準点",
@@ -3122,6 +3118,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "太陽や明るい光を見たときに出るフレアです。",
     [UI_MENU_SHD_BLOOM] = "ブルーム",
     [UI_MENU_SHD_BLOOM_DESC] = "明るい部分の周りの光です。",
+    [UI_MENU_CG_PRESET_DAYDREAM] = "Nostalgic Daydream",
 };
 
 const char *const text_ko[UI_TEXT_COUNT] = {
@@ -3251,9 +3248,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_SHARPNESS_DESC] = "AMD FSR 1이 이미지를 창 크기에 맞게 조정(위의 '창에 맞춘 스케일링')한 후 선명도를 조절합니다. 0으로 설정하면 기능을 끕니다. 3D 장면 업스케일러(화질)는 자체 선명도 설정을 가지고 있습니다.",
     [UI_MENU_COLOR] = "색상",
     [UI_MENU_COLOR_PRESET] = "색상 프로필",
-    [UI_MENU_COLOR_PRESET_DESC] = "Lulu Preset(SDR)은 자동 색상 보정, 블룸, 제한된 선명화, FXAA 및 SMAA 높음을 활성화합니다. 사용 중인 프로필(SDR, 또는 HDR 출력이 켜져 있는 동안은 HDR)의 아래 색 보정 슬라이더를 설정합니다. 게임 기본: 게임 본래의 모습. "
-                                  "중립: 게임의 색 보정을 끄고 직접 보정하기 위한 깨끗한 바탕. 강렬: 대비와 색을 높입니다. 필름: 하이라이트를 살리는 부드러운 필름 곡선. "
-                                  "슬라이더를 움직이면 프로필이 사용자 지정이 됩니다. 3D 장면만 바뀌고 HUD와 이 메뉴는 바뀌지 않습니다.",
+    [UI_MENU_COLOR_PRESET_DESC] = "모든 색상 프리셋을 한 목록에 모았습니다. 게임 본래의 색, 내장 프리셋, totk.ini 옆 color-presets 폴더의 파일(직접 저장한 것 포함)이 들어 있습니다. 하나를 고르면 아래 슬라이더가 설정되고, 슬라이더를 움직이면 맞춤형이 됩니다. Lulu Preset과 Nostalgic Daydream은 SDR용이며, Lulu Preset은 FXAA와 SMAA 높음도 켭니다. 3D 장면만 바뀌고 HUD와 이 메뉴는 바뀌지 않습니다.",
     [UI_MENU_COLOR_DEFAULT] = "게임 기본",
     [UI_MENU_COLOR_VIVID] = "비비드 (OLED)",
     [UI_MENU_COLOR_CLARITY] = "선명도",
@@ -4134,7 +4129,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_CG_RESET] = "프로필을 게임 기본 설정으로 재설정합니다",
     [UI_MENU_CG_RESET_DESC] = "현재 활성화된 SDR 또는 HDR 색상 조정 설정을 기본값으로 되돌립니다.",
     [UI_MENU_CG_SAVE_PRESET] = "사용자 설정 저장",
-    [UI_MENU_CG_SAVE_PRESET_DESC] = "SDR 및 HDR 색 보정 설정을 totk.ini 파일이 있는 폴더의 color-presets 폴더에 새 파일로 저장하며, 파일 이름은 화면에 표시된 대로 지정됩니다. 저장된 프리셋을 불러오면 해당 설정이 적용됩니다.",
+    [UI_MENU_CG_SAVE_PRESET_DESC] = "SDR 및 HDR 색 보정 설정을 totk.ini 옆 color-presets 폴더에 표시된 이름의 새 파일로 저장합니다. 이후 색상 프로필 목록에 나타납니다.",
     [UI_MENU_CG_SCENE_TEMP] = "온도 (장면)",
     [UI_MENU_CG_SCENE_TEMP_DESC] = "톤 매핑을 적용하기 전의 선형 장면의 화이트 밸런스 온도(음수 = 차가운 느낌, 양수 = 따뜻한 느낌).",
     [UI_MENU_CG_SCENE_TINT] = "색조(장면)",
@@ -4155,8 +4150,6 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_CG_TEMP_DESC] = "화면에서 미세하게 따뜻한 색감 또는 차가운 색감으로 화이트 밸런스를 조정할 수 있습니다.",
     [UI_MENU_CG_TINT] = "색조(트림)",
     [UI_MENU_CG_TINT_DESC] = "최종 화면에서 초록과 자홍 사이의 색조를 미세하게 조정합니다.",
-    [UI_MENU_CG_USER_PRESET] = "저장된 사전 설정",
-    [UI_MENU_CG_USER_PRESET_DESC] = "‘사용자 설정 저장’으로 저장된 사전 설정을 불러오거나, totk.ini 파일과 같은 폴더에 있는 ‘색상 사전’ 폴더에 넣어 사용합니다. ‘A’를 누르면 목록이 열리고, 원하는 설정을 선택하여 불러올 수 있습니다.",
     [UI_MENU_CG_VIBRANCE] = "생동감",
     [UI_MENU_CG_VIBRANCE_DESC] = "채도가 낮은 색은 선택적으로 강조하거나 줄여주고, 이미 채도가 높은 색은 그대로 유지합니다.",
     [UI_MENU_CG_WHITE] = "백색점",
@@ -6239,4 +6232,5 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "태양과 밝은 빛을 바라볼 때 생기는 번짐입니다.",
     [UI_MENU_SHD_BLOOM] = "블룸",
     [UI_MENU_SHD_BLOOM_DESC] = "밝은 영역 주변의 빛 번짐입니다.",
+    [UI_MENU_CG_PRESET_DAYDREAM] = "Nostalgic Daydream",
 };
