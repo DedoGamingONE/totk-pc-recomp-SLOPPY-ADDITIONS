@@ -369,6 +369,9 @@ NVN_NOP(nvnTextureInvalidateTexels)              // ReadTexels brings the newest
 // ---- samplers
 NVN_PROC(nvnSamplerBuilderSetDefaults) {
     samp_builder_t *b = ARG_OBJ(samp_builder_t);
+    NVNdevice *dev = b->dev;
+    memset(b, 0, sizeof *b);                     // the padding too: builders live on the game's stack, over old values
+    b->dev = dev;
     b->p = (samp_par){.minf = NVN_MIN_FILTER_NEAREST_MIPMAP_LINEAR, .magf = NVN_MAG_FILTER_LINEAR,
                       .ws = NVN_WRAP_MODE_REPEAT, .wt = NVN_WRAP_MODE_REPEAT, .wr = NVN_WRAP_MODE_REPEAT,
                       .cmp_func = NVN_COMPARE_FUNC_LESS, .lod_min = -1000, .lod_max = 1000, .aniso = 1};
