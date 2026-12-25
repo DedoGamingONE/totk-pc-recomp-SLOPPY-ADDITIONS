@@ -2,6 +2,7 @@
 #include "hearts.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define WIDTH 40.0          // of a heart, in 96-DPI units
 #define APART 5.0           // between two
