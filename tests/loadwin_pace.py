@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,16 +38,27 @@ def main():
     work = ROOT / 'build' / 'test' / 'loadwin'
     work.mkdir(parents=True, exist_ok=True)
     exe = work / 'loadwin_pace.exe'
-    subprocess.check_call([cc, '-O1', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'runtime'),
-                           str(ROOT / 'tests' / 'loadwin_pace.c'), str(ROOT / 'runtime' / 'ui_text.c'), '-o', str(exe),
-                           '-lgdi32', '-luser32', '-ldwmapi'], env=env)
+    # The texts are eight big tables: their objects are made side by side, without optimising
+    texts = [p for p in sorted((ROOT / 'runtime').glob('ui_text*.c')) if p.name != 'ui_text_user.c']
+
+    def compile_one(source, level):
+        obj = work / (source.stem + '.o')
+        subprocess.check_call([cc, level, '-Wall', '-Wextra', '-Werror', '-D_WIN32_WINNT=0x0A00', '-I',
+                               str(ROOT / 'runtime'), '-c', str(source), '-o', str(obj)], env=env)
+        return str(obj)
+
+    with ThreadPoolExecutor(6) as pool:
+        jobs = [pool.submit(compile_one, ROOT / 'tests' / 'loadwin_pace.c', '-O2')]
+        jobs += [pool.submit(compile_one, p, '-O0') for p in texts]
+        objects = [j.result() for j in jobs]
+    subprocess.check_call([cc, *objects, '-o', str(exe), '-lgdi32', '-luser32', '-ldwmapi'], env=env)
     if args.csv:
         args.csv.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for a in FIRST:
-        for b in SECOND:
-            cmd = [str(exe), a, b] + ([str(args.csv / f'{a}_{b}.csv')] if args.csv else [])
-            r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    cmds = [[str(exe), a, b] + ([str(args.csv / f'{a}_{b}.csv')] if args.csv else []) for a in FIRST for b in SECOND]
+    # Each pair is a process of its own with an emulated clock, so running some at once changes no result.
+    with ThreadPoolExecutor(6) as pool:
+        for r in pool.map(lambda c: subprocess.run(c, env=env, capture_output=True, text=True), cmds):
             print(r.stdout, end='')
             failed += r.returncode != 0
     print(f'loadwin_pace: {len(FIRST) * len(SECOND) - failed} of {len(FIRST) * len(SECOND)} pairs ok')

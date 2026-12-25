@@ -15,6 +15,7 @@
 //   - loading-time.txt then holds start_ms and the six stages' times.
 #include "../runtime/loadwin.c"
 #include "../runtime/loadwin_win.c"
+#include "../runtime/ui_text_user.h"
 
 static double T;   // the emulated clock, seconds since the process start
 static char file_buf[512];
@@ -44,6 +45,15 @@ const char *cfg_get(const char *name) { (void)name; return NULL; }
 _Noreturn void plat_exit(int code) { exit(code); }
 const int rt_game_version = 143;
 const char rt_port_label[] = "test";
+// No translation files: ui_text_user.c needs a generated list of names, and the panel's English text is enough here
+int ui_text_user_count(void) { return 0; }
+const UiUserLang *ui_text_user_at(int i) { (void)i; return NULL; }
+const UiUserLang *ui_text_user_find(const char *code) { (void)code; return NULL; }
+const char *ui_text_user_get(const char *lang, UiTextId id) { (void)lang, (void)id; return NULL; }
+void ui_text_user_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx) {
+    (void)lang, (void)visit, (void)ctx;
+}
+unsigned ui_text_user_generation(void) { return 0; }
 const char *ov_language(void) { return "en"; }
 unsigned cfg_version(void) { return 1; }
 const char *cfg_value(const char *name) { (void)name; return NULL; }

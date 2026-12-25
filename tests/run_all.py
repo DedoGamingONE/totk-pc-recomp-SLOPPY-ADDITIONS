@@ -105,6 +105,7 @@ TESTS = {
     'audio_switch_test': ('.venv', 'cc', ['--cc', '<cc>'], 'checks audio-output switching with controlled SDL failures'),
     'grass_writeback_check':    ('.venv', 'cc', ['--cc', '<cc>'], 'compiles the grass map fence write-back with a simulated GPU'),
     'loadwin_pace':             ('.venv', 'cc', ['--cc', '<cc>'], 'compiles the loading window into a harness'),
+    'discord_check':            ('.venv', 'cc', ['--cc', '<cc>', '--mutants'], 'the Discord status against a pretended client'),
     'save_symlink_test':        ('.venv', 'cc', ['--cc', '<cc>'], 'compiles plat_fs and save-tx helpers with clang'),
     'pgo_test':                 ('.venv', None, [], ''),
     'patches_v110_check':       ('.venv', 'cc', [], 'compiles synthetic patch contracts for comparison with Unicorn'),
