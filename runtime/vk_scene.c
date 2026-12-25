@@ -9,6 +9,7 @@
 #include "vk_msaa.h"
 #include "vk_particles.h"
 #include "vk_prof.h"
+#include "vk_pad_photo.h"
 #include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
@@ -790,6 +791,7 @@ void vk_scene_release(void) {
     vk_skycolor_release();
     vk_particles_release();
     vk_rain_lens_release();
+    vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();
     vk_dof_release();

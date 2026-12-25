@@ -1194,6 +1194,8 @@
 # screenshot_clean = 1
 # 1 hides the game's HUD for the moment a screenshot is taken.
 # screenshot_hide_hud = 0
+# 1 also saves each photo kept in the Purah Pad's album at the game's resolution, as screenshots/<time>_pad.png.
+# pad_photo_full = 0
 # Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
 # in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
 # so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
