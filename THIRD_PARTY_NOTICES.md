@@ -1,6 +1,6 @@
 # Third-party notices
 
-Code and files from other projects that are part of this repository or a release, with their source, license and the files that hold them. The permission text of the [MIT License](LICENSE) applies to every component marked MIT, with the copyright line of its row.
+Code and files from other projects that are part of this repository or a release, with their source, license and the files that hold them. The permission text of the [MIT License](LICENSE) (`licenses/TotK-Recomp-LICENSE.txt` in a release) applies to every component marked MIT, with the copyright line of its row.
 
 | Component | Source and commit | License | Used in |
 |---|---|---|---|

@@ -924,6 +924,7 @@ void freecam_speed_click(int faster) { (void)faster;abort(); }
 void freecam_mouse(double x,double y) { (void)x;(void)y;abort(); }
 void screenshot_request(void) { abort(); }
 void vk_color_bypass_toggle(void) { abort(); }
+void fx_bypass_toggle(void) { abort(); }
 static const char *script_path, *record_path;
 static int capture_test;
 static uint64_t test_tick;

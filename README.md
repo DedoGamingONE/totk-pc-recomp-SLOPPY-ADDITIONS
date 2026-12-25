@@ -570,7 +570,7 @@ numbers mean faster frames. Game 1.4.3 kept its earlier profile.
 | Hyrule Field | 6.2 ms | 5.7 ms |
 | Tall grass | 5.8 ms | 5.0 ms |
 
-[Release notes and test details](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/tag/v1.4.3)
+[Release notes and test details](CHANGELOG.md#143--2026-12-13)
 
 <details>
 <summary>Measurements and test conditions</summary>
