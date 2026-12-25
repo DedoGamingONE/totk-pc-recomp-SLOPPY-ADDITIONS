@@ -43,7 +43,7 @@ TOOLS_FILES = [
     'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
     'imgops.py', 'ground_bands.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'matl_index.py',
 ]
-TOOLS_DIRS = ['vendor/macnativegames', 'data']
+TOOLS_DIRS = ['vendor/macnativegames', 'data', 'coop']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
 PROBES = ['--probe-kernel', '--probe-vkexec', '--probe-nvn-tex', '--probe-shader']
 
@@ -168,7 +168,7 @@ def check_pgo_headers(out):
             print(f'pgo check: {rec_path.name} headers compatible (0 stale)')
 
 
-def build_runtime(out, gen, work_dir, version_tag='v121'):
+def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
     """Build libtotkrt.a (v3) and libtotkrt-v2.a (v2) with <out>'s llvm, then copy headers & INSTALL_SIDE C files."""
     rt = out / 'runtime'
     llvm = out / 'llvm'
@@ -203,6 +203,13 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
     # the plugin service run keeps the prepared shaders and the plugin lift across updates
     runtime_abi.write_abi_files(ROOT / 'runtime', rt)
 
+    if not online:
+        return
+    # The co-op server program, shipped in bin/: its own main and the room, world and areas a hosting game has too.
+    run([llvm / 'bin' / 'clang.exe', '-O2', '-std=gnu2x', '-I', ROOT / 'runtime', ROOT / 'server' / 'totk_coop_server.c',
+         *(ROOT / 'runtime' / f for f in ('coop_relay.c', 'coop_world.c', 'coop_areas.c')),
+         '-lws2_32', '-lbcrypt', '-o', out / 'bin' / 'totk-coop-server.exe'], env=env)
+
 
 def sync_sources(out):
     """Copy recomp/, tools/, installer/, totk.ini.example, and stamp custom VERSION."""
@@ -218,6 +225,8 @@ def sync_sources(out):
               lambda r: '__pycache__' in r or r.startswith('launcher/'))
     shutil.copy2(ROOT / 'totk.ini.example', out / 'totk.ini.example')
     shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', out / 'THIRD_PARTY_NOTICES.md')
+    import make_release   # noqa: PLC0415 - only this step needs it
+    shutil.copy2(ROOT / 'LICENSE', out / 'licenses' / make_release.PROJECT_LICENSE)   # a base from before it had none
     tkmerge_dir = ROOT / 'build' / 'tkmerge'
     missing = [name for name in ('totk_tkmerge.exe', 'totk_tkmerge.id') if not (tkmerge_dir / name).is_file()]
     if missing:
@@ -374,6 +383,8 @@ def main():
     ap.add_argument('--zip', type=Path, help='optional output .zip archive path')
     ap.add_argument('--update-zip', type=Path,
                     help='optional small update download path (unpacked over an existing setup folder)')
+    ap.add_argument('--online', action='store_true',
+                    help='a setup for testing online co-op: it shows the Online tab, makes the CoopPeer mod and has the server')
     ap.add_argument('--prove-only', action='store_true', help='skip assembly and run --prove on existing --out')
     ap.add_argument('--prove', choices=('none', 'v3', 'v2', 'both'), default='none',
                     help='run clean-env compile+link+4-probe verification for v3, v2, or both')
@@ -397,7 +408,9 @@ def main():
         add_skin_tools(out)
         build_launcher(out)
         write_recomplauncher(out)
-        build_runtime(out, args.gen.resolve(), work, args.version_tag)
+        build_runtime(out, args.gen.resolve(), work, args.version_tag, args.online)
+        if args.online:   # installer/steps.py CoopPeer.ONLINE_MARK
+            (out / 'tools' / 'coop' / 'online').write_text('This setup is for testing online co-op.\n', encoding='utf-8')
         release_manifest.write_manifest(out, KIT_ITEMS, (out / 'VERSION').read_text(encoding='utf-8').strip())
         check_folder(out)
         check_bundle(out, work)

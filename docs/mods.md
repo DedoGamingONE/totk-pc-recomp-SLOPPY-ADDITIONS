@@ -4,6 +4,16 @@ TotK Recomp loads the mods players make for the Switch emulators (Ryujinx, yuzu 
 packs, gameplay and text changes from GameBanana and similar sites, TKMM's merged output, code patches (`.ips`,
 `.pchtxt`) and Atmosphère cheat files. No mod or cheat file ships with the port.
 
+## Teleport and your own places
+
+*F1 › Game › Teleport* takes Link to any spot by the three numbers the minimap shows: east, north and height. Type them
+in and choose *Teleport*. Within 150 m he is there at once; farther away the game's own fast travel takes him, with its
+loading screen. He is set on the floor nearest to the height you gave, so a height matters where floors lie above each
+other: about 1000 and more for the sky islands, below -300 for the Depths. *Go back* returns him to where he was.
+
+*Save this spot* adds where he stands to your places. Choose one from the list to fill in its numbers, rename it or
+delete it. The places are in `teleports.txt` next to `totk.exe`, one a line: east, north, height and the name.
+
 ## Bigger dream home
 
 *F1 › Game › Quality of life › Building › Bigger dream home* (`dream_home = 1`, off by default) gives your house in
@@ -102,9 +112,46 @@ loads a patch directly above its mod, whatever the load order, so reordering mod
 put it below the mod. The Mods tab shows its switch under the mod (`mod_patches_off` in `totk.ini` lists the patches
 switched off).
 
+A mod can have several patches, each with its own switch. A patch can be off by default; `mod_patches_on` lists the
+ones you switched on. Two patches of one mod may change the same file: the game then uses the whole file of the patch
+shown first and logs the clash (`patches ... and ... both change ...`), so the other patch works only in part.
+
+`patch.txt` holds one `key=value` per line:
+
+| Key | Meaning |
+|---|---|
+| `target` | The mod's folder name in `mods`. Needed. |
+| `source` | A file of the mod the patch was made from: path, size and SHA-256, separated by tabs. At least one is needed. |
+| `label` | The name in the Mods tab; the folder's name without it. |
+| `desc` | The description in the Mods tab. |
+| `default` | `off`: the patch is off until you switch it on. |
+| `order` | A whole number, 0 without it. Of two patches with the same file, the higher one's is used; at the same number, the later folder name's. |
+| `when` | `cel_off`: used only when the game starts with Cel shading off. |
+
 A patch records the size and SHA-256 of every file of the mod it was made from (`patch.txt`). When the mod updates and
 one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
 setup run makes it again from the new files.
+
+### ZGW poses on the ability wheel
+
+A change to how ZGW plays, built into the port: it needs no files from the setup and works as soon as you switch it on.
+It is listed under every mod that holds ZGW's pose menu, so also under a merged TKMM folder, and is off by default
+(`zgw-pose-wheel` in `mod_patches_on`).
+
+The ability wheel's Map slot is then called ZGW and shows ZGW's logo, made at start from the title screen in your own ZGW
+files (without one, the first pose picture). Choosing it closes the wheel, keeps your current ability, and opens ZGW's
+pose menu, the one that otherwise opens while you hold the whistle button (D-pad down). You do not need to hold
+anything: `A` picks the pose and `B` leaves. ZGW's own buttons work as before: ZL and ZR change between poses,
+expressions and options, L and R turn the page. ZGW shows a body pose in the Purah Pad's selfie camera only; the next
+patch shows it in play too. Where Link cannot whistle, the menu does not open. The map still opens with Minus.
+
+### ZGW poses in normal play
+
+A second change of the same kind (`zgw-pose-play` in `mod_patches_on`), listed in the same places and off by default. Your
+character holds the body pose you picked in ZGW's pose menu whenever you stand still with nothing in your hands. Walk, jump,
+crouch or draw a weapon and the game's own animations take over; stand still and the pose returns. ZGW keeps a pose
+until you pick it again, which ends it here too. It works however you opened the pose menu. An animation started on the
+Poses page (*F1 › Camera › Poses*, [poses.md](poses.md)) goes before it.
 
 ### Recomp no-cel-shading changes for ZGW's Zelda
 

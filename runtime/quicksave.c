@@ -43,8 +43,10 @@
 #include "input.h"
 #include "input_map.h"
 #include "layout.h"
+#include "coop_core.h"
 #include "gfx.h"
 #include "platform/platform.h"
+#include "true_pause.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 
@@ -92,6 +94,7 @@ int quicksave_on(void) {
     unsigned v = cfg_version();
     if (v == seen) return on;
     int was = on, want = cfg_bool("TOTK_QUICKSAVE");
+    want = coop_quicksave_want(want);   // coop_limits.c: never in a co-op session
     static int told;
     seen = v, on = RT_V143 && want;
     // The game's addresses below are 1.4.3's: on 1.1.0 and 1.2.1 the setting is refused once, and no call is made
@@ -110,6 +113,7 @@ int quicksave_on(void) {
 
 void quicksave_request(int load) {
     if (!quicksave_on()) return;
+    true_pause_end();   // a paused game neither saves nor loads
     plat_cas32(&g_request, load ? REQ_LOAD : REQ_SAVE, REQ_NONE);
 }
 

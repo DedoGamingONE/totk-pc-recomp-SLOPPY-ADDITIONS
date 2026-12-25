@@ -122,6 +122,19 @@ def set_cpu(cpu):
     RT_FLAGS.append(f'-DRT_CPU_LEVEL={3 if cpu == "v3" else 2}')
 
 
+# How lifted functions call each other (runtime/cpu.h RT_LIFTED_ABI). Form 2 gives them the System V calling convention on
+# Windows, whose red zone (128 bytes below rsp a leaf function may use) Windows and runtime/kernel.c kern_ap_stub do not
+# spare, so it always comes with -mno-red-zone. The runtime's flags get the same: it calls lifted code and is called
+# by it. All forms compile the same generated C; 0 and 1 are for comparisons.
+LIFTED_ABI = 2
+
+
+def set_lifted_abi(abi):
+    flags = [f'-DRT_LIFTED_ABI={abi}'] + (['-mno-red-zone'] if abi == 2 and WIN else [])
+    GEN_FLAGS.extend(flags)
+    RT_FLAGS.extend(flags)
+
+
 # CodeGenPrepare folds a field address such as &c->x[20] (the base register plus a displacement) into each load and
 # store only after scanning every user of the address, and gives up past 100 users. In a large lifted function the
 # address of a hot field, of a V register's slot in c->v or of the Cpu pointer itself has hundreds of users, so it
@@ -146,6 +159,12 @@ def set_cgp_scan():
 # hot/cold layout work at. A static function's profile name carries its source path by default; the base name alone
 # keeps the names equal between the training build and a build from another tree (a worktree, an install).
 PGO_NAMES = ['-mllvm', '-static-func-full-module-prefix=false']
+# The profile makes LLVM optimise code that never ran for size (pgso). In a function whose every instruction can be
+# entered (recomp/gen.py function, all_labels: a switch over thousands of cases) that keeps the register allocator busy
+# for minutes: main_0050 of 1.4.3 took 540 s and takes 19 s without it, main_0101 149 s and 16 s. The chunks with at
+# least PGSO_ENTRIES such instructions compile without it; everything else the profile does stays on.
+NO_PGSO = '-mllvm -pgso=false'
+PGSO_ENTRIES = 1000
 PGO_INPUT = None   # the .profdata of --pgo FILE: every compile depends on it, so a new profile rebuilds them
 # --portable (the setup's builds in an install folder, installer/steps.py build_args): build.ninja names every path on
 # ROOT's drive relative to ROOT, the compiler too. clang names its own headers by its absolute folder whatever argv[0]
@@ -188,7 +207,7 @@ if WIN:
     # to Windows 7, which hides the per-monitor DPI functions gfx_window_win.c and dpi_probe_win.c call.
     RT_FLAGS.append('-D_WIN32_WINNT=0x0A00')
     LINK_FLAGS = ['-fuse-ld=lld', '-Wl,--stack,16777216']
-    LINK_LIBS = ['-lpsapi', '-lbcrypt', '-lvulkan-1', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-lSDL3', '-lopus', '-l:libvpx.a', '-l:libzstd.a', '-l:libstdc++.a', '-l:libwinpthread.a']   # Vulkan back end; libvpx static (movies); libzstd static (resolution.c)
+    LINK_LIBS = ['-lpsapi', '-lbcrypt', '-lws2_32', '-lvulkan-1', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-lSDL3', '-lopus', '-l:libvpx.a', '-l:libzstd.a', '-l:libstdc++.a', '-l:libwinpthread.a']   # Vulkan back end; libvpx static (movies); libzstd static (resolution.c)
     VMA_INCLUDE = UCRT.parent / 'include' / 'vma'   # vk_mem_alloc.h; MSYS2 package vulkan-memory-allocator
 else:
     # -no-pie: the lifted modules' function tables (hundreds of thousands of pointers) need no load-time relocation.
@@ -223,18 +242,19 @@ def vma_include():
 
 
 # --toolchain: an llvm-mingw tree. The libraries, headers and DLLs MSYS2 supplies come from the deps directory instead.
-LLVM_LINK_LIBS = ['-lpsapi', '-lbcrypt', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-lvulkan-1', '-lSDL3', '-lopus',
+LLVM_LINK_LIBS = ['-lpsapi', '-lbcrypt', '-lws2_32', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-lvulkan-1', '-lSDL3', '-lopus',
                   '-l:libvpx.a', '-l:libzstd.a', '-l:libc++.a', '-l:libc++abi.a', '-l:libunwind.a', '-l:libwinpthread.a']
 DEFAULT_DEPS = ROOT / 'toolchain' / 'deps-mingw'
 # Runtime sources compiled per install, not in the library: romfs.c includes romfs_config.h, patches.c and ov_zstd.c
 # the patches.h of the player's game version (its patch page is the page after that version's main; ov_zstd.c's host
-# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, cloth_fixed.c, inv_cam.c, ui_layout.c, ragdoll.c, auto_attach.c, m1_wear.c, durability_mult.c,
-# exit_buttons.c, map_travel.c, armor_sets.c, descend.c, dream_home.c, heap_watch.c and photo_look.c also register host callbacks relative to that version's patch page. plugin_init.c reads the install's own plugin records from
+# functions sit on it). mouse_direct.c, ov_ability.c, freecam.c, frame_rate.c, garments.c, cloth_fixed.c, inv_cam.c, ui_layout.c, ragdoll.c, anim_player.c, auto_attach.c, m1_wear.c, durability_mult.c,
+# exit_buttons.c, map_travel.c, armor_sets.c, descend.c, dream_home.c, heap_watch.c, photo_look.c, player_cheats.c, armor_effects.c and zgw_wheel.c also register host callbacks relative to that version's patch page. plugin_init.c reads the install's own plugin records from
 # patches.h (RT_PLUGINS, RT_PLUGIN_WRITES): a mod plugin the rebuild built in. A library source that includes one of
 # PER_VERSION_HEADERS stops the library build (library_sources).
 INSTALL_SIDE = {'romfs.c', 'patches.c', 'ov_zstd.c', 'mouse_direct.c', 'ov_ability.c', 'plugin_init.c', 'freecam.c',
-                'm1_wear.c', 'durability_mult.c', 'frame_rate.c', 'garments.c', 'cloth_fixed.c', 'inv_cam.c', 'ui_layout.c', 'ragdoll.c', 'auto_attach.c', 'exit_buttons.c', 'map_travel.c',
-                'armor_sets.c', 'descend.c', 'dream_home.c', 'heap_watch.c', 'photo_look.c'}
+                'm1_wear.c', 'durability_mult.c', 'frame_rate.c', 'garments.c', 'cloth_fixed.c', 'inv_cam.c', 'ui_layout.c', 'ragdoll.c', 'anim_player.c', 'auto_attach.c', 'exit_buttons.c', 'map_travel.c',
+                'armor_sets.c', 'descend.c', 'dream_home.c', 'heap_watch.c', 'photo_look.c', 'player_cheats.c', 'armor_effects.c', 'zgw_wheel.c',
+                'coop_hooks.c', 'coop_drops.c'}   # online co-op: host callbacks on the patch page
 PER_VERSION_HEADERS = ('"patches.h"', '"romfs_config.h"')
 LIB_NAME = 'libtotkrt.a'
 AR = UCRT / 'llvm-ar.exe' if WIN else on_path('llvm-ar')
@@ -479,10 +499,11 @@ def module_glue(layout, linked, hashes, paths, version, plugins=None, plt=()):
             for n, _, _ in layout]
     out += ['};', f'const int rt_layout_count = {len(layout)};', '']
     for name in linked:
-        out += [f'extern const uint64_t {name}_fn_addrs[];', f'extern const GuestFn {name}_fn_ptrs[];',
+        out += [f'extern const uint64_t {name}_fn_addrs[];', f'extern const LiftedFn {name}_fn_ptrs[];',
                 f'extern const uint64_t {name}_fn_count;']
         if name in plt:
             out += [f'extern const uint64_t {name}_plt_bound[];', f'extern const uint64_t {name}_plt_bound_count;']
+    out += ['', 'const char *const rt_lifted_abi_linked = &RT_ABI_NAME(RT_LIFTED_ABI);   // dispatch.h']
     out += ['', 'int rt_linked_modules(RtModule *out, int max) {', '    int n = 0;']
     for name in linked:
         u = name.upper()
@@ -557,7 +578,21 @@ CC_GEN_RULE = ['rule cc_gen',
                '  depfile = $out.d',
                '  description = CC $in']
 REPLACE_CHECKER = 'replace_check.c'   # runtime/: only with a lift that had --replace-check (tools/native_build.py)
-GEN_EDGE_BINDINGS = ['  pool = gen']   # the only per-edge binding of a cc_gen edge
+
+
+def many_entries(gen, mod):
+    """The names of module mod's chunks with at least PGSO_ENTRIES instructions in functions that can be entered at
+    every instruction (<mod>/manifest.json, chunk_info entries; an older lift does not record them)."""
+    path = Path(gen) / mod / 'manifest.json'
+    data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    info = data.get('chunk_info', []) if isinstance(data, dict) else []
+    return {c['file'] for c in info if c.get('entries', 0) >= PGSO_ENTRIES}
+
+
+def gen_edge_bindings(f, slow):
+    """The per-edge bindings of generated file f's cc_gen edge; slow: many_entries() of its module."""
+    return ['  pool = gen'] + ([f'  genflags = $genflags {NO_PGSO}'] if PGO_INPUT and f.name in slow else [])
+
 
 
 def pgo_dep():
@@ -632,11 +667,12 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=(), runtime_lib=Non
     pgo = pgo_dep()
     for mod, files in mods.items():
         objs[mod] = []
+        slow = many_entries(gen, mod)
         for f in files:
             o = out / gen_object(mod, f)
             if gen_object(mod, f) not in prebuilt:
                 lines.append(f'build {ninja_path(o)}: cc_gen {ninja_path(f)}{pgo}')
-                lines += GEN_EDGE_BINDINGS
+                lines += gen_edge_bindings(f, slow)
             objs[mod].append(o)
     rt = []
     sources = runtime_sources(skip)
@@ -791,6 +827,7 @@ def main_objects(gen, main_out, rt_dir, mods):
 
     candidates, skipped = {}, []
     for mod, files in mods.items():
+        slow = many_entries(gen, mod)
         for f in files:
             o = gen_object(mod, f)
             theirs = main_out / o
@@ -799,7 +836,7 @@ def main_objects(gen, main_out, rt_dir, mods):
             except ValueError:
                 skipped.append((o, f'{f} is outside {flag_path(gen)}'))
                 continue
-            if edges.get(ninja_path(theirs)) != (ninja_path(main_src) + pgo_dep(), GEN_EDGE_BINDINGS):
+            if edges.get(ninja_path(theirs)) != (ninja_path(main_src) + pgo_dep(), gen_edge_bindings(f, slow)):
                 skipped.append((o, f'main build has no plain edge for {flag_path(main_src)}'))
             elif not theirs.is_file():
                 skipped.append((o, f'main object {flag_path(theirs)} is missing'))
@@ -910,9 +947,11 @@ def link_objects(out, pairs):
     write_if_changed(out / 'obj' / REUSED_LIST, ''.join(f'{o.as_posix()}\n' for o in sorted(pairs)))
 
 
-def unlink_shared(out, mods, keep=()):
+def unlink_shared(out, mods, keep=(), linked=True):
     """Drop the generated objects outside keep that are still hardlinked to another build or were copied from one, so
-    the next compile writes a new file."""
+    the next compile writes a new file. linked False (a --toolchain build, which never takes another build's objects)
+    drops only those obj/reused.txt lists: its other links are someone's copy of this folder, and dropping them would
+    recompile the whole game."""
     listed = out / 'obj' / REUSED_LIST
     reused = set(listed.read_text(encoding='utf-8').split()) if listed.is_file() else set()
     for mod, files in mods.items():
@@ -921,7 +960,7 @@ def unlink_shared(out, mods, keep=()):
             if o in keep:
                 continue
             p = out / o
-            if p.exists() and (p.stat().st_nlink > 1 or o.as_posix() in reused):
+            if p.exists() and (o.as_posix() in reused or linked and p.stat().st_nlink > 1):
                 p.unlink()
     if not keep:
         listed.unlink(missing_ok=True)
@@ -1278,10 +1317,18 @@ def main():
                          '.profdata (tools/pgo.py merge)')
     ap.add_argument('--gen-o2', action='store_true',
                     help='compile the generated code at -O2 without a profile (the --pgo level), for A/B builds')
+    ap.add_argument('--lifted-abi', type=int, choices=(0, 1, 2), default=LIFTED_ABI,
+                    help='how lifted functions call each other (runtime/cpu.h RT_LIFTED_ABI): 0 the plain Cpu pointer, '
+                         '1 the pointer 128 bytes in, 2 (default) that with the System V convention on Windows; for A/B '
+                         'builds of one lift')
     ap.add_argument('--fpform', action=argparse.BooleanOptionalAction, default=True,
                     help='compile the generated code with RT_FPFORM: cheaper exact forms of the FP result check and '
                          'FPCR tests (runtime/simd_fp.h, runtime/simd.h), bit-identical results; on by default, '
                          '--no-fpform builds the plain forms for A/B builds')
+    ap.add_argument('--fpnative', action=argparse.BooleanOptionalAction, default=True,
+                    help='compile the generated code with RT_FPNATIVE: skip FP result checks for IEEE add/sub/mul/div/'
+                         'sqrt/madd/abd (runtime/simd_fp.h); on by default, --no-fpnative keeps the exact checks for '
+                         'A/B builds')
     ap.add_argument('--expected', type=Path,
                     help='expected hashes (default tools/data/expected-<display version>.json)')
     ap.add_argument('--portable', action='store_true',
@@ -1289,6 +1336,7 @@ def main():
                          'moves with its build kit and build folder)')
     args = ap.parse_args()
     set_cpu(args.cpu)
+    set_lifted_abi(args.lifted_abi)
     if args.portable:
         global PORTABLE
         PORTABLE = True
@@ -1304,6 +1352,8 @@ def main():
         GEN_FLAGS[GEN_FLAGS.index('-O1')] = '-O2'
     if args.fpform:   # exact forms of runtime/simd_fp.h and simd.h, bit for bit the plain ones (tests/fpform_check.py)
         GEN_FLAGS.append('-DRT_FPFORM')
+    if args.fpnative:
+        GEN_FLAGS.append('-DRT_FPNATIVE')
     extracted = None if args.exefs and args.romfs else work_dir() / 'extracted' / args.version
     paths = {'exefs': (args.exefs or extracted / 'exefs').resolve(),
              'romfs': (args.romfs or extracted / 'romfs').resolve(),
@@ -1417,7 +1467,7 @@ def main():
         pairs, why, skipped = main_objects(gen, main_out, RUNTIME, mods)
         dt = time.monotonic() - t0
     if out != main_out:   # forks hold hardlinks to the main build's objects; the main build keeps its own
-        unlink_shared(out, mods, pairs or {})
+        unlink_shared(out, mods, pairs or {}, linked=not args.toolchain)
     if pairs is not None:
         link_objects(out, pairs)
         total = sum(len(v) for v in mods.values())

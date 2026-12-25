@@ -45,6 +45,22 @@ uint64_t texpacks_inspect(const char *romfs, int *hdpack_4k) {
     return grow;
 }
 
+static int only_cb(const char *name, int kind, uint64_t size, void *ctx) {   // *ctx: 0 at the top, 1 in System; 2 TexToGo is there; -1 no
+    int *at = ctx, in_system = *at & 1, dir = kind == PLAT_FS_DIR;
+    (void)size;
+    if (in_system ? dir && (!strcasecmp(name, "HeapSize") || !strcasecmp(name, "Resource")) : dir && !strcasecmp(name, "System")) return 1;
+    if (!in_system && dir && !strcasecmp(name, "TexToGo")) { *at |= 2; return 1; }
+    *at = -1;
+    return 0;
+}
+int texpacks_only(const char *romfs) {
+    char dir[4096];
+    int top = 0, in_system = 1;
+    if (plat_fs_list(romfs, only_cb, &top) != PLAT_FS_OK || top != 2) return 0;
+    if (snprintf(dir, sizeof dir, "%s/System", romfs) >= (int)sizeof dir) return 0;
+    return plat_fs_kind(dir) != PLAT_FS_DIR || (plat_fs_list(dir, only_cb, &in_system) == PLAT_FS_OK && in_system == 1);
+}
+
 // ---- the import
 static PlatMutex lock = PLAT_MUTEX_INIT;
 static TexPacksState state = TEXPACKS_IDLE;

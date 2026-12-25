@@ -52,7 +52,7 @@ survive a code path that never reads the field.
 | # | Cheat | What it does | Runs as | Live |
 |---|---|---|---|---|
 | 1 | Invincible (Ignore Hits) | Damaging hits are ignored: the damage routine's comparison at `main+0x83E86C` becomes a call into a cave that decides whether the hit applies. | **not implementable** — the cave at `main+0x2B19FD0` contains `tbnz`, `cbnz` and `cbz` | no |
-| 2 | Inf. Health | The health update copies the stored maximum (`player+0x18`) into the current health (`player+0x8`) each time it runs. | code site, inlined cave, `main+0x64C008` | yes |
+| 2 | Inf. Health | The health update copies the maximum into the current health each time it runs. The file reads the maximum from the place in memory right behind the current value; the native switch asks the life component for it ([The maximum](#the-maximum-of-infinite-durability-and-infinite-health)). | code site, inlined cave, `main+0x64C008` | yes |
 | 3 | Inf. Stamina | The stamina drain step adds the drain (`fadd s1, s2, s1`); the replacement only copies (`fmov s1, s2`), so nothing is taken. | code site, `main+0x9F1DC4` | yes |
 | 4 | Inf. Stamina (Master Sword quest only) | Forces `6000.0` into the stamina bar (`mov x15, #0x45BB8000; str w15, [x19]`) instead of the computed value. For the Master Sword trials, where the bar must not refill normally. | code site, `main+0xA5DD98`/`0xA5DDA0` | yes |
 | 5 | Inf. Battery | The battery store keeps the full charge (`str s9`) instead of the drained one (`str s8`) at both branches of the cell update. | code site, `main+0xB96074` and `0xB960EC` | yes |
@@ -111,7 +111,7 @@ survive a code path that never reads the field.
 | # | Cheat | What it does | Runs as | Live |
 |---|---|---|---|---|
 | 34 | Free Shopping | The purchase price becomes 0 (`csel w22, wzr, w24, ne`). | code site, `main+0x1E8B2A0` | yes |
-| 35 | Inf. Equipment Durability | No wear is taken: the durability subtraction multiplies by zero (`msub w8, wzr, w9, w8`) and the two callers keep the stored durability. Fire still breaks it, as the name says. | code site, inlined caves, `main+0x1B73A14`, `main+0x835F58`, `main+0x836440` | yes |
+| 35 | Inf. Equipment Durability | The uses left on the equipped weapon, bow and shield, and on what is fused to them, are set to their maximum each time the game copies them into the save data (`main+0x835F58` and `main+0x836440`). The third site is no wear: it takes the cost of a shot from the energy of a rod that shoots gems, and the cost becomes 0 (`msub w8, wzr, w9, w8`). Fire still breaks it, as the name says. | code site, inlined caves, `main+0x1B73A14`, `main+0x835F58`, `main+0x836440` | yes |
 | 36 | Inf. Arrows | An arrow use asks to take 0 arrows (`mov w1, wzr` instead of `mov w1, #-1`). | code site, `main+0x15D66C0` | yes |
 | 37 | Inf. Zonai Devices | A Zonai device use asks to take 0 (`mov w1, wzr`). | code site, `main+0x1A6949C` | yes |
 | 38 | Inf. Zonai Device Duration | The device's life timer is frozen (`fmov s1, wzr`). | code site, `main+0x118E5CC` | yes |
@@ -160,12 +160,12 @@ description there that names the mechanism. Eight are implemented; Invincible is
 
 | Switch | `totk.ini` key | Patch set | Mechanism | Sites (1.2.1) |
 |---|---|---|---|---|
-| Infinite durability | `cheat_durability` | `native_durability` | code site, cave inlined | `main+0x835F58`, `0x836440`, `0x1B73A14` |
+| Infinite durability | `cheat_durability` | `native_durability` | code site, own inline | `main+0x835F58`, `0x836440`, `0x1B73A14` |
 | Infinite arrows | `cheat_arrows` | `native_arrows` | code site | `main+0x15D66C0` |
 | Infinite Zonai devices | `cheat_zonai` | `native_zonai` | code site | `main+0x1A6949C` |
 | Infinite food | `cheat_food` | `native_food` | code site | `main+0x1A6D2C0`, `0x1A6D3D0` |
 | Free shopping | `cheat_free_shopping` | `native_shopping` | code site | `main+0x1E8B2A0` |
-| Infinite health | `cheat_health` | `native_health` | code site, cave inlined | `main+0x64C008` |
+| Infinite health | `cheat_health` | `native_health` | code site, own inline | `main+0x64C008` |
 | Infinite stamina | `cheat_stamina` | `native_stamina` | code site | `main+0x9F1DC4` |
 | Infinite battery | `cheat_battery` | `native_battery` | code site | `main+0xB96074`, `0xB960EC` |
 | Invincible | — | — | **not implementable**, see below | — |
@@ -178,20 +178,20 @@ wrong address stops the lift instead of patching memory:
 
 | Switch | Patch set | Mechanism | Sites (1.4.3) |
 |---|---|---|---|
-| Infinite durability | `native_durability` | code site | `main+0x21ECA9C`, `0x282E58`, `0x2829F4` |
+| Infinite durability | `native_durability` | code site, own inline | `main+0x21ECA9C`, `0x282E58`, `0x2829F4` |
 | Infinite arrows | `native_arrows` | code site | `main+0x1B78CD0` |
 | Infinite Zonai devices | `native_zonai` | code site | `main+0x20B2A1C` |
 | Infinite food | `native_food` | code site | `main+0x20B3ABC`, `0x20B3B98` |
 | Free shopping | `native_shopping` | code site | `main+0x250767C` |
-| Infinite health | `native_health` | code site, three-word inline | `main+0x4407D0` |
+| Infinite health | `native_health` | code site, own inline | `main+0x4407D0` |
 | Infinite stamina | `native_stamina` | code site | `main+0x31D398` |
 | Infinite battery | `native_battery` | code site | `main+0x78251C`, `0x782568` |
 
 Two of these are not a straight copy of the 1.2.1 words:
 
-- **health** `main+0x4407D0` is `ldr x8, [x0]` (`f9400008`) in front of `ldr x8, [x8, #0x10]; blr x8`; the 1.2.1 inline
-  inserts `ldr w8, [x0, #0x18]; str w8, [x0, #8]` before that load. A `site` replacement is lifted into C, so the three
-  words are an insertion, not a byte overwrite: the two instructions after the site still run.
+- **health** `main+0x4407D0` is `ldr x8, [x0]` (`f9400008`) in front of `ldr x8, [x8, #0x10]; blr x8`; the
+  replacement stores the maximum before that load. A `site` replacement is lifted into C, so its words are an
+  insertion, not a byte overwrite: the two instructions after the site still run.
 - **stamina** `main+0x31D398` is `fmadd s0, s0, s8, s2` (`1f080800`), not 1.2.1's `fadd`; the 1.4.3 cheat file's own
   replacement is `fmov s0, s2` (`1e204040`), which is what the set uses. The 1.2.1 replacement does not apply there.
 
@@ -200,8 +200,25 @@ version's own offsets, so a 1.4.3 log names 1.4.3 addresses.
 
 Every switch is **live**: `rt_patch_switch` writes the one byte the lifted site reads, so the game does not restart and
 does not rebuild to change one. The replacements are the same words `tools/cheats.py` derives from the cheat file for
-the same offsets, so a native switch and the mod cheat of the same name run identical code; the mod's sets stay as they
-are and the native ones exist without the mod installed.
+the same offsets, so a native switch and the mod cheat of the same name run identical code, except infinite durability
+and infinite health (next section); the mod's sets stay as they are and the native ones exist without the mod installed.
+
+### The maximum of infinite durability and infinite health
+
+Both cheats set a current value to its maximum: the uses left on an item, or Link's health. The game keeps the current
+value and the maximum in two small objects of their own. The cheat file reads the maximum at the current value's address
+plus `0x18`, which is past the end of that object and holds the maximum only while its object lies directly behind. The
+game asks for the two right after each other, so it usually does, but nothing guarantees it.
+
+The native switches take the maximum from the life component the value belongs to, so they do not depend on where the
+objects lie. An actor without a maximum keeps its current value. The sites are the cheat file's, the replacement words
+are not, and a cheat file's own durability and health cheats still read behind the object.
+
+Three things follow from how infinite durability works. An item that is already worn goes back to its full uses once it is
+equipped, and keeps them when the switch goes off. The extra uses a fuse adds to a weapon still wear off first, as
+without the cheat; only then does the switch hold the item's own uses. And the switch covers more than wear: its site at `main+0x1B73A14`
+(1.4.3 `main+0x21ECA9C`) makes the shots of rods that shoot gems free. The cheat file has that site in the same cheat,
+so the switch keeps it.
 
 The patch sets live at the end of each version's table (`recomp/patches-v121.txt` for 1.2.1, `patches-v143.txt` for
 1.4.3), one `set` line and its `site` lines each, and the runtime side is `runtime/native_cheats.c`: it finds each set
@@ -264,13 +281,12 @@ or entries that mix instruction writes with other opcodes.
 
 ## The second tranche (M5): the multi-value switches
 
-Six more effects from the same 1.2.1 cheat file. Three are plain switches (`cheat_timestop`, `cheat_fall_damage`,
-`cheat_stealth`); the other three have variants, and each is **one setting** whose values are the variants (D2), drawn
+Five more effects from the same 1.2.1 cheat file. Three are plain switches (`cheat_timestop`, `cheat_fall_damage`,
+`cheat_stealth`); the other two have variants, and each is **one setting** whose values are the variants (D2), drawn
 as a selector in the Cheats tab:
 
 | setting | values | sets (1.2.1 sites) |
 |---|---|---|
-| `cheat_damage` | `0`, `2`, `4`, `10`, `30` | `native_damage_2`/`_4`/`_10`/`_30`: main+0x9FA138 and 0x9FA174 (the damage scale) |
 | `cheat_glider` | `0`, `1.5`, `2`, `3` | `native_glider_1_5`/`_2`/`_3`: main+0x1D6EDEC, 0x1D6EDF0 and 0x1D6EE0C (the glider's final step) |
 | `cheat_pickup` | `0`, `2`, `4`, `8` | `native_pickup_2`/`_4`/`_8`: main+0x162A408 (the pickup count) |
 
@@ -282,6 +298,39 @@ the hidden `TOTK_CHEAT_<EFFECT>_<VALUE>` keys exist only for the generated code.
 | `cheat_timestop` | `native_timestop` | main+0xB3920C, `bd403e68` → `d503201f` (the clock's delta read becomes `nop`) |
 | `cheat_fall_damage` | `native_fall_damage` | main+0x9E442C, `35ffed88` → `17ffff6c` (`cbnz` → `b`: always skip the damage) |
 | `cheat_stealth` | `native_stealth` | main+0x695E28 and 0x699360, the noise factor → `1e2703e0` (0.0) |
+
+## Link and enemies (runtime/player_cheats.c)
+
+The top group of the Cheats tab. Its patch sets are on only while a row needs them; the module switches them once a
+frame (`player_cheats_frame`).
+
+| row | setting | set | 1.2.1 | 1.4.3 |
+|---|---|---|---|---|
+| Damage dealt | `cheat_damage`, 0.1-100 | `damage_dealt` | main+0x9FA178 | main+0x335CA4 |
+| Damage taken | `damage_taken`, 0-10 | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Slow healing | `health_regen`, `health_regen_delay` | `player_life` | the same | the same |
+| Copies of dropped items | `drop_copies`, 0-20 | `player_drop` | main+0xCD74E8, 0x1A66454, 0x1A66D4C and 0x1A674E0 | main+0x8998DC, 0x20A57F4, 0x20A6190 and 0x20A69BC |
+| Hearts now, Heart containers, Heal, Defeat Link, Defeat all enemies nearby | none, they act at once | `player_life` | main+0x64B490 | main+0x4403A0 |
+| Stamina now, Stamina wheels, Heal | none | `player_stamina` | main+0x9E6528 | main+0x318B28 |
+
+- **Damage dealt** multiplies the attack multiplier of Link's status effects as the game stores it, so attack meals and
+  set bonuses still count. It took the place of the four fixed sets of the cheat file (2x, 4x, 10x, 30x), which
+  replaced that multiplier; their values in `totk.ini` still work, and `0` still means the game's own damage.
+- **Life** is one component every actor has (on 1.2.1 its update is main+0x64B264, on 1.4.3 main+0x4400B0). The site has
+  the sum of the frame's damage in a register. `Player` gets it multiplied; enemies get a deadly sum while "Defeat all
+  enemies nearby" runs (1.5 s). Hearts are set in the component's values, which the update then stores in the save's
+  data itself.
+- **Limits:** heart containers are whole hearts from 3 to 40, never fewer than the hearts gloom has broken plus one;
+  stamina is 1 to 3 wheels in fifths; both are values the game itself can reach.
+- **Bosses:** the enemies whose names hold `DungeonBoss`, `MiddleBoss`, `Ganon`, `Dragon_` or `Assassin_Boss` are left
+  alone: a story step waits for the stages of their fights.
+
+Three plain switches of the native group came with it: `cheat_fairies` (set `native_fairies`, main+0x1701718; 1.4.3
+main+0x1CD7FD0), `cheat_no_fairy` (`native_no_fairy`, main+0xE48134; main+0x1D0BF34) and `cheat_arrow_materials`
+(`native_arrow_materials`, main+0x1736C68, 0x17370B4, 0x16CE76C and 0x16CE8DC; main+0x1D1FA58, 0x1D1FFD4 and 0x1C95A2C).
+
+Tests: an input script's `CHEAT heal`, `kill`, `enemies`, `life <quarters>`, `max_life <quarters>`, `stamina <n>` and
+`max_stamina <n>` lines ask for the same as the rows, and `TOTK_PLAYER_CHEATS_LOG=1` logs Link's hearts and all damage.
 
 ## Unlimited amiibo (M14)
 
@@ -320,7 +369,7 @@ All 13 sets are verified by `recomp/patches.py` at lift time (the original word 
 ### The second tranche on 1.4.3
 
 The same 13 sets in `recomp/patches-v143.txt` (2026-12-10), every original word read from the 1.4.3 main and matching.
-Time stop, stealth and the damage multipliers are the 1.4.3 cheat file's own sites and words. That file has no fall
+Time stop and stealth are the 1.4.3 cheat file's own sites and words. That file has no fall
 damage or pickup cheat, and its glider cheat rewrites a constant while A is held instead, so those three were found by
 their code:
 
@@ -328,7 +377,6 @@ their code:
 |---|---|---|
 | `cheat_timestop` | main+0x68C15C, `bd403e69` → `d503201f` | cheat 54 of the 1.4.3 file |
 | `cheat_stealth` | main+0x4C4D14 (`1e204100`) and 0x4CB9BC (`1e200c20`) → `1e2703e0` | cheat 6 |
-| `cheat_damage` | main+0x335C40 (`1e2e1008`) and 0x335CA0 (`bd400008`) → `fmov s8, #2/4/10/30` | cheats 13 to 16 |
 | `cheat_glider` | main+0x23F9FA0, 0x23F9FA4 and 0x23F9FC0, the 1.2.1 words | the same twelve instructions around the glider's clamp |
 | `cheat_pickup` | main+0x209E6FC, `52800021` → `mov w1, #2/4/8` | the same load between the hashes 0x22344481 and 0xe1754905 |
 | `cheat_fall_damage` | main+0x313F20, `34000e68` (`cbz w8, 0x3140ec`) → `d503201f` | the fall state byte +0x56d, stored and compared with 1 as on 1.2.1 |

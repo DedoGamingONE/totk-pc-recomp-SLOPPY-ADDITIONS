@@ -10,6 +10,7 @@ path may be a JSON double-quoted string to preserve spaces, `#` and escaped char
   spin <module> <head> <back-edge> [<back-edge> ...]
 
   hook <module> <function> [<function> ...]
+  hook none
 
   plugin <set> <module> <text sha256> <image>
   expect <set> <module> <offset> <old> <new>
@@ -25,7 +26,7 @@ path may be a JSON double-quoted string to preserve spaces, `#` and escaped char
 <address> is a module offset (hex), <original> the instruction word the module has there (checked; a mismatch stops the
 generator), each <replacement> an instruction word (hex) or `@page:x<n>`, which is `adrp x<n>, <patch page>` encoded
 for the site's address. The patch page is the first 4 KiB page after main's image (layout.py leaves the rest of the 2
-MiB-aligned module slot free); the runtime commits it and owns its contents. Words in use, by byte offset: +0..15 the
+MiB-aligned module slot free, and online co-op's host calls have +0x1400..0x1dbf, the page after it, runtime/coop_hooks.c); the runtime commits it and owns its contents. Words in use, by byte offset: +0..15 the
 frame-rate step (runtime/frame_rate.c), +16..55 the output, swapchain and scene sizes (runtime/resolution.c res_init),
 +56..59 the camera's aspect ratio (runtime/resolution.c res_init, set aspect), +60..63 the field-of-view factor
 (runtime/resolution.c res_fov_live, set fov), +64..79 the shadow cascade ends (runtime/resolution.c res_shadow_range,
@@ -33,10 +34,14 @@ set cascade), +92..95 the sun shadow map size (runtime/resolution.c shadow_init,
 (set native_amiibo_rare_2), +128..151 the grass map's extent, step and textures (runtime/resolution.c
 res_grass_range, set grass), +152..167 the full map's view bounds (runtime/resolution.c res_init, set mapview),
 +168..187 the grass blade and far grass ring distance factors of 1.4.3 (runtime/resolution.c res_grass_range, set
-grass), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
+grass), +0x280..0x2df the Link and enemies group's host calls and +0x2f0..0x2f7 its two floats (runtime/player_cheats.c,
+sets player_life, player_stamina, player_drop and damage_dealt), +0x400..0x64f the larger Dream Home's host calls (runtime/dream_home.c, set dream_home), +0xc00..0xcff and
 +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
-panels (runtime/ui_layout.c, set ui_layout), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
-photolook), +0xe90..0xebf the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
+panels (runtime/ui_layout.c, set ui_layout), +0x770..0x7af the pose menu's host calls on the ability wheel
+(runtime/zgw_wheel.c, set zgw_wheel), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
+photolook), +0xd80..0xd9f the armour effects' host calls (runtime/armor_effects.c, set armor_effects),
++0xdc0..0xdcf the animation player's host call (runtime/anim_player.c, set anim_player), +0xe90..0xebf
+the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
 +0xf00..0xf1f auto-attach's host calls (runtime/auto_attach.c, set auto_attach), +0xec0..0xeef the heap
 watch's host calls (runtime/heap_watch.c, set heapwatch), and from +0xf80 the camera load sites' host call
 (runtime/mouse_direct.c, set mouse_direct). A new set takes words outside these.
@@ -120,12 +125,17 @@ A replacement word `@call:<module>+<offset>` is a call of the function there tha
 the Cpu at the call and all read back after it (the callback may change any of them, as exlaunch's hook context
 allows); the flags are published before it and taken back after it, since exlaunch's hook impl saves no NZCV and the
 game code goes on with the flags the callback left (recomp/flags.py plan's hooks). It may stand before the site's last
-word, which is then the original instruction.
+word, which is then the original instruction. An offset on the patch page names a host function of the runtime,
+`void f_<address>(Cpu *c)`, which is called as one: with the plain Cpu pointer and the host's calling convention
+(runtime/cpu.h GuestFn), not as the lifted function a plugin's callback is.
 
 A `hook` line names guest functions (module offsets of function starts; gen.py stops on any other address) whose
 entry the runtime watches: their lifted C starts with FN_ENTER (runtime/cpu.h), a load of g_fnprof and a predicted
 branch to fnprof_hit while the runtime sets it. A table with hook lines puts FN_ENTER into these functions only; a table
 without any keeps it in every function, as does gen.py --fn-enter-all (a whole-game function-entry profile).
+`hook none`, for a version whose runtime watches no function, takes the check out of every function and leaves
+FN_ENTER_OFF (runtime/cpu.h) in its place: no instructions, but the branch shape an execution profile trained with the
+check knows the functions by (docs/pgo.md).
 """
 import json
 from pathlib import Path
@@ -161,6 +171,7 @@ class Table:
         self.page = page
         self.spins = spins or {}   # {module: {back-edge offset: head offset}}
         self.hooks = hooks or {}   # {module: {function offset}}; empty: FN_ENTER in every function
+        self.hooks_off = False     # `hook none`: FN_ENTER_OFF in every function
         self.ordered = set(ordered)
         # {module: {'set', 'sha256', 'image', 'expect': [(module, offset, old, new)] (old and new None for `* *`),
         #  'stubs': {offset},
@@ -198,6 +209,19 @@ class Table:
             self.codes.pop(name, None)
             self.spins.pop(name, None)
             self.entries.pop(name, None)
+
+    def calls_into(self, names):
+        """{module: {function offset}} of the `@call` words in game modules' sites that reach the modules names."""
+        out = {}
+        for mod, sites in self.sites.items():
+            if mod in names:
+                continue
+            for alts in sites.values():
+                for _, words, _ in alts:
+                    for w in words:
+                        if isinstance(w, tuple) and w[0] == 'call' and w[1] in names:
+                            out.setdefault(w[1], set()).add(w[2])
+        return out
 
     def origs_for(self, name, base):
         """The absolute addresses of module name's functions that a plugin's `orig` line copies."""
@@ -249,7 +273,7 @@ class Table:
     def hooks_for(self, name, base):
         """The absolute addresses of the module's hooked functions, or None when the table has no hook line at all
         (FN_ENTER in every function)."""
-        if not self.hooks:
+        if not self.hooks and not self.hooks_off:
             return None
         return {base + o for o in self.hooks.get(name, ())}
 
@@ -259,7 +283,7 @@ class Table:
 
     def for_module(self, name, base, bases=None):
         """{absolute address: [(set index, [words])]} with @page resolved; an @call word becomes ('call', absolute
-        address), which needs bases ({module: base})."""
+        address), or ('host', absolute address) on the patch page, and needs bases ({module: base})."""
         out = {}
 
         def word(a, w):
@@ -270,7 +294,8 @@ class Table:
             known = bases or self.bases
             if w[1] not in known:
                 raise PatchError(f'{name}+{a - base:#x}: @call into {w[1]}, which is not in the layout')
-            return ('call', known[w[1]] + w[2])
+            t = known[w[1]] + w[2]
+            return ('host' if self.page and self.page <= t < self.page + PAGE else 'call', t)
 
         for off, alts in self.sites.get(name, {}).items():
             a = base + off
@@ -282,6 +307,7 @@ def load(path, mods, native=None):
     """Table from a patch file; mods is layout() output [(name, base, size)]. native: (name, text) of a second table read
     after it, the replacements of gen.py --native; path may then be None."""
     sets, index, sites, spins, hooks, ordered, plugins, entries, codes = [], {}, {}, {}, {}, set(), {}, {}, {}
+    hooks_off = False
     bases = {n: (b, s) for n, b, s in mods}
     replaces, build_ids = [], {}
     texts = [(path, Path(path).read_text(encoding='utf-8'), False)] if path is not None else []
@@ -372,6 +398,8 @@ def load(path, mods, native=None):
             build_ids[f[1]] = f[2].lower()
         elif f[0] == 'replace' and len(f) in (7, 8):
             replaces.append(replace_line(f, where, index, bases, replaces, ours))
+        elif f == ['hook', 'none']:
+            hooks_off = True
         elif f[0] == 'hook' and len(f) >= 3:
             if f[1] not in bases:
                 raise PatchError(f'{where}: module {f[1]} not in the layout')
@@ -383,7 +411,10 @@ def load(path, mods, native=None):
     nxt = min((b for _, b, _ in mods if b > base), default=None)
     if nxt is not None and page + PAGE > nxt:
         raise PatchError(f'no room for the patch page after main ({page:#x})')
+    if hooks and hooks_off:
+        raise PatchError(f'{path}: `hook none` beside a hooked function')
     table = Table(sets, sites, page, spins, hooks, ordered, plugins, entries)
+    table.hooks_off = hooks_off
     table.bases = {n: b for n, (b, _) in bases.items()}
     table.codes = codes
     table.replaces, table.build_ids = replaces, build_ids

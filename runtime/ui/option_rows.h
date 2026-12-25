@@ -83,6 +83,10 @@ int opt_text_row(const char *id, const char *label, const char *value, const cha
 bool opt_toggle_text(const char *id, const char *label, const char *desc, bool on, const char *value = nullptr);
 void opt_group_text(const char *title);
 void opt_text_str(const char *text, bool warn = false);
+// Something the caller draws itself (a graph, a colour field), placed and found like a row: draw it only when this is true.
+bool opt_area(const char *id, const char *label);
+// For the ImGui item just drawn in an area: its description while the mouse is on it.
+void opt_custom_item(const char *id, const char *label, const char *desc);
 // lo..hi in steps of step (left and right held for a second go ten times as fast); fmt formats the value ("%.0f %%").
 // The keyboard can type a value in: Enter, a click on the value or a digit typed while the row is selected (a
 // controller's A steps it, as before).
@@ -101,22 +105,23 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
                      const char *fmt = "%g", const char *word = "display", const char *word_text = nullptr);
 
 // A whole number typed in for key (id: the row's own name, unique on the page; the key may have another row too). A,
-// Enter or a click starts typing: the digit keys write the number, Backspace deletes, Enter / A sets it (clamped to
-// lo..hi), Esc / B or moving off the row cancels. Left and right step it by one (held: ten at a time), so a controller
-// alone can set it. cur: the value shown, below lo for none ("-"). fmt formats it ("%d fps").
+// Enter or a click starts typing: the digit keys write the number, Backspace deletes, Enter / A, moving off the row or a
+// click elsewhere sets it (clamped to lo..hi), Esc / B cancels. Left and right step it by one (held: ten at a time), so
+// a controller alone can set it. cur: the value shown, below lo for none ("-"). fmt formats it ("%d fps").
 bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId desc, int lo, int hi, int cur,
                       const char *fmt = "%d");
 // A row the keyboard types text into (a size such as 2560x1080): the digits and accept's extra characters ('.', '-',
-// 'x'). A, Enter or a click starts typing; Enter / A / a click sets it. value: shown while not typing. True on the
-// frame the text was set, which is then in out; the caller checks and applies it.
+// 'x'). A, Enter or a click starts typing; Enter / A / a click sets it, and so does leaving the row,
+// unless accept takes words (OPT_ACCEPT_NAME or a space): those are dropped then. value: shown while not typing. True on
+// the frame the text was set, which is then in out; the caller checks and applies it.
 bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *value, const char *accept, char *out,
                    size_t cap);
 // In accept: the row takes letters (Shift for capitals) and '_' as well, for names
 #define OPT_ACCEPT_NAME "\x01"
 // A colour row (the General tab's menu palette, menu_palette.h): a swatch and #RRGGBB. A / a click or a hex digit
-// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A sets it, Esc / B
-// cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out; the caller
-// validates it with menu_palette_parse_one.
+// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A or leaving the row
+// sets it, Esc / B cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out;
+// the caller validates it with menu_palette_parse_one.
 bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, char *out, size_t cap);
 // True while an entry is being typed in, or on the frame Esc / B cancelled one: the menu then keeps Esc and B from
 // closing it, and Q / E and the shoulders from switching tabs.
@@ -165,4 +170,6 @@ void opt_host_words(const char *shown, const char *hidden, const char *more, con
 const char *opt_host_word(int hidden);
 // The row the strip shows while the menu is held out of view: its name and value.
 void opt_host_current(const char **name, const char **value);
+// True when the row under the cursor takes a typed value.
+bool opt_host_typable(void);
 int opt_restarts_due(void);                   // settings changed that only the next start reads

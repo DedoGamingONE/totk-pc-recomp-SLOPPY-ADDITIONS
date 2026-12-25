@@ -22,7 +22,7 @@ enum { EAGER_OFF, EAGER_ON, EAGER_CHECK, WB_SMALL_DEFAULT = 65536, WB_RUN = 16 }
 static int wb_eager = EAGER_ON, small_pending, wb_trace, vk_ahead_on;
 static int wb_grass_lag = 1;
 #define RT_KNOB_ON(mode) (mode)
-static uint32_t grass_cut_px, generation = 1;
+static uint32_t grass_cut_px = 128, generation = 1;
 static uint64_t wb_limit = WB_SMALL_DEFAULT, grass_previous_taken, completed;
 static struct { int oneshot; } vk_ahead_g = {1};
 static struct { uint64_t frames; } gfx_counters;
@@ -46,6 +46,7 @@ typedef struct {
     struct { uint64_t addr; } pub;
     tex_t t;
     uint64_t run_frame, gpu_fence, wr_fence, wb_last, gpu_seq;
+    int wr_part;
     uint32_t gpu_gen;
     int run, gpu_dirty;
     struct EagerSnap *eager, *previous;
@@ -65,6 +66,7 @@ static uint64_t guard;
 static uint64_t nvn_sync_ahead_guard(void) { return guard; }
 typedef Tex VkTexImage;
 static uint64_t vk_exec_recording_fence(void) { return guard; }
+static int vk_exec_part_mark(void) { return 0; }
 static uint8_t guest, pixels[2];
 static int tracked = 1;
 static int vk_mem_changed(uint64_t addr, uint64_t size, uint32_t since, uint32_t *now) {
@@ -112,7 +114,7 @@ static void render(unsigned frame) {
 
 static void stream(unsigned side) {
     memset(oneoff_last, 0, sizeof oneoff_last);
-    grass_cut_px = side == 128 ? 0 : side;
+    grass_cut_px = side;
     map = (Tex){.pub.addr=0x100000, .t.d={side, side, NVN_FORMAT_RGBA8, NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET}};
     max_owned = map.t.L.size = side * side * 4;
     render(1);
@@ -154,7 +156,8 @@ static void rejected(void) {
 int main(void) {
     stream(128);
     stream(192);
-    assert(grass_previous_taken == 2 * 99);
+    stream(64);    // grass_range 50: smaller than the game's map
+    assert(grass_previous_taken == 3 * 99);
     Tex other = map;
     other.run = 2;
     other.run_frame++;

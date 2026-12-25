@@ -250,6 +250,22 @@ int vk_wlight_shadow_list(const VkFrame *fr, float pos[4][4], uint32_t serial[4]
     return n;
 }
 
+int vk_wlight_list(const VkFrame *fr, float pos[4][4], float col[4][4]) {
+    if (!vk_wlight_wanted() || !fr->ok) return 0;
+    int n = 0;
+    plat_mutex_lock(&L.lock);
+    for (int i = 0; i < MAX_LIGHTS; i++) {
+        const WLight *w = &L.l[i];
+        float v[3];
+        if (!w->used || !view_light(fr, w, v)) continue;
+        memcpy(pos[n], v, sizeof v), pos[n][3] = w->reach;
+        for (int k = 0; k < 3; k++) col[n][k] = colors[w->color].rgb[k] * WL_GAIN * w->bright / 100.0f;
+        n++;
+    }
+    plat_mutex_unlock(&L.lock);
+    return n;
+}
+
 static struct {
     PlatMutex lock;
     int tried, ok, logged;

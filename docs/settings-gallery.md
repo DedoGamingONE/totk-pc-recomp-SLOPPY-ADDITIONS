@@ -15,7 +15,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 **Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Inventory+](#inventory) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
-**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats)
+**Content** · [Mods](#mods) · [Texture packs](#texture-packs) · [Autobuild](#autobuild) · [Amiibo](#amiibo) · [Cheats](#cheats) · [Actors](#actors)
 
 **System** · [General](#general) · [Companion](#companion) · [Sound](#sound) · [Advanced](#advanced)
 
@@ -284,7 +284,7 @@ person on and off in play, set **First-person camera key** or **First-person cam
 
 While the free camera flies, **A** takes a photo, **Y** steps through your colour looks and **X** through the framing
 guides. **Photo size** can save the game's own resolution when that is above your window's, **Photo shape** cuts to square,
-4:5, 9:16, 4:3 or 21:9, and **Self-timer** waits up to 10 seconds. **Clean photos** leaves out the port's own overlays,
+4:5, 9:16, 4:3 or 21:9, and **Self-timer** waits up to 10 seconds. **Clean photos** leaves out the port's own overlays except Inventory+ screens,
 such as the FPS counter. To place the camera exactly, press **L** to halve its speed (**R** doubles it), or hold the left
 stick's click or **Left Shift** for slow, fine movement.
 
@@ -448,6 +448,12 @@ Slopes, collisions and other forces still act on you.
 [![Amiibo page](images/tabs/amiibo.png)](images/tabs/amiibo.png)
 
 Select a dump from your own collection, tap it and lift it from the reader. Folder names depend on your library. [Rows and defaults](settings-menu/game.md#amiibo)
+
+## Actors
+
+[![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
+
+Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
 
 ## Autobuild
 

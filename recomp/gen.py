@@ -17,7 +17,7 @@ function when the GOT word the stub loads is that address (runtime/pltdirect.h) 
 
 Output, under --out:
   layout.h, layout.json        module bases (recomp/layout.py)
-  <mod>/<mod>_NNNN.c           one `void f_<addr>(Cpu *c)` per guest function, about --chunk-bytes of C per file
+  <mod>/<mod>_NNNN.c           one `void f_<addr>(CpuB *cb)` per guest function, about --chunk-bytes of C per file
   <mod>/<mod>_table.c          sorted <mod>_fn_addrs[] / <mod>_fn_ptrs[] / <mod>_fn_count for rt_dispatch
   <mod>/manifest.json          chunk list, function count, statistics and timings
   <mod>/lift_cache.json        per chunk: the key of its inputs, its file's SHA-256, size and mtime, and its results
@@ -42,7 +42,7 @@ the input; a chunk whose text did not change is not rewritten and keeps its mtim
 A chunk is not lifted again when its inputs did not change. Its text depends only on the generator (recomp/*.py,
 GENERATED_MARKER, the Emitter options), the module (its file, its base, and the function starts discovered from it),
 the chunk's number and functions, and the patch sites, spin waits and function hooks inside the chunk's address
-range (and whether the patch table has hooks at all): the per-module caches of recomp/jumptables.py are derived from
+range (and whether the patch table has hooks at all, or `hook none`): the per-module caches of recomp/jumptables.py are derived from
 the module's bytes and base, and its per-function state is reset for each function. The SHA-256 of all of these is the chunk's key. <mod>/lift_cache.json records the key of each chunk
 with the SHA-256, size and mtime of the file it wrote and the results the manifest and folded.txt need, under a
 digest of the entry. A chunk whose entry is intact, whose key matches and whose file still has that size, mtime and
@@ -51,14 +51,17 @@ holding its sites. --no-cache, or TOTK_LIFT_CACHE=0 in the environment, lifts ev
 """
 import argparse
 import bisect
+import collections
 import hashlib
 import json
 import multiprocessing as mp
+import multiprocessing.connection
 import os
 import re
 import shutil
 import sys
 import time
+import traceback
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -93,7 +96,7 @@ PLT_ADRP_MASK, PLT_ADRP = 0x9F00001F, 0x90000010   # adrp x16
 PLT_LDR_MASK, PLT_LDR = 0xFFC003FF, 0xF9400211     # ldr x17, [x16, #imm12 * 8]
 PLT_BR = 0xD61F0220                                 # br x17
 PLT_MARK = '/*plt*/'
-PLT_TAIL = f'{MUSTTAIL} rt_dispatch(c {PLT_MARK});'
+PLT_TAIL = f'{MUSTTAIL} rt_dispatch(CPUB(c) {PLT_MARK});'
 R_JUMP_SLOT = 1026
 
 # Estimated bytes of C per instruction, by class, for chunking (estimate_sizes()).
@@ -124,10 +127,18 @@ def code_name(k, a, orig=False):
 
 
 def fn_head(name, static=False):
-    """Opening line of an emitted function. The caller passes the Cpu pointer as c_; the body works with
-    c = rt_cpu_rebase(c_) (runtime/cpu.h), the same address that clang keeps as c_ + 128 in a register, so x0-x30 and
-    sp take an 8-bit displacement. recomp/vlocals.py FN matches this line."""
-    return f'{"static " if static else ""}void {name}(Cpu *c_) {{ Cpu *const c = rt_cpu_rebase(c_);'
+    """Opening line of an emitted function. The caller passes CPUB(c) (runtime/cpu.h: the pointer and the calling
+    convention of lifted functions), the body works with c. recomp/vlocals.py FN matches this line."""
+    return f'{"static " if static else ""}void RT_LIFTED {name}(CpuB *cb) {{ Cpu *const c = rt_cpu(cb);'
+
+
+def fn_proto(name, static=False):
+    return f'{"static " if static else ""}void RT_LIFTED {name}(CpuB *cb);'
+
+
+def host_proto(name):
+    """A host function of the runtime that lifted code calls by name (recomp/patches.py `@call` on the patch page)."""
+    return f'void {name}(Cpu *c);'
 
 
 def code_end(name, path, table):
@@ -416,7 +427,7 @@ class Emitter:
 
     def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None,
                  v_locals=vlocals.LOCALS, v_trust=False, hooks=None, fn_enter_all=False, picks=None, origs=None,
-                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None):
+                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None, hooks_off=False):
         self.mod = mod
         # gen.py --plt-direct: {PLT stub start: the function its JUMP_SLOT resolves to} (plt_bindings); the option
         # itself only keys the lift (generator_key)
@@ -424,6 +435,9 @@ class Emitter:
         self.uses_plt = False
         self.starts = starts
         self.patched = patched or {}   # {address: [(set index, [replacement words])]} (recomp/patches.py)
+        # the host functions among the hook targets, whose calls and prototypes differ (host_proto)
+        self.hosts = {w[1] for alts in self.patched.values() for _, words in alts for w in words
+                      if isinstance(w, tuple) and w[0] == 'host'}
         self.picks = picks or {}       # {contested site: (pick index, {ordered set: value})} (recomp/patches.py)
         self.spins = spins or {}       # {spin wait back-edge: its head} (recomp/patches.py `spin`)
         self.origs = origs or set()    # functions also emitted unpatched, as orig_name() (recomp/patches.py `orig`)
@@ -446,10 +460,17 @@ class Emitter:
         self.v_trust = v_trust     # with v_locals: V8-V15 are not reloaded after a call
         # Functions that start with FN_ENTER (recomp/patches.py `hook`): None is every function
         self.hooks = None if fn_enter_all else hooks
+        self.hooks_off = hooks_off     # `hook none`: FN_ENTER_OFF in the functions without FN_ENTER
         self.uses_patches = False
         self.uses_picks = False
         self.stats = Counter()
         self.unsupported = Counter()
+
+    def enter(self, entry):
+        """The entry watch of the function at entry: lines after its head (recomp/patches.py `hook`)."""
+        if self.hooks is None or entry in self.hooks:
+            return [f'    FN_ENTER({hx(entry)});']
+        return ['    FN_ENTER_OFF;'] if self.hooks_off else []
 
     def scan(self, insns, entry, end):
         """Labels and jump tables of one function: {pc: sorted targets} for resolved tables, 'all' for an
@@ -496,7 +517,7 @@ class Emitter:
         hook."""
         out = []
         for _, words in self.patched[a]:
-            # ('call', target): a plugin's inline hook (recomp/patches.py @call), before the site's own instruction
+            # ('call' or 'host', target): an inline hook (recomp/patches.py @call), before the site's own instruction
             lifted = [Insn('hook', target=w[1]) if isinstance(w, tuple) else self.mod.lifter.lift(w, a) for w in words]
             for j, r in enumerate(lifted):
                 last = j == len(lifted) - 1
@@ -673,13 +694,14 @@ class Emitter:
         text, head = '\n'.join(lines), fn_head(fname(entry))
         if head not in text:
             raise patches.PatchError(f'{entry:#x}: no function head to rename for its replacement')
-        enter = f'    FN_ENTER({hx(entry)});\n'
-        watched = enter in text
+        enter = ''.join(line + '\n' for line in self.enter(entry))
+        if enter not in text:
+            raise patches.PatchError(f'{entry:#x}: no entry watch to move for its replacement')
         text = text.replace(enter, '', 1).replace(head, fn_head(f'fr_{entry:x}'), 1)
-        return (f'void fr_{entry:x}(Cpu *c);\nvoid rb_{entry:x}(Cpu *c);\nvoid {fname(entry)}(Cpu *c) {{\n'
-                f'{enter if watched else ""}'
-                f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(c);\n'
-                f'    {MUSTTAIL} fr_{entry:x}(c);\n}}\n{text}'), refs
+        return (f'{fn_proto(f"fr_{entry:x}")}\n{fn_proto(f"rb_{entry:x}")}\n{fn_head(fname(entry))}\n'
+                f'{enter}'
+                f'    if (__builtin_expect(rt_replace_on[{self.replaced[entry]}], 0)) {MUSTTAIL} rb_{entry:x}(CPUB(c));\n'
+                f'    {MUSTTAIL} fr_{entry:x}(CPUB(c));\n}}\n{text}'), refs
 
     def function(self, entry, end):
         """(lines of C, referenced function starts) for the guest function [entry, end)."""
@@ -694,6 +716,7 @@ class Emitter:
         all_labels = 'all' in tables.values()
         if all_labels:
             labels = set(range(entry, end, 4))
+            self.stats['all_label_entries'] += len(labels)
         # An unresolved computed br re-enters the function through fb_<entry>, a C function of its own, which local
         # flags would not survive; such functions keep NZCV in c->nzcv.
         # The same holds for registers in locals (recomp/regs.py): fb_<entry> keeps them in the Cpu too.
@@ -739,15 +762,14 @@ class Emitter:
                 return f'goto L_{t:x};'
             if direct(t):
                 refs.add(t)
-                return f'{publish(i)}{spill}{MUSTTAIL} {fname(t)}(c);'
+                return f'{publish(i)}{spill}{MUSTTAIL} {fname(t)}(CPUB(c));'
             self.stats['external_branches'] += 1
-            return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(c);'
+            return f'{publish(i)}{spill}c->pc = {hx(t)}; {MUSTTAIL} rt_dispatch(CPUB(c));'
 
-        enter = ([f'    FN_ENTER({hx(entry)});'] if (self.hooks is None or entry in self.hooks) and self.copying is None
-                 else [])
+        enter = self.enter(entry) if self.copying is None else []
         if self.copying is None and entry in self.copies:
             # the copies with a plugin's new code (recomp/patches.py `code`): the first set that is on runs its own
-            enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(c); }}'
+            enter += [f'    if (rt_patch_on[{k}]) {{ {MUSTTAIL} {code_name(k, entry, self.orig_copy)}(CPUB(c)); }}'
                       for k in self.copies[entry]]
             self.uses_patches = True
         if all_labels:
@@ -756,14 +778,14 @@ class Emitter:
             # a loop header, and clang's loop passes then take tens of seconds on one function.
             fb = f'fb_{entry:x}'
             cases = ' '.join(f'case {hx(t)}: goto L_{t:x};' for t in range(entry, end, 4))
-            redispatch = f'{MUSTTAIL} {fb}(c);'
-            out = [f'static void {fb}(Cpu *c);',
+            redispatch = f'{MUSTTAIL} {fb}(CPUB(c));'
+            out = [fn_proto(fb, static=True),
                    fn_head(fname(entry)), *enter, f'    c->pc = {hx(entry)};',
                    f'    {redispatch}', '}',
                    fn_head(fb, static=True), f'    switch (c->pc) {{ {cases} default: break; }}',
-                   f'    {MUSTTAIL} rt_dispatch(c);']
+                   f'    {MUSTTAIL} rt_dispatch(CPUB(c));']
         else:
-            redispatch = f'{MUSTTAIL} rt_dispatch(c);'
+            redispatch = f'{MUSTTAIL} rt_dispatch(CPUB(c));'
             out = [fn_head(fname(entry)), *enter]
             if fp.used:
                 out.append('    ' + fp.decl())
@@ -771,9 +793,9 @@ class Emitter:
         def call(t, a, i):
             if direct(t):
                 refs.add(t)
-                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{fname(t)}(c);{reload_call}{take(i)}'
+                return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}{fname(t)}(CPUB(c));{reload_call}{take(i)}'
             self.stats['external_calls'] += 1
-            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; rt_dispatch(c);{reload_call}{take(i)}'
+            return f'{give(i)}c->x[30] = {hx(a + 4)}; {spill}c->pc = {hx(t)}; rt_dispatch(CPUB(c));{reload_call}{take(i)}'
 
         def op(i, code):
             code = fx(i, code)
@@ -792,7 +814,7 @@ class Emitter:
             if r.kind == 'ret':
                 return f'{spill}return;'
             if r.kind == 'blr':   # an original call through a register (a plugin hooks Zonai Fieldworks' blr x8 sites)
-                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(c);{reload_call}'
+                return (f'{give(i)}c->pc = {r.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
                         f'{take(i)}')
             if r.kind == 'hook':
                 # a call that writes no x30, the whole Cpu current before it and read back after it: the stub saves and
@@ -800,7 +822,8 @@ class Emitter:
                 # exlaunch's hook impl saves no NZCV: the callback sees the flags and the site goes on with its own
                 refs.add(r.target)
                 self.stats['plugin_hook_calls'] += 1
-                return f'{give(i)}{spill}{fname(r.target)}(c);{reload}{take(i)}'
+                arg = 'c' if r.target in self.hosts else 'CPUB(c)'
+                return f'{give(i)}{spill}{fname(r.target)}({arg});{reload}{take(i)}'
             raise patches.PatchError(f'{a:#x}: patched instruction is a {r.kind}')
 
         def fcmp_cond(i, a):
@@ -860,7 +883,7 @@ class Emitter:
             elif k == 'bl':
                 emit(i, '    ' + call(ins.target, a, i))
             elif k == 'blr':
-                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(c);{reload_call}'
+                emit(i, f'    {give(i)}c->pc = {ins.target}; c->x[30] = {hx(a + 4)}; {spill}rt_dispatch(CPUB(c));{reload_call}'
                         f'{take(i)}')
             elif k == 'br':
                 jt = tables.get(a)
@@ -875,7 +898,7 @@ class Emitter:
                     plt = self.plt[entry]
                     emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {PLT_TAIL}')
                 else:
-                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {MUSTTAIL} rt_dispatch(c);')
+                    emit(i, f'    {publish(i)}{spill}c->pc = {ins.target}; {MUSTTAIL} rt_dispatch(CPUB(c));')
             elif k == 'ret':
                 emit(i, f'    {publish(i)}{spill}return;')
             else:
@@ -933,18 +956,17 @@ class Emitter:
         refs = set()
         if target in self.starts:
             refs.add(target)
-            call = f'    {fname(target)}(c);'
+            call = f'    {fname(target)}(CPUB(c));'
         else:
             self.stats['external_calls'] += 1
-            call = f'    c->pc = {hx(target)}; rt_dispatch(c);'
-        enter = [f'    FN_ENTER({hx(entry)});'] if self.hooks is None or entry in self.hooks else []
-        return ([f'void {fname(entry)}(Cpu *c) {{', *enter,
+            call = f'    c->pc = {hx(target)}; rt_dispatch(CPUB(c));'
+        return ([fn_head(fname(entry)), *self.enter(entry),
                  f'    c->x[16] = {hx(slot)};',                 # adrp x16, slot page; add x16, x16, #lo
                  f'    uint64_t cont = lda64(c->x[16]);',       # ldar x30, [x16]: the continuation the init left
                  f'    c->x[30] = cont;',
                  call,
                  f'    c->pc = cont;',
-                 f'    {MUSTTAIL} rt_dispatch(c);',
+                 f'    {MUSTTAIL} rt_dispatch(CPUB(c));',
                  '}'], refs)
 
 
@@ -971,8 +993,8 @@ def chunk_text(name, number, emitter, fns):
             body.append(emitter.code_copy(entry, end, k, refs))
             copies.append(code_name(k, entry))
     # Every referenced function gets a prototype, including ones defined later in this chunk.
-    protos = ''.join(f'void {fname(r)}(Cpu *c);\n' for r in sorted(refs))
-    protos += ''.join(f'static void {n}(Cpu *c);\n' for n in copies)
+    protos = ''.join(f'{(host_proto if r in emitter.hosts else fn_proto)(fname(r))}\n' for r in sorted(refs))
+    protos += ''.join(f'{fn_proto(n, static=True)}\n' for n in copies)
     if emitter.uses_patches:
         protos += 'extern uint8_t rt_patch_on[];\n'
     if emitter.uses_picks:
@@ -1049,6 +1071,7 @@ def _emitter(name):
                                            _W['patches'].for_module(name, base),
                                            spins=_W['patches'].spins_for(name, base),
                                            hooks=_W['patches'].hooks_for(name, base),
+                                           hooks_off=_W['patches'].hooks_off,
                                            picks=_W['patches'].picks_for(name, base),
                                            origs=_W['patches'].origs_for(name, base),
                                            codes=_W['patches'].codes_for(name, base),
@@ -1097,28 +1120,175 @@ def _emit_chunk(task):
             'mtime_ns': st.st_mtime_ns if st else None}
 
 
+CRASH_ROUNDS = 3   # how often emit_chunks goes on with half the workers after a crash before it gives up
+# connection.wait on Windows takes at most 63 handles
+MAX_WORKERS = 60
+
+
+def _test_crash(number, tries):
+    """Test hook: TOTK_LIFT_TEST_CRASH=<chunk>:<kind>:<times> makes the first <times> tries at that chunk fail as a
+    faulty PC does: `die` ends the worker process as an access violation does, `raise` raises an error."""
+    hook = os.environ.get('TOTK_LIFT_TEST_CRASH')
+    if not hook:
+        return
+    chunk, kind, times = hook.split(':')
+    if number == int(chunk) and tries < int(times):
+        if kind == 'die':
+            os._exit(0xC0000005 - (1 << 32) if os.name == 'nt' else 139)
+        raise TypeError('test error')
+
+
+def _worker(conn, init):
+    """Worker process: writes the chunks it receives until the parent sends None or is gone (the pipe closes)."""
+    try:
+        _worker_init(*init)
+        while (job := conn.recv()) is not None:
+            task, tries = job
+            try:
+                _test_crash(task[1], tries)
+                answer = 'done', _emit_chunk(task)
+            except MemoryError:
+                answer = 'memory', None
+            except (Exception, SystemExit):
+                answer = 'error', traceback.format_exc()
+            conn.send(answer)
+            if answer[0] != 'done':
+                return   # its state may be damaged: the parent takes a new process
+    except (EOFError, OSError, KeyboardInterrupt):
+        pass
+
+
+def _exit_text(code):
+    """A process exit code, in hex when it is a Windows exception code (0xC0000005: access violation)."""
+    return f'0x{code & 0xFFFFFFFF:08X}' if code is not None and not -256 < code < 256 else str(code)
+
+
+def emit_chunks(pending, jobs, init, plt):
+    """Write the chunks of pending on worker processes; yields _emit_chunk's result of each. init, plt: _worker_init's
+    arguments around the worker count.
+
+    Not multiprocessing.Pool: when a worker process dies, Pool starts another one but never hands out the lost chunk
+    again, so the lift waits for it forever. Here each worker has a pipe of its own, which closes when the process
+    ends. Chunk writes are atomic and idempotent, so a lost chunk is simply written again:
+    - a worker that died: its exit code is logged and the lift goes on with half the workers, CRASH_ROUNDS times;
+    - out of memory: half the workers, down to one;
+    - an error in the lifter: once more in a new process. The same chunk failing again is a real error.
+    The lines that start with "emit:" are read by installer/steps.py (EMIT_RECOVERED, EMIT_GAVE_UP)."""
+    ctx = mp.get_context('spawn')
+    todo, tries, failed = collections.deque(pending), Counter(), set()
+    active = {}   # connection: (process, its chunk, the worker count when it started)
+    target, rounds, recovered = min(jobs, MAX_WORKERS), 0, 0
+
+    def give(conn, proc, crowd):
+        task = todo.popleft()
+        active[conn] = proc, task, crowd
+        try:
+            conn.send((task, tries[task[:2]]))
+        except OSError:
+            pass   # the process is gone: the wait below reports its closed pipe
+
+    def halve():
+        # Workers above the target finish their chunk first; failures among them belong to the crowd that is already
+        # being reduced, so only a failure of the smaller crowd reduces it again.
+        nonlocal target
+        if len(active) >= target:
+            return False
+        target = max(1, target // 2)
+        return True
+
+    try:
+        while todo or active:
+            while todo and len(active) < target:
+                conn, theirs = ctx.Pipe()
+                proc = ctx.Process(target=_worker, args=(theirs, (*init, target, plt)), daemon=True)
+                try:
+                    proc.start()
+                except OSError:   # it died while it was being sent its data; the wait below reports it
+                    if proc.pid is None:
+                        raise
+                theirs.close()   # so that the pipe closes with the process
+                give(conn, proc, target)
+            for conn in mp.connection.wait(list(active)):
+                proc, task, crowd = active.pop(conn)
+                file = Path(task[2]).name
+                try:
+                    kind, value = conn.recv()
+                except Exception:   # the pipe closed, or what came through it is damaged
+                    proc.join(5)
+                    if proc.is_alive():
+                        proc.kill()
+                        proc.join()
+                    kind, value = 'died', _exit_text(proc.exitcode)
+                if kind == 'done':
+                    yield value
+                    if todo and len(active) < target:
+                        give(conn, proc, crowd)
+                        continue
+                    try:
+                        conn.send(None)
+                    except OSError:
+                        pass
+                    conn.close()
+                    continue
+                conn.close()
+                todo.appendleft(task)
+                tries[task[:2]] += 1
+                if kind == 'memory':
+                    if crowd == 1:   # started when no other worker was wanted
+                        raise MemoryError(f'{file}: out of memory with one worker')
+                    if halve():
+                        print(f'emit: out of memory with {crowd} workers, retrying with {target}', file=sys.stderr, flush=True)
+                elif kind == 'died':
+                    recovered += 1
+                    print(f'emit: a worker process crashed with exit code {value} while it wrote {file}',
+                          file=sys.stderr, flush=True)
+                    if halve():
+                        rounds += 1
+                        if rounds > CRASH_ROUNDS:
+                            raise SystemExit(f'emit: gave up: worker processes keep crashing, the last one with exit '
+                                             f'code {value} in {file}')
+                        print(f'emit: retrying with {target}', file=sys.stderr, flush=True)
+                else:
+                    print(value, file=sys.stderr, flush=True)
+                    if task[:2] in failed:
+                        raise SystemExit(f'{file}: failed twice: {value.strip().splitlines()[-1]}')
+                    failed.add(task[:2])
+                    recovered += 1
+                    print(f'emit: {file} failed; trying it again in a new process', file=sys.stderr, flush=True)
+        if recovered:
+            print(f'emit: recovered from {recovered} failure{"s" if recovered != 1 else ""} that did not repeat',
+                  file=sys.stderr, flush=True)
+    finally:   # after an error, or a cancel: the workers still running are of no use
+        for conn, (proc, *_) in active.items():
+            proc.kill()
+            conn.close()
+
+
 # ------------------------------------------------------------------------------------------------ driver
 
-def table_text(name, addrs, extra=None, plt=None):
+def table_text(name, addrs, extra=None, plt=None, stand_ins=()):
     """<mod>_table.c: the function starts and their C; extra {address: C function name} adds entries of functions
     lifted elsewhere (a plugin's trampoline reaching the unpatched copy of a game function, recomp/patches.py `orig`).
     plt: [(GOT slot, bound function)] of a --plt-direct lift's bound stubs, as <mod>_plt_bound[] and
-    <mod>_plt_bound_count for the boot check (runtime/dispatch.c rt_plt_check)."""
+    <mod>_plt_bound_count for the boot check (runtime/dispatch.c rt_plt_check).
+    stand_ins: addresses that get a C function of their own but no table entry (--pre-init-plugins, main())."""
     extra = extra or {}
     names = {a: fname(a) for a in addrs if a not in extra}
     names.update(extra)
     addrs = sorted(names)
     lines = [header(f'{name} function table'), '#include "cpu.h"\n\n']
-    lines += [f'void {names[a]}(Cpu *c);\n' for a in addrs]
+    lines += [f'{fn_proto(names[a])}\n' for a in addrs]
     lines.append(f'\nconst uint64_t {name}_fn_addrs[] = {{\n')
     lines.append(',\n'.join(hx(a) for a in addrs))
-    lines.append(f'\n}};\nconst GuestFn {name}_fn_ptrs[] = {{\n')
+    lines.append(f'\n}};\nconst LiftedFn {name}_fn_ptrs[] = {{\n')
     lines.append(',\n'.join(names[a] for a in addrs))
     lines.append(f'\n}};\nconst uint64_t {name}_fn_count = {len(addrs)};\n')
     if plt:
         lines.append(f'\nconst uint64_t {name}_plt_bound[] = {{\n')
         lines.append(',\n'.join(f'{hx(g)}, {hx(t)}' for g, t in plt))
         lines.append(f'\n}};\nconst uint64_t {name}_plt_bound_count = {len(plt)};\n')
+    for a in sorted(stand_ins):
+        lines.append(f'\n{fn_head(fname(a))}\n    c->pc = {hx(a)};\n    rt_dispatch(CPUB(c));\n}}\n')
     return ''.join(lines)
 
 
@@ -1198,11 +1368,11 @@ def code_copies(codes, starts):
 
 
 def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook_addrs, picks=None, origs=None,
-              codes=None, tramps=None, plt=None, replaced=None):
+              codes=None, tramps=None, plt=None, replaced=None, hooks_off=False):
     """Key of one chunk: its module, number (in its header) and functions, and the patch sites (set index and
     replacement words, @page resolved, so the patch page is in them), the pick index and values of its contested
     sites, spin waits and hooked functions inside its address range; hook_addrs None (FN_ENTER in every function) keys
-    apart from an empty list. Every input of the chunk text that is not in generator_key or module_key must be added
+    apart from an empty list, and hooks_off (FN_ENTER_OFF) from both. Every input of the chunk text that is not in generator_key or module_key must be added
     here, with a case in tests/lift_cache_test.py."""
     lo, hi = fns[0][0], fns[-1][1]
     in_chunk = in_span(site_addrs, lo, hi)
@@ -1226,6 +1396,8 @@ def chunk_key(mod_key, number, fns, patched, site_addrs, spins, spin_addrs, hook
     ours = [[a, replaced[a]] for a in in_span(sorted(replaced or ()), lo, hi)]
     if ours:   # none: the key it had before `replace` lines
         parts.append(['replace', ours])
+    if hooks_off:
+        parts.append('hook none')
     return _key(*parts)
 
 
@@ -1337,7 +1509,7 @@ def write_replacements(out, table, native, check, plugins, paths, starts_abs, pl
                                                      **{**opts, 'fn_enter_all': False})
                 lines, _ = e.function(c.entry, c.end)
                 body.append(replace.checked_copy('\n'.join(lines), c.entry, copied))
-            protos = ''.join(f'void fk_{a:x}(Cpu *c);\n' for a in sorted(copied))
+            protos = ''.join(f'{fn_proto(f"fk_{a:x}")}\n' for a in sorted(copied))
             vdef = '#define RT_VLOCALS 1\n' if opts['v_locals'] else ''
             texts['replace_checked.c'] = (
                 header('copies of lifted functions for TOTK_REPLACE_CHECK') + vdef + '#include "cpu.h"\n#include "simd.h"\n'
@@ -1454,6 +1626,10 @@ def main():
                          'replaced)')
     if args.pre_init_plugins:
         table.for_pre_init_plugins(files)
+    # The hook sites of the previous run's plugin block call stubs a plugin's init writes, which the pre-init image does
+    # not have. The table file of the plugin defines a stand-in for each, so that main's chunks link unchanged. None
+    # runs: the block's set is off in the service run, and a call would stop in rt_dispatch with the stub's address.
+    stub_calls = table.calls_into(files) if args.pre_init_plugins else {}
     write_if_changed(args.out / 'patches.h', patches.header_text(table, GENERATED_MARKER))
     want = args.modules.split(',') + list(files)
     unknown = set(want) - {n for n, _, _ in mods}
@@ -1539,7 +1715,8 @@ def main():
     write_replacements(args.out, table, native, args.replace_check, files, paths, starts_abs, plt, opts)
     for est_sum, name, number, path, fns, kargs in pending_keys:
         tasks.append((est_sum, (name, number, path, fns, chunk_key(*kargs, plt=plt.get(name),
-                                                                          replaced=info[name]['replaced']))))
+                                                                          replaced=info[name]['replaced'],
+                                                                          hooks_off=table.hooks_off))))
 
     # Largest chunks first, so the pool does not end on a long tail.
     tasks.sort(key=lambda t: -t[0])
@@ -1547,7 +1724,6 @@ def main():
     folded = {name: [] for name in info}
     done_at, errors = {}, []
     t_emit = time.perf_counter()
-    ctx = mp.get_context('spawn')
     jobs, why = pick_jobs(args.jobs)
     pending = [t for _, t in tasks]
     reused = [] if no_cache else reuse(pending, {name: load_cache(d['moddir']) for name, d in info.items()})
@@ -1565,31 +1741,18 @@ def main():
         print(f'emitted {emitted}/{len(tasks)} chunks, 0s', file=sys.stderr, flush=True)
     if len(pending) < jobs:
         jobs, why = max(1, len(pending)), f'{len(pending)} chunk{"s" if len(pending) != 1 else ""} to lift'
-    while pending:
+    if pending:
         print(f'emitting with {jobs} worker{"s" if jobs != 1 else ""} ({why})', file=sys.stderr, flush=True)
-        try:
-            # Chunk writes are atomic and idempotent, so a chunk lost with a failed pool is simply emitted again.
-            # Its folded bytes come with its result: a chunk emitted again reads them again in its new worker.
-            with ctx.Pool(jobs, initializer=_worker_init, initargs=(paths, starts_abs, table, opts, jobs, plt)) as pool:
-                for r in pool.imap_unordered(_emit_chunk, pending, chunksize=1):
-                    results[r['module']].append(r)
-                    folded[r['module']] += r['folded']
-                    if r['error']:
-                        errors.append(r['error'])
-                    done_at[r['module']] = time.perf_counter() - t_emit
-                    emitted += 1
-                    if emitted % 200 == 0 or emitted == len(tasks):
-                        print(f'emitted {emitted}/{len(tasks)} chunks, {time.perf_counter() - t_emit:.0f}s',
-                              file=sys.stderr, flush=True)
-            break
-        except MemoryError:
-            if jobs == 1:
-                raise
-            smaller = jobs // 2
-            print(f'emit: out of memory with {jobs} workers, retrying with {smaller}', file=sys.stderr, flush=True)
-            jobs, why = smaller, 'after out of memory'
-            done = {(r['module'], r['number']) for rs in results.values() for r in rs}
-            pending = [t for t in pending if (t[0], t[1]) not in done]
+        for r in emit_chunks(pending, jobs, (paths, starts_abs, table, opts), plt):
+            results[r['module']].append(r)
+            folded[r['module']] += r['folded']
+            if r['error']:
+                errors.append(r['error'])
+            done_at[r['module']] = time.perf_counter() - t_emit
+            emitted += 1
+            if emitted % 200 == 0 or emitted == len(tasks):
+                print(f'emitted {emitted}/{len(tasks)} chunks, {time.perf_counter() - t_emit:.0f}s',
+                      file=sys.stderr, flush=True)
 
     for name, d in info.items():
         rs = sorted(results[name], key=lambda r: r['number'])
@@ -1600,7 +1763,8 @@ def main():
             unsupported.update(r['unsupported'])
         t = time.perf_counter()
         table_written = write_if_changed(moddir / f'{name}_table.c', table_text(
-            name, d['emitted'], {t: orig_name(f) for t, f in d['extra'].items()}, d.get('plt_pairs')))
+            name, d['emitted'], {t: orig_name(f) for t, f in d['extra'].items()}, d.get('plt_pairs'),
+            {d['base'] + o for o in stub_calls.get(name, ())} - set(d['emitted'])))
         write_if_changed(moddir / 'folded.txt', folded_text(name, merge_ranges(folded[name])))
         removed = remove_stale(moddir, name, d['chunks'], errors)
         manifest = {
@@ -1612,7 +1776,9 @@ def main():
             'chunks': [r['file'] for r in rs],
             'table': f'{name}_table.c',
             'chunk_info': [{'file': r['file'], 'functions': r['functions'], 'bytes': r['bytes'],
-                            'seconds': round(r['seconds'], 2)} for r in rs],
+                            'seconds': round(r['seconds'], 2),
+                            # instructions of its all-label functions (tools/build_game.py NO_PGSO)
+                            **({'entries': n} if (n := r['stats'].get('all_label_entries', 0)) else {})} for r in rs],
             'stats': {
                 **d['discover'],
                 'emitted_functions': stats['functions'],
