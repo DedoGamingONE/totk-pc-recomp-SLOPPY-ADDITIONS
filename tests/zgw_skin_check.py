@@ -542,8 +542,8 @@ class MaterialMaps(unittest.TestCase):
             # Metal fittings and adjacent fabric or leather on the same UV sheet.
             'Armor_1152_Mant_Alb': (1, [(267, 25), (300, 85), (480, 40), (480, 95)], [(400, 180)]),
             'Armor_001_Belt_A_Alb': (2, [(201, 140), (400, 240)], [(140, 180), (245, 280)]),
-            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66)], [(85, 250)]),
-            'Armor_001_Belt_C_Alb': (2, [(248, 145), (264, 320), (435, 460)], [(180, 268)]),
+            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66), (268, 180), (300, 228)], [(85, 250), (460, 250)]),
+            'Armor_001_Belt_C_Alb': (2, [(248, 145), (264, 320), (435, 460), (430, 490)], [(180, 268)]),
             'Armor_001_Upper_Alb': (2, [(103, 375), (141, 369), (125, 342)], [(120, 375), (183, 395), (388, 461)]),
         }
         for base, (kind, fittings, backing) in cases.items():
@@ -586,6 +586,29 @@ class MaterialMaps(unittest.TestCase):
         self.assertEqual(cloth[460, 480, 3], 255)
         self.assertEqual(accs[460, 480, 3], 0)  # separate accessory sheet
         self.assertTrue((cloth[399:401, 330:370, 3] == 0).all())  # continuous inner seam
+
+    def test_gerudo_rubies_are_gem(self):
+        import zgw_outfit_maps as outfits
+        gem = round(outfits.KIND_ID['gem'] * 255 / 31)
+        alb = np.full((512, 512, 3), [25, 23, 25], dtype=np.float32)
+        alb[90:111, 90:111] = [121, 92, 22]       # gold frame
+        alb[95:106, 95:101] = [111, 51, 62]       # lit facet
+        alb[95:106, 101:106] = [47, 15, 18]       # shaded facet
+        alb[300:310, 300:310] = [170, 90, 100]    # pink fabric
+        px = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        self.assertTrue((px[95:106, 95:106, 0] == gem).all())
+        self.assertTrue((px[95:106, 95:106, 3] == 255).all())
+        # Under the gold next to the stone the mark is gem too, so the filtered rim never passes through cloth.
+        self.assertEqual(px[93, 100, 0], gem)
+        self.assertEqual(px[93, 100, 3], 0)
+        self.assertEqual(px[90, 100, 0], round(1 * 255 / 31))
+        self.assertEqual(px[305, 305, 0], round(1 * 255 / 31))
+
+    def test_hylian_hood_chain_is_metal(self):
+        import zgw_outfit_maps as outfits
+        px = outfits.build_map('cloth', outfits.OUTFIT_REGIONS['Armor_001_Hood_Alb'], None)
+        self.assertEqual(px[40, 167, 0], round(outfits.KIND_ID['metal'] * 255 / 31))
+        self.assertEqual(px[200, 100, 0], round(outfits.KIND_ID['cloth'] * 255 / 31))
 
     def test_setup_writes_outfits_and_prefers_patch_textures(self):
         import matl_index

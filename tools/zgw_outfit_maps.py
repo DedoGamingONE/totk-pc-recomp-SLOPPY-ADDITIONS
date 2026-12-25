@@ -98,6 +98,10 @@ OUTFIT_REGIONS: dict[str, list[tuple[list[tuple[float, float]], str]]] = {
     # Hylian (Armor_001): Lower = cloth trousers (top) + leather boots (bottom); Upper = chainmail (top-left, diagonal
     # seam against tunic), dark teal ribbed cloth (middle-left and right-middle), curved leather shoulder pad & straps
     # (bottom-left/middle), and silver clasp (bottom-right).
+    # The chain links of the hood's cape clasp (HoodCapeAccs). The _Spm mask leaves them cloth (user, 2026-12-25).
+    'Armor_001_Hood_Alb': [
+        ([(0.285, 0.035), (0.369, 0.035), (0.369, 0.121), (0.285, 0.121)], 'metal!'),
+    ],
     'Armor_001_Lower_Alb': [
         ([(0.0, 0.50), (1.0, 0.50), (1.0, 1.0), (0.0, 1.0)], 'leather'),
     ],
@@ -402,10 +406,11 @@ HYLIAN_HARDWARE = {
     'Armor_1152_Mant_Alb': [(248, 0, 353, 100), (449, 16, 509, 122)],
     # Waist buckle and tongue. BeltC shares the sheet below the buckle.
     'Armor_001_Belt_A_Alb': [(180, 0, 225, 170), (230, 0, 506, 250)],
-    # Chest harness buckle, rivets and pin.
-    'Armor_001_Belt_B_Alb': [(251, 0, 379, 165), (386, 0, 500, 101), (392, 118, 418, 158)],
-    # Lower belt buckle, twin pins and side fittings.
-    'Armor_001_Belt_C_Alb': [(242, 0, 512, 377), (351, 381, 512, 480)],
+    # Chest harness buckle, rivets and pin, and the T-shaped back of the buckle (the same part in 3D, painted darker).
+    'Armor_001_Belt_B_Alb': [(251, 0, 379, 165), (386, 0, 500, 101), (392, 118, 418, 158),
+                             (252, 154, 286, 213), (222, 213, 320, 243)],
+    # Lower belt buckle, twin pins and side fittings, down to the fitting's thin end strip.
+    'Armor_001_Belt_C_Alb': [(242, 0, 512, 377), (351, 381, 512, 505)],
     # Cuff rims and fasteners. The glove and the straps crossing each cuff are leather.
     'Armor_001_Upper_Alb': [(96, 334, 148, 417)],
 }
@@ -465,6 +470,17 @@ def gerudo_map(base: str, alb: np.ndarray) -> np.ndarray:
             a, b = ix + left + 0.5 - u, iy + top + 0.5 - v
             t = np.clip((a * dx + b * dy) / (dx * dx + dy * dy), 0, 1)
             patch |= (a - t * dx)**2 + (b - t * dy)**2 <= 4
+    # Rubies and red enamel (the chest stone, the hip emblem, the drops) are gem. The pink flag stays cloth. The gem
+    # mark also runs two texels under the surrounding gold, where alpha shows metal, so filtering at the gold rim never
+    # blends cloth into the stone.
+    red = (r > 40) & (g < r * 0.5) & (alb[..., 2] < r * 0.75)   # b is reused by the rim loop above
+    near = red.copy()
+    for _ in range(2):
+        grow = near.copy()
+        grow[1:] |= near[:-1]; grow[:-1] |= near[1:]; grow[:, 1:] |= near[:, :-1]; grow[:, :-1] |= near[:, 1:]
+        near = grow
+    kind[red | (near & gold)] = KIND_ID['gem']
+    gold &= ~red
     # The game filters the map. A red transition from cloth (1) to metal (4) would
     # decode as leather (2) and silk (3). Alpha selects the flat metal mark instead.
     px = np.zeros((*r.shape, 4), np.uint8)
