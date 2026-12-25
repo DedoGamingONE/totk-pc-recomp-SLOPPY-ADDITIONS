@@ -1449,18 +1449,6 @@ static int list_ext(const char *dir, const char *ext, char names[][128], int max
 int vk_color_lut_list(char names[][128], int max_names) { return list_ext("color-luts", ".cube", names, max_names); }
 int vk_color_preset_list(char names[][128], int max_names) { return list_ext("color-presets", ".ini", names, max_names); }
 
-// SDR keys added after presets were first saved to files: a preset that names none of them was made without them
-#define K_NEWER_SDR_KEYS \
-    "COLOR_RED_HUE", "COLOR_RED_SAT", \
-    "COLOR_YELLOW_HUE", "COLOR_YELLOW_SAT", \
-    "COLOR_GREEN_HUE", "COLOR_GREEN_SAT", \
-    "COLOR_CYAN_HUE", "COLOR_CYAN_SAT", \
-    "COLOR_BLUE_HUE", "COLOR_BLUE_SAT", \
-    "COLOR_MAGENTA_HUE", "COLOR_MAGENTA_SAT", \
-    "COLOR_SPLIT_SHADOW_HUE", "COLOR_SPLIT_SHADOWS", "COLOR_SPLIT_HIGHLIGHT_HUE", "COLOR_SPLIT_HIGHLIGHTS", \
-    "COLOR_SPLIT_BALANCE", "COLOR_FADE"
-static const char *const k_newer_sdr_keys[] = {K_NEWER_SDR_KEYS};
-
 static const char *const k_sdr_keys[] = {
     "COLOR_CURVE", "COLOR_GAME_GRADE", "COLOR_SDR_EXPOSURE", "COLOR_SDR_SCENE_TEMP", "COLOR_SDR_SCENE_TINT",
     "COLOR_SDR_BLACK", "COLOR_SDR_WHITE", "COLOR_SDR_CONTRAST", "COLOR_SDR_PIVOT",
@@ -1472,7 +1460,14 @@ static const char *const k_sdr_keys[] = {
     "COLOR_AUTO_BLACK", "COLOR_AUTO_WHITE", "COLOR_AUTO_MID", "COLOR_AUTO_TIME",
     "COLOR_BLOOM", "COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM_WIDTH",
     "COLOR_VIGNETTE", "COLOR_GRAIN", "COLOR_CHROMATIC",
-    K_NEWER_SDR_KEYS,
+    "COLOR_RED_HUE", "COLOR_RED_SAT",
+    "COLOR_YELLOW_HUE", "COLOR_YELLOW_SAT",
+    "COLOR_GREEN_HUE", "COLOR_GREEN_SAT",
+    "COLOR_CYAN_HUE", "COLOR_CYAN_SAT",
+    "COLOR_BLUE_HUE", "COLOR_BLUE_SAT",
+    "COLOR_MAGENTA_HUE", "COLOR_MAGENTA_SAT",
+    "COLOR_SPLIT_SHADOW_HUE", "COLOR_SPLIT_SHADOWS", "COLOR_SPLIT_HIGHLIGHT_HUE", "COLOR_SPLIT_HIGHLIGHTS",
+    "COLOR_SPLIT_BALANCE", "COLOR_FADE",
     "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_SATURATION", "COLOR_GAMMA",
 };
 
@@ -1646,9 +1641,9 @@ int vk_color_preset_load(const char *name) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     char line[256];
-    // An older file leaves these at what the last preset set, which is not the look it was saved with: they go back to
-    // their defaults first
-    cfg_reset(k_newer_sdr_keys, (int)(sizeof k_newer_sdr_keys / sizeof *k_newer_sdr_keys));
+    // The file names only part of the grade (a look from Setup is a LUT, an older file lacks the newer settings): the rest
+    // goes back to its defaults first, or it would keep what the last preset set
+    cfg_reset(k_sdr_keys, (int)(sizeof k_sdr_keys / sizeof *k_sdr_keys));
     while (fgets(line, sizeof line, f)) {
         char *eq = strchr(line, '=');
         if (!eq) continue;
