@@ -315,11 +315,13 @@ static uint32_t put(Emit *e, uint32_t op, uint32_t type, int n, uint32_t a, uint
 //   v > 0: s + v * max(TOP - s, 0), so a shinier surface keeps its shine; v < 0: s * (1 + v); v = 0: s
 // TOP is step 58 of 63. A character's step 63 means eyes and nails (cel_off.glsl), and above 0.925 a surface of class
 // green 32 counts as still water (water.comp).
-// Left alone: hair, skin and eyes (class green 125 or 253 with red 11 to 13) and the sea (red 51).
-// malloc'd, *out_n words; NULL when the module lacks one of the outputs or a plain 2D texture whose type can be used.
+// Left alone: hair, skin and eyes (class green 125 or 253 with red 11 to 13) and the sea (red 51). Much of the scenery is
+// drawn by shaders without an output at Location 0, which leave the class as it is: only their smoothness moves.
+// malloc'd, *out_n words; NULL when the module has no vec4 output at Location 3 or is malformed.
 static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_t *out_n) {
     if (n < 5 || w[0] != 0x07230203u || w[1] > 0x00010300u || w[3] > (1u << 20)) return NULL;
     uint32_t bound = w[3], entry = 0, var[2] = {0}, ptr[2] = {0}, fn = 0, returns = 0, glsl = 0, bool_t = 0, vec2_t = 0, uc_ptr = 0;
+    uint32_t img_t = 0, si_t = 0;   // the plain 2D texture types the module has: declaring one again is not allowed
     uint64_t first_fn = 0, first_dec = 0;
     typedef struct { uint32_t loc, comp, pointee; uint8_t count, packed, f32, plain2d, sampled; } Id;
     Id *id = calloc(bound, sizeof *id);
@@ -341,10 +343,13 @@ static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_
         else if (op == OP_TYPE_VECTOR && len >= 4 && a[0] < bound && a[1] < bound) {
             id[a[0]].comp = a[1], id[a[0]].count = (uint8_t)a[2];
             if (a[2] == 2 && id[a[1]].f32) vec2_t = a[0];
-        } else if (op == OP_TYPE_IMAGE && len >= 9 && a[0] < bound && a[1] < bound)   // 2D, no compare, no array, one sample
-            id[a[0]].plain2d = id[a[1]].f32 && a[2] == 1 && a[3] != 1 && !a[4] && !a[5] && a[6] == 1;
-        else if (op == OP_TYPE_SAMPLED_IMAGE && len >= 3 && a[0] < bound && a[1] < bound) id[a[0]].sampled = id[a[1]].plain2d;
-        else if (op == OP_TYPE_POINTER && len >= 4 && a[0] < bound && a[2] < bound) {
+        } else if (op == OP_TYPE_IMAGE && len >= 9 && a[0] < bound && a[1] < bound) {   // 2D, no compare, no array, one sample
+            id[a[0]].plain2d = id[a[1]].f32 && a[2] == 1 && !a[3] && !a[4] && !a[5] && a[6] == 1 && !a[7];
+            if (id[a[0]].plain2d) img_t = a[0];
+        } else if (op == OP_TYPE_SAMPLED_IMAGE && len >= 3 && a[0] < bound && a[1] < bound) {
+            id[a[0]].sampled = id[a[1]].plain2d;
+            if (id[a[0]].sampled) si_t = a[0];
+        } else if (op == OP_TYPE_POINTER && len >= 4 && a[0] < bound && a[2] < bound) {
             id[a[0]].pointee = a[2];
             if (a[1] == SC_UNIFORM_CONSTANT && id[a[2]].sampled) uc_ptr = a[0];
         } else if (op == OP_VARIABLE && len >= 4 && a[1] < bound && a[2] == SC_OUTPUT && !id[a[1]].packed) {
@@ -355,11 +360,11 @@ static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_
         else if (op == OP_RETURN && fn && fn == entry) returns++;
         i += len;
     }
-    if (!entry || !first_fn || !first_dec || !returns || !glsl || !uc_ptr || !var[0] || !var[1] || ptr[0] >= bound || ptr[1] >= bound)
+    if (!entry || !first_fn || !first_dec || !returns || !glsl || !var[1] || ptr[0] >= bound || ptr[1] >= bound)
         goto out;
-    uint32_t vt = id[ptr[0]].pointee, ft = id[vt].comp, vt3 = id[ptr[1]].pointee;
-    if (vt3 != vt || id[vt].count != 4 || !id[ft].f32) goto out;
-    o = malloc((n + 128 + 260ull * returns) * 4);
+    uint32_t vt = id[ptr[1]].pointee, ft = id[vt].comp;
+    if ((var[0] && id[ptr[0]].pointee != vt) || id[vt].count != 4 || !id[ft].f32) goto out;
+    o = malloc((n + 160 + 400ull * returns) * 4);   // at most 99 words of types and constants, 309 per return
     if (!o) goto out;
     Emit e = {o, bound, first_dec};
     memcpy(o, w, first_dec * 4);
@@ -369,6 +374,16 @@ static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_
     memcpy(o + e.k, w + first_dec, (first_fn - first_dec) * 4), e.k += first_fn - first_dec;
     if (!bool_t) bool_t = e.next++, o[e.k++] = 2u << 16 | OP_TYPE_BOOL, o[e.k++] = bool_t;
     if (!vec2_t) vec2_t = e.next++, o[e.k++] = 4u << 16 | OP_TYPE_VECTOR, o[e.k++] = vec2_t, o[e.k++] = ft, o[e.k++] = 2;
+    if (!img_t) {
+        img_t = e.next++, o[e.k++] = 9u << 16 | OP_TYPE_IMAGE, o[e.k++] = img_t, o[e.k++] = ft, o[e.k++] = 1;
+        o[e.k++] = 0, o[e.k++] = 0, o[e.k++] = 0, o[e.k++] = 1, o[e.k++] = 0;
+    }
+    if (!si_t) si_t = e.next++, o[e.k++] = 3u << 16 | OP_TYPE_SAMPLED_IMAGE, o[e.k++] = si_t, o[e.k++] = img_t;
+    if (!uc_ptr) {
+        uc_ptr = e.next++, o[e.k++] = 4u << 16 | OP_TYPE_POINTER, o[e.k++] = uc_ptr, o[e.k++] = SC_UNIFORM_CONSTANT, o[e.k++] = si_t;
+    } else {
+        si_t = id[uc_ptr].pointee;
+    }
     enum { ZERO, HALF, ONE, QUARTER, FOUR, C255, INV63, C63, INV255, TOP, G1, G2, HUMAN, REACH, SEA, N_CONST };
     static const float CV[N_CONST] = {0, 0.5f, 1, 0.25f, 4, 255, 1.0f / 63, 63, 1.0f / 255, 58.0f / 63, 125, 253, 12, 1.5f, 51};
     uint32_t c[N_CONST];
@@ -394,14 +409,9 @@ static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_
 #define PICK(q, a, b) put(&e, OP_SELECT, ft, 3, q, a, b, 0)
 #define PART(v, i) put(&e, OP_COMPOSITE_EXTRACT, ft, 2, v, i, 0, 0)
 #define NEAR(a, b, d) LESS(EXT1(EXT_ABS, OP2(OP_FSUB, a, b)), d)
-            uint32_t c0 = put(&e, OP_LOAD, vt, 1, var[0], 0, 0, 0), c3 = put(&e, OP_LOAD, vt, 1, var[1], 0, 0, 0);
-            uint32_t im = put(&e, OP_LOAD, id[uc_ptr].pointee, 1, tex, 0, 0, 0);
+            uint32_t c3 = put(&e, OP_LOAD, vt, 1, var[1], 0, 0, 0), im = put(&e, OP_LOAD, si_t, 1, tex, 0, 0, 0);
             uint32_t t = put(&e, OP_SAMPLE_EXPLICIT, vt, 4, im, mid, IMAGE_LOD, c[ZERO]);
-            uint32_t v = PART(t, 0), mark = PART(t, 1), alpha = PART(c3, 3), blue = PART(c0, 2);
-            uint32_t red = OP2(OP_FMUL, PART(c0, 0), c[C255]), green = OP2(OP_FMUL, PART(c0, 1), c[C255]);
-            uint32_t off = EXT2(EXT_MIN, EXT1(EXT_ABS, OP2(OP_FSUB, green, c[G1])), EXT1(EXT_ABS, OP2(OP_FSUB, green, c[G2])));
-            uint32_t person = LESS(off, c[HALF]), body = AND(person, NEAR(red, c[HUMAN], c[REACH]));
-            uint32_t ours = AND(NOT(body), NOT(NEAR(red, c[SEA], c[HALF])));
+            uint32_t v = PART(t, 0), alpha = PART(c3, 3);
             uint32_t bits = EXT1(EXT_FLOOR, OP2(OP_FADD, OP2(OP_FMUL, alpha, c[C255]), c[HALF]));
             uint32_t step = EXT1(EXT_FLOOR, OP2(OP_FMUL, bits, c[QUARTER]));
             uint32_t flags = OP2(OP_FSUB, bits, OP2(OP_FMUL, step, c[FOUR])), s = OP2(OP_FMUL, step, c[INV63]);
@@ -409,11 +419,19 @@ static uint32_t *gloss_spirv(const uint32_t *w, uint64_t n, uint32_t nb, uint64_
             uint32_t down = OP2(OP_FMUL, s, OP2(OP_FADD, c[ONE], v)), to = PICK(LESS(v, c[ZERO]), down, up);
             uint32_t q = EXT1(EXT_FLOOR, OP2(OP_FADD, OP2(OP_FMUL, to, c[C63]), c[HALF]));
             uint32_t a2 = OP2(OP_FMUL, OP2(OP_FADD, OP2(OP_FMUL, q, c[FOUR]), flags), c[INV255]);
-            uint32_t bare = AND(AND(person, ours), LESS(blue, OP2(OP_FMUL, c[HALF], c[INV255])));
-            uint32_t r3 = put(&e, OP_COMPOSITE_INSERT, vt, 3, PICK(ours, a2, alpha), c3, 3, 0);
-            uint32_t r0 = put(&e, OP_COMPOSITE_INSERT, vt, 3, PICK(bare, mark, blue), c0, 2, 0);
+            if (var[0]) {
+                uint32_t c0 = put(&e, OP_LOAD, vt, 1, var[0], 0, 0, 0), mark = PART(t, 1), blue = PART(c0, 2);
+                uint32_t red = OP2(OP_FMUL, PART(c0, 0), c[C255]), green = OP2(OP_FMUL, PART(c0, 1), c[C255]);
+                uint32_t off = EXT2(EXT_MIN, EXT1(EXT_ABS, OP2(OP_FSUB, green, c[G1])), EXT1(EXT_ABS, OP2(OP_FSUB, green, c[G2])));
+                uint32_t person = LESS(off, c[HALF]), body = AND(person, NEAR(red, c[HUMAN], c[REACH]));
+                uint32_t ours = AND(NOT(body), NOT(NEAR(red, c[SEA], c[HALF])));
+                uint32_t bare = AND(AND(person, ours), LESS(blue, OP2(OP_FMUL, c[HALF], c[INV255])));
+                uint32_t r0 = put(&e, OP_COMPOSITE_INSERT, vt, 3, PICK(bare, mark, blue), c0, 2, 0);
+                o[e.k++] = 3u << 16 | OP_STORE, o[e.k++] = var[0], o[e.k++] = r0;
+                a2 = PICK(ours, a2, alpha);
+            }
+            uint32_t r3 = put(&e, OP_COMPOSITE_INSERT, vt, 3, a2, c3, 3, 0);
             o[e.k++] = 3u << 16 | OP_STORE, o[e.k++] = var[1], o[e.k++] = r3;
-            o[e.k++] = 3u << 16 | OP_STORE, o[e.k++] = var[0], o[e.k++] = r0;
         }
         memcpy(o + e.k, w + i, len * 4ull), e.k += len, i += len;
     }
