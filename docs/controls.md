@@ -234,6 +234,16 @@ stops Link, enemies, physics, weather, effects and sound where they are. The fre
 working, so you can fly around a moment and take its picture. Press it again and everything goes on from there. It is
 not there while the game pauses by itself (the inventory, a load, a film), and a teleport or a quick load ends it.
 
+*Pause the world with free camera*, on the same page (`freecam_pause`, off by default), does it for you: the world stops
+when the free camera starts to fly and goes on when you leave.
+
+- **Locked view:** the world runs, because Link has the controls. Fly on and it stops again.
+- **Your own pause wins:** if you paused before you opened the camera, the world stays paused after you leave.
+- **Letting it run in flight:** the pause key, button or row ends the pause until you next open the free camera. A
+  teleport, a quick save or load, or a place that loads does the same.
+- **In the inventory or another pause of the game:** the camera's pause waits and starts when the game goes on.
+- **Actors on a path:** the world runs while they travel, and stops again when the path ends.
+
 The game HUD (hearts, minimap, icons, text) hides on its own while the free camera is on and comes back when it
 leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row on *Camera › Free camera*). A separate
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`

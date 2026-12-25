@@ -2086,6 +2086,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PAUSE_NOW_DESC] = "Freezes Link, enemies, physics, weather, effects and sound where they are. The free camera "
         "and this menu keep working. Press it again to go on. It ends by itself when a place loads. A key and a gamepad "
         "button for it are on the Keybinds page.",
+    [UI_MENU_FREECAM_PAUSE] = "Pause the world with free camera",
+    [UI_MENU_FREECAM_PAUSE_DESC] = "On: the world pauses when the free camera starts to fly and goes on when you lock the "
+        "view or leave. Pause the world, here or with its key or button, lets it go on earlier.",
     [UI_PAUSE_ON] = "World paused", [UI_PAUSE_OFF] = "World running",
     [UI_PAUSE_NOT_NOW] = "The world cannot be paused right now",
     [UI_MENU_GRP_MENU_CAM] = "Camera while this menu is open",
@@ -3055,6 +3058,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WATER_CAUSTICS] = "Light on the bed",
     [UI_MENU_WATER_CAUSTICS_DESC] = "Moving bands of sunlight on the bed of shallow water, as waves gather the light. "
                                     "Only where the sun reaches the water. 0 % turns them off.",
+    [UI_MENU_WATER_FOAM] = "Shore foam",
+    [UI_MENU_WATER_FOAM_DESC] = "Foam where the water meets the shore, and around rocks, posts and legs standing in it. "
+                                "0 % turns it off.",
+    [UI_MENU_WATER_GLOW] = "Light through waves",
+    [UI_MENU_WATER_GLOW_DESC] = "Waves between you and the sun glow as the light shines through them. Strongest with a "
+                                "low sun, and only where the sun reaches the water. 0 % turns it off.",
     [UI_MENU_WATER_RAIN] = "Raindrops on water",
     [UI_MENU_WATER_RAIN_DESC] = "Rings around raindrops on the water near you while it rains, not under bridges and "
                                 "roofs. 0 % turns them off.",
