@@ -4,7 +4,7 @@
 //
 // What a draw is made of is told by its textures: the game's texture files are named after what they belong to
 // (Armor_..., Weapon_..., Wood_..., vk_itemtype_of_name). The renderer knows a loaded texture by its content id
-// (vk_texture.c content_id_of), so every TexToGo file the game opens is noted (romfs.c romfs_open) and, once a type is
+// (vk_texture.c content_id_of), so every TexToGo file the game opens is noted but the baked light (romfs.c romfs_open) and, once a type is
 // in use, a worker thread computes the id such a file's texture will have. The files the player's mods serve count the
 // same way, and nothing has to be made beforehand. The terrain is one draw that samples arrays of over a hundred ground
 // types; it is known by those.
@@ -62,6 +62,7 @@ void vk_itemtype_opened(uint64_t index, const char *rel);
 uint8_t vk_itemtype_of_id(uint64_t content_id);
 uint32_t vk_itemtype_gen(void);
 void vk_itemtype_learn(void);   // read the noted files even with every type at 0: a picked surface wants its name
+int vk_itemtype_learned(void);   // 1 once every file noted so far was read
 // A readable name of the texture's file: 0 when none is known (yet), 2 when the texture is somebody's skin, hair or eyes,
 // which take no gloss from here, else 1.
 int vk_itemtype_name_of_id(uint64_t content_id, char *out, size_t cap);

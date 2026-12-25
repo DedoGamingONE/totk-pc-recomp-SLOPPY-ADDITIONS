@@ -155,7 +155,8 @@ static void learn_names(void) {
 
 // ---- The picking frame
 
-enum { DRAWS = 8192, SETTLE = 3, GIVE_UP = 240 };   // SETTLE: presents until the frame has normally been drawn
+// SETTLE: presents until the frame has normally been drawn. NAMES: how long the first press waits for the files' names.
+enum { DRAWS = 8192, SETTLE = 3, GIVE_UP = 240, NAMES = 900 };
 enum { IDLE, WANTED, ARMED, READING };
 typedef struct {
     uint64_t order, id;   // order: the submission, then the op's place in it, as the threads record out of order
@@ -232,6 +233,12 @@ static int result(const Rec **best) {
     return 1;
 }
 
+// The names may still be on their way: the files are read from the first press on.
+static int name_pending(const Rec *b) {
+    char name[96];
+    return b && b->id && b->type != VK_ITEM_TERRAIN && !vk_itemtype_learned() && !vk_itemtype_name_of_id(b->id, name, sizeof name);
+}
+
 static void step_surface(const Rec *b) {
     static const UiTextId SAID[VK_PICK_LEVELS] = {UI_MENU_GLOSS_PICK_OFF, UI_MENU_GLOSS_PICK_SATIN_ON,
                                                   UI_MENU_GLOSS_PICK_POLISHED_ON, UI_MENU_GLOSS_PICK_WET_ON};
@@ -252,6 +259,10 @@ static void step_surface(const Rec *b) {
     } else {
         int known = vk_itemtype_name_of_id(b->id, name, sizeof name), have = vk_itempick_level(b->id);
         if (known == 2 && !have) return menu_toast(UI_MENU_GLOSS_PICK_BODY, 3500);
+        if (!known && !have) {   // drawn by the game itself: its id is another one the next time
+            rt_log("vk_itempick: %016llx comes from no texture file", (unsigned long long)b->id);
+            return menu_toast(UI_MENU_GLOSS_PICK_NOTHING, 2500);
+        }
         level = (have + 1) % VK_PICK_LEVELS;
         vk_itempick_set(b->id, level);
         if (level && !vk_itempick_level(b->id)) return menu_toast(UI_MENU_GLOSS_PICK_FULL, 3500);
@@ -272,7 +283,9 @@ void vk_itempick_tick(void) {
         s = READING;
     } else if (++F.waited >= SETTLE) {
         const Rec *best;
-        if (result(&best)) {
+        int done = result(&best);
+        if (done && name_pending(best) && F.waited < NAMES) return;
+        if (done) {
             rt_log("vk_itempick: %u surfaces drawn in the frame", F.n);
             step_surface(best);
             s = IDLE;

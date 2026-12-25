@@ -164,7 +164,7 @@ static void worker(void *unused) {
     for (;;) {
         if (F.done == F.n) {
             if (read) __atomic_add_fetch(&gen, 1, __ATOMIC_RELEASE), read = 0;
-            if (!told++) rt_log("vk_itemtype: %u texture files known by their type (%u of them unreadable)", F.n, bad);
+            if (!told++) rt_log("vk_itemtype: %u texture files known by their name (%u of them unreadable)", F.n, bad);
             plat_cond_wait(&F.more, &F.lock);
             continue;
         }
@@ -185,7 +185,7 @@ void vk_itemtype_opened(uint64_t index, const char *rel) {
     size_t n = strlen(rel);
     if (strncasecmp(rel, "TexToGo/", 8) || n < 13 || strcasecmp(rel + n - 5, ".txtg") || index >= UINT32_MAX) return;
     int type = vk_itemtype_of_name(rel);
-    if (type == VK_ITEM_NONE) return;
+    if (type == VK_ITEM_NONE && strstr(rel, "RBake")) return;   // baked light: 11,000 files, and nobody's surface
     plat_once(&once, init, NULL);
     plat_mutex_lock(&F.lock);
     uint32_t i = (uint32_t)index * 0x9E3779B1u >> 16;
@@ -245,6 +245,14 @@ void vk_itemtype_learn(void) {
     F.worker = 1;
     plat_mutex_unlock(&F.lock);
     if (start && !plat_thread_new(worker, NULL, "texture types")) rt_log("vk_itemtype: no thread for the texture types");
+}
+
+int vk_itemtype_learned(void) {
+    plat_once(&once, init, NULL);
+    plat_mutex_lock(&F.lock);
+    int all = F.worker && F.done == F.n;
+    plat_mutex_unlock(&F.lock);
+    return all;
 }
 
 void vk_itemtype_picks_changed(void) {
@@ -530,8 +538,10 @@ static const GfxShader *copy_of(const GfxShader *fs) {
 }
 
 // The fragment texture slots that tell what a draw is made of: 15 to 23 hold a surface's own maps, its colour first
-// (vk_matlayer.c slots_of), the ones above also the terrain's arrays.
-typedef struct { const GfxShader *fs; uint8_t n, slot[17]; } Slots;
+// (vk_matlayer.c slots_of), the ones above also the terrain's arrays. The ground near the camera has those arrays below 15,
+// at 13 and 14, so there the slots of 2D arrays count.
+enum { OWN_MAPS = 15 };
+typedef struct { const GfxShader *fs; uint8_t n, slot[32]; } Slots;
 static const Slots *slots_of(const GfxShader *fs) {
     static _Thread_local Slots memo[1024];
     Slots *m = &memo[(uint32_t)((uintptr_t)fs * 0x9E3779B97F4A7C15ull >> 54)];
@@ -539,9 +549,9 @@ static const Slots *slots_of(const GfxShader *fs) {
     const GfxShaderRes *r;
     int n = gfx_shader_resources(fs, GFX_RES_TEX, &r);
     m->fs = fs, m->n = 0;
-    for (int s = 15; s < 32; s++)
+    for (int s = 0; s < 32; s++)
         for (int k = 0; k < n; k++)
-            if (!r[k].separate && r[k].slot == s) {
+            if (!r[k].separate && r[k].slot == s && (s >= OWN_MAPS || (r[k].type & 0x50f) == 0x103)) {   // 2D array, no shadow
                 m->slot[m->n++] = (uint8_t)s;
                 break;
             }
@@ -551,26 +561,30 @@ static const Slots *slots_of(const GfxShader *fs) {
 int vk_itemtype_can(const GfxShader *fs) { return copy_of(fs) != NULL; }
 
 // What the bound draw is made of. A picked texture decides first; its level goes into *level. For the type, a texture of a
-// kind of actor decides alone (an enemy's straps share a cloth texture with the scenery); else the first texture that tells a type does. *at: a slot with a texture, for its sampler. *id: the surface's
-// colour texture, 0 when it comes from no file.
+// kind of actor decides alone (an enemy's straps share a cloth texture with the scenery); else the first texture that
+// tells a type does. *at: a slot with a texture, for its sampler. id (NULL: not asked for): the first texture that comes
+// from a noted file, which is the surface's colour as a rule, else the first with an id at all.
 static int draw_type(VkExec *ex, const Slots *m, int *at, int *level, uint64_t *id) {
     enum { GROUND_LAYERS = 64 };   // the terrain's arrays have 121 layers, nothing else in a G-buffer draw is near that
     int type = VK_ITEM_NONE;
-    *at = -1, *level = VK_PICK_NONE, *id = 0;
+    *at = -1, *level = VK_PICK_NONE;
+    if (id) *id = 0;
     vk_texture_lock();
     for (int i = 0; i < m->n; i++) {
         uint64_t h = ex->tex[1][m->slot[i]];   // 1: NVN's fragment stage (vk_exec_draw.c NVN_STAGE_FS)
         if (!h || (h & 0xfffff) >= VK_MATL_OWN_ID) continue;
         const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL);
         if (!img) continue;
-        if (*at < 0) *at = m->slot[i];
         if (img->layers >= GROUND_LAYERS) {
-            type = VK_ITEM_TERRAIN, *level = VK_PICK_NONE, *id = 0;
+            type = VK_ITEM_TERRAIN, *level = VK_PICK_NONE, *at = m->slot[i];
+            if (id) *id = 0;
             break;
         }
+        if (m->slot[i] < OWN_MAPS) continue;
+        if (*at < 0) *at = m->slot[i];
         int code = m->slot[i] < 24 ? vk_texture_item_locked(img) : 15, t = (code & 15) < VK_ITEM_TYPES ? code & 15 : VK_ITEM_NONE;
         if (code >> 4 && !*level) *level = code >> 4;
-        if (m->slot[i] < 24 && !*id) *id = img->content_id;
+        if (id && m->slot[i] < 24 && (!*id || (row_of(*id) == IDS && row_of(img->content_id) < IDS))) *id = img->content_id;
         if (t < VK_ITEM_OBJECT ? t < type : type == VK_ITEM_NONE) type = t;
     }
     vk_texture_unlock();
@@ -588,7 +602,7 @@ int vk_itemtype_draw(VkExec *ex, VkFxDraw *d) {
     const Slots *m = slots_of(d->fs);
     int at = -1, level = VK_PICK_NONE, type = VK_ITEM_NONE;
     uint64_t id = 0;
-    if (m->n) type = draw_type(ex, m, &at, &level, &id);
+    if (m->n) type = draw_type(ex, m, &at, &level, armed ? &id : NULL);
     if (armed) ex->pick_note = vk_itempick_note(ex, id, type, d->fs);
     if (at < 0 || (!level && (type == VK_ITEM_NONE || vk_itemtype_gloss(type) == 0))) return 0;
     const GfxShader *v = copy_of(d->fs);

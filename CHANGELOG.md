@@ -96,6 +96,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Make the surface you look at glossy:** set a *Gloss key* or *Gloss button* (*Controls › Keybinds*, none by default), point
   the middle of the screen at a floor, a wall or a piece of an outfit and press it: satin, polished, wet, then back to
   normal. The Materials page lists what you picked, and `glossy-surfaces.txt` keeps it.
+- **Smoother slanted edges with SMAA:** *High* and *Ultra* now draw one straight line through the small stairs of an edge near
+  45 degrees, such as roofs, ropes and fences. Until now they made such edges a little rougher than *Medium* did.
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
   default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
   also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot
@@ -117,6 +119,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
 - **Time stop adds exactly nothing to the clock:** the cheat left out the step's length instead of making it zero, so a
   leftover number could be added to the world's time while it should stand still.
+- **Outfit cards and codes** (Game › Outfits): make a portrait of Link that carries his outfit inside the picture, or
+  copy the outfit as a line of text. Others load it from the picture, a copied image or the text. Dyes and ZGW's skin,
+  hair, eye and nail colors go along if you want. A loaded outfit can be tried on in the inventory, put on or saved as an
+  armor set. Share cards in the Discord server's outfit forums, where a bot reads every card.
 
 ## 1.9.0 — 2026-12-25
 
