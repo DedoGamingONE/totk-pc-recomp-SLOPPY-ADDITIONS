@@ -2995,6 +2995,15 @@ class FontsTest(unittest.TestCase):
         (tool.parent / step.ONLINE_MARK).write_text('', encoding='utf-8')
         self.assertNotEqual(step.key(self.ctx), 'off')
 
+    def test_a_release_setup_has_no_coop_step(self):
+        tools = Path(self.tmp.name) / 'kit-tools'
+        (tools / 'coop').mkdir(parents=True)
+        layout = mock.Mock(tools=tools)
+        every = [s.id for s in steps.all_steps()]
+        self.assertEqual([s.id for s in steps.steps_of(layout)], [i for i in every if i != 'coop_peer'])
+        (tools / 'coop' / steps.CoopPeer.ONLINE_MARK).write_text('', encoding='utf-8')
+        self.assertEqual([s.id for s in steps.steps_of(layout)], every)
+
     def test_coop_peer_shows_the_tab_once(self):
         ini = self.dest / 'totk.ini'
         self.dest.mkdir(parents=True, exist_ok=True)
