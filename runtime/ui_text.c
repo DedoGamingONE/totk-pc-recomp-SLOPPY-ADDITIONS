@@ -1801,6 +1801,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_LEAVE_DESC] = "Goes back to the normal camera. In play, hold the free camera button for half a second.",
     [UI_FREECAM_HINT_FLY] = "Free camera: tap again to lock the view, hold to leave",
     [UI_FREECAM_HINT_LOCK] = "View locked: tap to fly on, hold to leave",
+    [UI_FREECAM_HINT_LOCK_CYCLE] = "View locked: tap again to leave the free camera",
+    [UI_MENU_FREECAM_CYCLE] = "Free camera button also leaves",
+    [UI_MENU_FREECAM_CYCLE_DESC] = "Each tap of the free camera button or key takes the next step: fly, lock the view, back to "
+        "the normal camera. Off, a tap on a locked view flies on instead. Holding the button always leaves.",
     [UI_MENU_FREECAM_WARP_PAD] = "Teleport to camera combo",
     [UI_MENU_FREECAM_WARP_PAD_DESC] = "While the free camera flies, gamepad buttons pressed together that put Link where the camera "
         "is and give him back the controls. He keeps the camera's height and falls from there; a far "

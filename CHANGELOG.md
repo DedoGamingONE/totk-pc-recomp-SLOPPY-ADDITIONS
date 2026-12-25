@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
+  default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
+  also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot
+  as well.
 - **More ZGW patches (new):** four more switches under ZGW on the Mods tab, all off by default. Your character keeps the
   *expression* you picked in ZGW's menu in normal play; takes a *pose when left alone*; their *gear hides by itself* while you
   explore and returns when you draw something or an enemy is near; and the Hylian *hood follows the weather*, up in rain,
