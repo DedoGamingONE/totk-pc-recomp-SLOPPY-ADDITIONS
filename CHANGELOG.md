@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Gloss by type of item:** the Materials page has a gloss slider for each kind of thing: armor and outfits, weapons,
+  enemies, people and animals, items, and the environment's stone, ground, wood, metal, cloth and plants, with one more for
+  other objects. 0 % leaves a type as the game has it, which is where all of them start. Higher makes it shinier, lower
+  duller, and it changes while you look. With screen-space reflections on, glossy stone also mirrors its surroundings.
 - **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
   flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
   framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
