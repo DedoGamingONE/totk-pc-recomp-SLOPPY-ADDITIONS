@@ -1912,6 +1912,18 @@ site player_drop main 1a66454 97cdc978 @call:main+472b2b0 d503201f   # bl remove
 site player_drop main 1a66d4c 97cdc73a @call:main+472b2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
 site player_drop main 1a674e0 97cdc555 @call:main+472b2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
 
+# ZGW's pose menu in the ability wheel's Map slot (runtime/zgw_wheel.c). In the wheel's screen: the picture's path in x8
+# before its load, the lookup of the Map slot's name and the write of the name (x2 the message), and the choice (w8 the
+# slot's index, x19 the screen). The runtime switches the set with the patch's row in the Mods tab. Appended last so
+# every set above keeps its number.
+set zgw_wheel TOTK_ZGW_WHEEL_SITES 0
+site zgw_wheel main 1b1e198 f81f83a8 @call:main+472b770 f81f83a8   # stur x8, [x29, #-8]: the picture
+site zgw_wheel main 1b1e3d0 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1edd8 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1e414 aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ee1c aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ef1c 3100051f @call:main+472b7a0 3100051f   # cmn w8, #1: the choice
+
 # Map cursor speed (TOTK_MAP_CURSOR_SPEED, Controls tab; runtime/world_tune.c world_tune_live switches it live): the
 # map screen moves its centre by the smoothed stick speed s0 times each stick axis. s0 is multiplied by the float at
 # +0x104 of the patch page before both axes use it, after the set cursor's frame ratio in the instruction before.

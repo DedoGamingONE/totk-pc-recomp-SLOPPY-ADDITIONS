@@ -12,6 +12,7 @@
 #include "ui/option_rows.h"
 
 extern "C" {
+#include "animals_calm.h"
 #include "cfg.h"
 #include "cheats.h"
 #include "spawner.h"
@@ -468,6 +469,9 @@ extern "C" bool tab_cheats(float scale) {
                 opt_save_soon();
             }
         }
+        // The one switch here that is no patch set: it changes filters the game has loaded (animals_calm.c)
+        if (!animals_calm_supported()) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+        opt_toggle("TOTK_CHEAT_ANIMALS", UI_MENU_CHEAT_ANIMALS, UI_MENU_CHEAT_ANIMALS_DESC);
         // The multi-value switches: one selector row per effect; picking a variant switches its set and the others off
         for (int i = 0, nc = native_cheats_choice_count(); i < nc; i++) {
             UiTextId label, text;

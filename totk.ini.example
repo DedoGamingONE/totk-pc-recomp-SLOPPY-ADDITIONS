@@ -1556,6 +1556,10 @@
 # Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
 # (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
 # cheat_mask = 0
+# Animals ignore Link: birds, deer, boar, fish, blupees and other wildlife do not notice Link or a sage with him, and
+# do not run away. Farm animals and dogs ignore them too. Hits, fire and blasts still scare them; bears, wolves, horses
+# and cuccos act as usual. Game 1.2.1 and 1.4.3.
+# cheat_animals = 0
 # Infinite fairies: a fairy that saves Link stays in the pouch (1.2.1 main+0x1701718, 1.4.3 main+0x1CD7FD0).
 # cheat_fairies = 0
 # Fairies do not save Link: he is defeated although he has some (1.2.1 main+0xE48134, 1.4.3 main+0x1D0BF34).

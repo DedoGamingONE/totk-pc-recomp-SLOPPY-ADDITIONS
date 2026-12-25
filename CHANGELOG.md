@@ -88,6 +88,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
+  They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
+- **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
+  `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
   a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
   work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
@@ -127,6 +131,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
+- **ZGW poses on the ability wheel (ZGW patch, new):** a switch under ZGW on the Mods tab turns the wheel's Map slot into
+  *ZGW*, with the logo from your own ZGW files, and opens ZGW's pose menu from there. In it, `A` picks the pose and `B`
+  leaves. The map still opens with Minus. Off by default, works at once; game 1.2.1 and 1.4.3.
+- **ZGW poses in normal play (ZGW patch, new):** with this switch under ZGW on the Mods tab, your character holds the pose you
+  picked in ZGW's pose menu whenever you stand still, not only in the selfie camera. Walk and the game's own animations
+  return; pick the pose again to stop. Off by default, works at once; game 1.2.1 and 1.4.3.
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.
@@ -141,6 +151,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
   Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
   still attack. Off by default; game 1.2.1 and 1.4.3.
+- **Animals ignore Link (cheat, new):** birds, deer, boar, fish, blupees and other wildlife no longer notice you, for
+  hunting and photos. Farm animals and dogs ignore you too; hits, fire and blasts still scare them, and bears, wolves,
+  horses and cuccos act as usual. On the Cheats tab, off by default (`cheat_animals`); game 1.2.1 and 1.4.3.
 - **Look presets:** save your picture settings (color, light, fog, depth of field, effects) as a small text file, share it
   and load one somebody shared, under *F1 › Graphics › Look presets*. Presets can also switch by themselves: one for the
   day and one for the night with a fade between them, and one each for the sky, the Depths, caves and shrines. The page

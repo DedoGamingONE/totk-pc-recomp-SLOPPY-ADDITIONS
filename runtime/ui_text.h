@@ -478,6 +478,10 @@ typedef enum {
     UI_MENU_MODS_PATCH_DESC,
     UI_MENU_MODS_PATCH_STALE,        // why that switch cannot be changed: the mod's files changed since the setup
     UI_MENU_MODS_PATCH_CEL_OFF,      // the description of a patch made for cel shading off (patch.txt when=cel_off)
+    UI_MENU_MODS_POSE_WHEEL,         // the label of the port's patch for ZGW's pose menu (zgw_wheel.c)
+    UI_MENU_MODS_POSE_WHEEL_DESC,
+    UI_MENU_MODS_POSE_PLAY,          // the same for the picked pose in normal play
+    UI_MENU_MODS_POSE_PLAY_DESC,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason
     // The conflict table (mods.h ModConflict), printf: the count, the other mod's name
@@ -851,6 +855,7 @@ typedef enum {
     UI_MENU_NATIVE_BLOOD_MOON, UI_MENU_NATIVE_BLOOD_MOON_DESC,
     UI_MENU_NATIVE_SHIELD_SURF, UI_MENU_NATIVE_SHIELD_SURF_DESC,
     UI_MENU_NATIVE_MASK, UI_MENU_NATIVE_MASK_DESC,
+    UI_MENU_CHEAT_ANIMALS, UI_MENU_CHEAT_ANIMALS_DESC,
     UI_MENU_NATIVE_FAIRIES, UI_MENU_NATIVE_FAIRIES_DESC, UI_MENU_NATIVE_NO_FAIRY, UI_MENU_NATIVE_NO_FAIRY_DESC,
     UI_MENU_NATIVE_ARROW_MATERIALS, UI_MENU_NATIVE_ARROW_MATERIALS_DESC,
     UI_MENU_LINK_GROUP, UI_MENU_LINK_NO_SAVE, UI_MENU_LINK_DEALT, UI_MENU_LINK_DEALT_DESC,
