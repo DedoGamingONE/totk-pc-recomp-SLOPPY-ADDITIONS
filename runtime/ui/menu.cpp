@@ -2229,39 +2229,54 @@ static void tab_color(float scale) {
         opt_save_soon();
     }
 
-    // 8.8 Presets (built-in + user color-presets/)
+    // 8.8 Presets: one list of the built-in ones and the files of color-presets/ (a file is stored under its name with
+    // .ini, so it never reads as a built-in one). Custom keeps the sliders as they are.
     opt_group(UI_MENU_GRP_CG_PRESETS);
-    // Values named one by one: cfg.c's list also has vivid and clarity, which vk_color_apply_builtin_preset does not
-    // fill, so pairing names with that list by position stored "vivid" for Custom. Custom keeps the sliders as they are.
-    const char *const pvals[] = {"default", "neutral", "punchy", "filmic", hdr ? "custom" : "lulu", "custom"};
-    const char *pnames[] = {menu_text(UI_MENU_CG_PRESET_DEFAULT), menu_text(UI_MENU_CG_PRESET_NEUTRAL),
-                            menu_text(UI_MENU_CG_PRESET_PUNCHY), menu_text(UI_MENU_CG_PRESET_FILMIC),
-                            menu_text(hdr ? UI_MENU_CG_PRESET_CUSTOM : UI_MENU_CG_PRESET_LULU),
-                            menu_text(UI_MENU_CG_PRESET_CUSTOM)};
-    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, hdr ? 5 : 6, UI_MENU_COLOR_PRESET_DESC)) {
-        const char *pv = cfg_stored("TOTK_COLOR_PRESET");
-        if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
-    }
-    enum { MAX_PRESETS = 64 };
+    enum { MAX_PRESETS = 64, MAX_BUILTIN = 8 };
     static char preset_files[MAX_PRESETS][128];
-    static int preset_count = -1, preset_sel = 0;
-    if (preset_count < 0) preset_count = vk_color_preset_list(preset_files, MAX_PRESETS);
-    if (preset_count > 0) {
-        const char *pn[MAX_PRESETS];
-        for (int i = 0; i < preset_count; i++) pn[i] = preset_files[i];
-        if (opt_pick_text("##cg_user_preset", menu_text(UI_MENU_CG_USER_PRESET), pn, preset_count, &preset_sel,
-                          menu_text(UI_MENU_CG_USER_PRESET_DESC)) &&
-            vk_color_preset_load(preset_files[preset_sel]))
-            opt_save_soon();
+    static int preset_count = -1;
+    static double preset_read;
+    if (preset_count < 0 || ImGui::GetTime() - preset_read > 2.0) {   // a file put in the folder shows without a restart
+        preset_count = vk_color_preset_list(preset_files, MAX_PRESETS);
+        preset_read = ImGui::GetTime();
+    }
+    const char *pvals[MAX_BUILTIN + MAX_PRESETS], *pnames[MAX_BUILTIN + MAX_PRESETS];
+    char shown[MAX_PRESETS][128];
+    int pn = 0;
+    auto builtin = [&](const char *value, UiTextId name) { pvals[pn] = value, pnames[pn++] = menu_text(name); };
+    builtin("default", UI_MENU_CG_PRESET_DEFAULT);
+    builtin("neutral", UI_MENU_CG_PRESET_NEUTRAL);
+    builtin("punchy", UI_MENU_CG_PRESET_PUNCHY);
+    builtin("filmic", UI_MENU_CG_PRESET_FILMIC);
+    if (!hdr) {   // these two have no HDR values
+        builtin("lulu", UI_MENU_CG_PRESET_LULU);
+        builtin("daydream", UI_MENU_CG_PRESET_DAYDREAM);
+    }
+    for (int i = 0; i < preset_count; i++) {
+        snprintf(shown[i], sizeof shown[i], "%s", preset_files[i]);
+        if (char *ext = strrchr(shown[i], '.')) *ext = 0;
+        for (char *c = shown[i]; *c; c++)
+            if (*c == '_') *c = ' ';
+        pvals[pn] = preset_files[i], pnames[pn++] = shown[i];
+    }
+    builtin("custom", UI_MENU_CG_PRESET_CUSTOM);
+    if (opt_choice_list("TOTK_COLOR_PRESET", UI_MENU_COLOR_PRESET, pvals, pnames, pn, UI_MENU_COLOR_PRESET_DESC)) {
+        char pv[128];   // a copy: loading writes the setting
+        snprintf(pv, sizeof pv, "%s", cfg_stored("TOTK_COLOR_PRESET"));
+        bool file = false;
+        for (int i = 0; i < preset_count; i++) file |= !strcmp(pv, preset_files[i]);
+        if (file) vk_color_preset_load(pv);
+        else if (strcmp(pv, "custom") != 0) vk_color_apply_builtin_preset(pv, hdr ? 1 : 0);
+        opt_save_soon();
     }
     char save_name[64];
     next_free_name("user_%02d.ini", preset_files[0], sizeof preset_files[0], preset_count, save_name, sizeof save_name);
     if (save_name[0] &&
         opt_button("##cg_save_preset", UI_MENU_CG_SAVE_PRESET, UI_MENU_CG_SAVE_PRESET_DESC, save_name) &&
         vk_color_preset_save(save_name)) {
-        preset_count = vk_color_preset_list(preset_files, MAX_PRESETS);
-        for (int i = 0; i < preset_count; i++)
-            if (!strcasecmp(preset_files[i], save_name)) preset_sel = i;   // the picker shows the file just saved
+        preset_count = -1;
+        cfg_set("TOTK_COLOR_PRESET", save_name);   // the list shows the file just saved
+        opt_save_soon();
     }
     if (opt_button("##cg_copy_hdr", UI_MENU_CG_COPY_HDR, UI_MENU_CG_COPY_HDR_DESC)) {
         vk_color_copy_sdr_to_hdr();
