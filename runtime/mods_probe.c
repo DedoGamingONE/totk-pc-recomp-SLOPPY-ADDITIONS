@@ -119,10 +119,11 @@ static int conflict_is(const char *winner, const char *loser, ModPart part, uint
 
 // ---- the kinds of folders, the order and the menu's edits
 static void probe_list(const char *root) {
-    static const struct { const char *name, *files[5], *want; } mods[] = {   // in the order of the list
+    static const struct { const char *name, *files[5], *want; } mods[] = {   // in the order of the list, capitals first
         {"B", {"atmosphere/contents/0100F2C0115B6000/romfs/x.bin"}, "r ok, in atmosphere/contents/0100F2C0115B6000/romfs"},
         {"A", {"romfs/x.bin"}, "r ok"},
         {"C", {"contents/0100F2C0115B6000/romfs/y.bin"}, "r ok, off 1, in contents/0100F2C0115B6000/romfs"},
+        {"TKMM", {"romfslite/k.bin"}, "r ok, in romfslite"},
         {"cheats", {"cheats/0123456789ABCDEF.txt"}, "c ok"},
         {"cheats too", {"romfs/l.bin", "cheats/0123456789ABCDEF.txt", "exefs/main.npdm"}, "rc ok"},
         {"empty", {"romfs/"}, " empty"},
@@ -134,7 +135,6 @@ static void probe_list(const char *root) {
         {"packed.zip", {""}, " packed"},
         {"parts", {"RomfsLiteEX/TKMM001/a.bin", "RomfsLiteEX/TKMM002/b.bin", "exefs/subsdk2", "romfs/old.bin"}, NULL},
         {"patch", {NULL}, "e later, waiting 1"},
-        {"TKMM", {"romfslite/k.bin"}, "r ok, in romfslite"},
         {"\xD0\x96", {"romfs/u.bin"}, "r ok"},
     };
     enum { N = sizeof mods / sizeof *mods };
@@ -301,10 +301,10 @@ static void probe_plugins(const char *root) {
         rt_patch_probe_table(sets, SETS, &place, 1);
         rt_patch_switch(FPS60, 1);
         mods_exefs_apply(0, 0, 0, NULL);
-        expect(root, "P", "r ok, sets 1, hooks 7");
+        expect(root, "P", "rs ok, sets 1, hooks 7");
         check(rt_patch_enabled(P) && !rt_patch_enabled(FPS60), "a plugin replaces the port's own set it names");
         check(rt_patch_pick_winner(0) == below, "its hooks and patch files go by the order of the mods");
-        expect(root, "New", " later, waiting 1");
+        expect(root, "New", "s later, waiting 1");
         expect(root, "Half", "s plugin, sets 1, hooks 2, code subsdk8");
         check(strstr(by_name("Half")->plugin_note, "svc 0x1") && !rt_patch_enabled(HALF),
               "a refused plugin keeps the whole mod off and says why");
