@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Outfit cards and codes** (Game › Outfits): make a portrait of Link that carries his outfit inside the picture, or copy the outfit as a line of text. Others load it from the picture, a copied image or the text. Dyes and ZGW's skin, hair, eye and nail colors go along if you want. A loaded outfit can be tried on in the inventory, put on or saved as an armor set.
+
 ## 1.9.0 — 2026-12-25
 
 In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.
