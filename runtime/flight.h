@@ -11,6 +11,8 @@ void flight_frame(const PerfFrame *f);    // perf.c, every present while it is o
 // The crash reporter: writes the frames without their pictures. Takes no lock, allocates nothing, calls no printf.
 // Returns the folder, NULL when the recorder is off or nothing could be written.
 const char *flight_crash(void);
+// The game ends as it should: removes the file kept open for a crash. A run that was killed leaves it behind, empty.
+void flight_end(void);
 
 // ---- the pictures (gfx_present.c): the present thread scales each frame into a ring in memory the CPU can read
 enum { FLIGHT_THUMB_W = 320, FLIGHT_THUMB_H = 180 };

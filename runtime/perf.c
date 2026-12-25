@@ -322,4 +322,5 @@ void prof_start(void) {
 void prof_write(void) {
     perf_summary_flush();
     prof_sampler_write();
+    flight_end();
 }

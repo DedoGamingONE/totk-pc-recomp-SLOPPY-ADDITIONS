@@ -95,9 +95,9 @@ def png_pixels(path):
     return b''.join(out)
 
 
-def play(exe, seed, folder):
+def play(exe, seed, folder, *crash):
     folder.mkdir(parents=True, exist_ok=True)
-    run = subprocess.run([str(exe), str(seed), str(folder), 'crash'], capture_output=True, text=True, timeout=60)
+    run = subprocess.run([str(exe), str(seed), str(folder), *crash], capture_output=True, text=True, timeout=60)
     if run.returncode:
         raise RuntimeError(f'exit {run.returncode}: {run.stdout[-500:]}{run.stderr[-500:]}')
     saves = {}
@@ -176,11 +176,14 @@ def main():
         shared = objects(a.cc, a.deps, t / 'shared', RT, SHARED)
         harness = objects(a.cc, a.deps, t / 'new', RT, [ROOT / 'tests/perf_check.c'])
         exe = link(a.cc, t / 'new', shared + harness + objects(a.cc, a.deps, t / 'new', RT, [RT / f for f in UNDER_TEST]))
-        new = dict(zip(SEEDS, pool.map(lambda s: play(exe, s, t / 'new' / str(s)), SEEDS)))
+        new = dict(zip(SEEDS, pool.map(lambda s: play(exe, s, t / 'new' / str(s), 'crash'), SEEDS)))
         for s, r in new.items():
             wrong = must(*r)
             bad += bool(wrong)
             print(f'run {s}:', 'ok' if not wrong else 'FAIL ' + '; '.join(wrong))
+        left = play(exe, 1, t / 'calm')[1].get('crash')
+        print('no crash, no crash folder:', 'ok' if left is None and not list((t / 'calm').glob('*-crash')) else 'FAIL')
+        bad += left is not None or bool(list((t / 'calm').glob('*-crash')))
         picture = next((t / 'new').glob('*/*/f*.png'))
         frame, px = int(picture.stem[1:]), png_pixels(picture)
         want = bytes((i % 320 * (c + 1) + (4 * i + c) // 5000 + frame) & 255 for i in range(320 * 180) for c in range(3))
@@ -207,7 +210,7 @@ def main():
                 exe = link(a.cc, sub, shared + harness + objects(a.cc, a.deps, sub, RT, files))
                 return any(must(*r) or differences((r[0], {k: v for k, v in r[1].items() if k != 'crash'}), new[s])
                            or [x for x in r[0] if x.startswith('overlay')] != [x for x in new[s][0] if x.startswith('overlay')]
-                           for s, r in ((s, play(exe, s, sub / str(s))) for s in (1, 3)))
+                           for s, r in ((s, play(exe, s, sub / str(s), 'crash')) for s in (1, 3)))
             for i, found in enumerate(ThreadPoolExecutor(3).map(mutant, range(len(MUTANTS)))):
                 bad += not found
                 print(f'planted fault {i + 1}:', 'found' if found else 'NOT FOUND: ' + MUTANTS[i][1])

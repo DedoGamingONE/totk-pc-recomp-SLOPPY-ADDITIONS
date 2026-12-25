@@ -87,7 +87,8 @@ static uint64_t started_ns, prev_shaders;
 static uint64_t cost_ns, cost_max_ns;      // render-thread time spent here
 
 static char folder[PLAT_PATH_MAX];
-static char crash_folder[PLAT_PATH_MAX + 32], crash_file[PLAT_PATH_MAX + 48];
+static char crash_folder[PLAT_PATH_MAX + 32], crash_path[PLAT_PATH_MAX + 48];
+static PlatAppend *crash_file;   // open from the start: Windows itself allocates to open a file, and a crash must not
 
 static uint64_t spike_ns, spike_at, at_frame[AT_MAX];
 static int at_n;
@@ -213,22 +214,25 @@ const char *flight_crash(void) {
     static int once;
     static char piece[16384];   // not on the stack: a stack overflow may be what crashed
     uint64_t end = __atomic_load_n(&written, __ATOMIC_ACQUIRE);
-    if (!flight_on || !end || __atomic_exchange_n(&once, 1, __ATOMIC_RELAXED)) return NULL;
+    if (!flight_on || !end || !crash_file || __atomic_exchange_n(&once, 1, __ATOMIC_RELAXED)) return NULL;
     // The render thread may still run: it writes over the oldest record of a full ring, so that one is left out
     uint64_t first = end < (uint64_t)size ? 0 : end - (uint64_t)size + 1;
     const Record *last = &ring[(end - 1) % (uint64_t)size];
-    plat_file_mkdir_p(crash_folder);
-    PlatAppend *file = plat_append_open(crash_file);
-    if (!file) return NULL;
     int ok = 1;
     char *p = head(piece, "crash", last->frame, last->interval_us);
     for (; first < end; first++) {
         p = row(p, &ring[first % (uint64_t)size], 0);
         if (p + ROW_MAX <= piece + sizeof piece && first + 1 < end) continue;
-        ok &= plat_append_write(file, piece, (size_t)(p - piece));
+        ok &= plat_append_write(crash_file, piece, (size_t)(p - piece));
         p = piece;
     }
-    return ok ? crash_folder : NULL;   // the file stays open: the process is about to end
+    crash_file = NULL;   // never closed: the process is about to end, and what was written stays
+    return ok ? crash_folder : NULL;
+}
+
+void flight_end(void) {
+    PlatAppend *file = __atomic_exchange_n(&crash_file, NULL, __ATOMIC_RELAXED);
+    if (file && plat_fs_unlink(crash_path)) plat_fs_rmdir(crash_folder);
 }
 
 // ---- start
@@ -259,7 +263,7 @@ static void find_folder(void) {
     plat_local_time(&now);
     strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &now);
     snprintf(crash_folder, sizeof crash_folder, "%s/%s-crash", folder, stamp);   // the start's time: a crash asks no clock
-    snprintf(crash_file, sizeof crash_file, "%s/frames.tsv", crash_folder);
+    snprintf(crash_path, sizeof crash_path, "%s/frames.tsv", crash_folder);
 }
 
 void flight_init(void) {
@@ -284,6 +288,8 @@ void flight_init(void) {
         rt_log("flight: no memory for %d records, off", size);
         return;
     }
+    plat_file_mkdir_p(crash_folder);
+    crash_file = plat_append_open(crash_path);
     if (pictures) vk_thumbs_enable(size);
     flight_on = 1;
     rt_log("flight: on: last %d frames, %s; dump on F8, on a frame over %llu ms (one per 10 s)%s, to %s", size,

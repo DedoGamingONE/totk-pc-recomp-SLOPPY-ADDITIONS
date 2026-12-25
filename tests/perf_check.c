@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "cfg.h"
 #include "flight.h"
 #include "gfx.h"
@@ -126,6 +130,39 @@ static void overlay(const char *when) {
            s.tex_uploads, s.frame_ms[0], s.frame_ms[PERF_HISTORY - 1]);
 }
 
+#ifndef OLD
+static const char *crash_folder_said;
+#ifdef _WIN32
+// As in a crash of the game: from the exception handler, while another thread sits in the heap. Anything that allocates in
+// there would wait for that thread, and the test for its time limit.
+static HANDLE heap_held, heap_free;
+static DWORD WINAPI hold_heap(void *unused) {
+    (void)unused;
+    HeapLock(GetProcessHeap());
+    SetEvent(heap_held);
+    WaitForSingleObject(heap_free, INFINITE);
+    HeapUnlock(GetProcessHeap());
+    return 0;
+}
+static LONG CALLBACK on_crash(EXCEPTION_POINTERS *x) {
+    if (x->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    crash_folder_said = flight_crash();
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+static void crash(void) {
+    heap_held = CreateEventW(NULL, 1, 0, NULL), heap_free = CreateEventW(NULL, 1, 0, NULL);
+    AddVectoredExceptionHandler(1, on_crash);
+    HANDLE t = CreateThread(NULL, 0, hold_heap, NULL, 0, NULL);
+    WaitForSingleObject(heap_held, INFINITE);
+    RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, NULL);
+    SetEvent(heap_free);
+    WaitForSingleObject(t, INFINITE);
+}
+#else
+static void crash(void) { crash_folder_said = flight_crash(); }
+#endif
+#endif
+
 int main(int argc, char **argv) {
     rnd = (uint32_t)atoi(argv[1]), folder = argv[2];
     trace_gfx = rnd % 3 == 0;
@@ -160,7 +197,8 @@ int main(int argc, char **argv) {
     }
 #ifndef OLD
     if (argc > 3) {
-        const char *f = flight_crash();
+        crash();
+        const char *f = crash_folder_said;
         printf("crash %s, again %s\n", f ? "written" : "NOT WRITTEN", flight_crash() ? "written" : "refused");
     }
 #endif
