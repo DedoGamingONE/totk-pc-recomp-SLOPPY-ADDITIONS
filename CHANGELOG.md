@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mod merging with our own file code:** the part of Setup that merges TKMM mods reads and writes the game's archives, data
+  and messages with code written for this project. Mods merge as before, checked with ZGW on 1.2.1 and 1.4.3.
 - **Every color preset in one list, and a new one:** *Color profile* (*F1 › Graphics › Color*) now holds the built-in presets, the
   eight looks from Setup and your own files from `color-presets`, where the files had a row of their own further down. A file
   you put in the folder shows up without a restart, and the row keeps the name of the preset you picked. New among them is
@@ -106,6 +108,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Fixed: a glowing or dark outline behind the inventory.** With ambient occlusion on, the world behind the inventory got
   darker the longer it stayed open, and Link's outline glowed in it.
   ([#388](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/388))
+||||||| parent of e93ed00a (Merge mods with our own archive, data and message code)
 - **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
   flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
   framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
