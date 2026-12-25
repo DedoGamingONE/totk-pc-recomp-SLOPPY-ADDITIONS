@@ -116,6 +116,12 @@ The latest setup includes the features below. Each dated entry records what chan
   armor set. Share cards in the Discord server's outfit forums, where a bot reads every card.
 - **No more square blocks on lava falls:** the foot of a lava fall flickered in small squares, with ray tracing on or off.
   The game draws it as overlapping pieces that blend with each other, and each piece now waits for the one below it.
+- **Share your mods as a list:** *Share mods* on the companion's Play page saves a small file with a profile's mods, their
+  order and options. *Load a mod list* makes a profile from one, says what is missing and downloads what it can from
+  GameBanana. No mod files are shared.
+- **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
+  the game with it. ([guide](docs/companion.md#start-a-profile-directly))
+- **The companion with a controller:** move, press and change pages from the couch.
 
 ## 1.9.1 — 2026-12-25
 
