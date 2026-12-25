@@ -134,6 +134,9 @@ The latest setup includes the features below. Each dated entry records what chan
   enemies, people and animals, items, and the environment's stone, ground, wood, metal, cloth and plants, with one more for
   other objects. 0 % leaves a type as the game has it, which is where all of them start. Higher makes it shinier, lower
   duller, and it changes while you look. With screen-space reflections on, glossy stone also mirrors its surroundings.
+- **Companion, every armor piece says how to get it:** three cards under Outfits had no source. ZGW's Hylian Royal Hood
+  now says that Cece in Hateno Village makes it from the Hylian Hood, with a hint when you carry one. The Zora Armor links
+  to its quest, and the Lightning Helm names the Yiga training that has it as a prize.
 
 ## 1.9.1 — 2026-12-25
 
