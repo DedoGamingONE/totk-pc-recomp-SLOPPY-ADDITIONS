@@ -732,6 +732,7 @@ static const char *const known[] = {
     "PAD_BACKGROUND",
     "PAD_LAYOUT",
     "PAD_PHOTO_FILTER",
+    "PAD_PHOTO_FULL",
     "PARTICLES_ASH",
     "PARTICLES_BUTTERFLIES",
     "PARTICLES_FIREFLIES",
@@ -1171,6 +1172,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"SCREENSHOT_TIMER", "input"},
     {"SCREENSHOT_CLEAN", "input"},
     {"SCREENSHOT_HIDE_HUD", "input"},
+    {"PAD_PHOTO_FULL", "input"},
     {"GYRO_BIAS_X", "input"},
     {"GYRO_BIAS_Y", "input"},
     {"GYRO_BIAS_Z", "input"},
@@ -1896,6 +1898,7 @@ static const CfgMeta metas[] = {
     {"SCREENSHOT_TIMER", "0", "0..10", LIVE},
     {"SCREENSHOT_CLEAN", "1", "0|1", LIVE},
     {"SCREENSHOT_HIDE_HUD", "0", "0|1", LIVE},
+    {"PAD_PHOTO_FULL", "0", "0|1", LIVE},
     {"EXIT_BUTTONS", "0", "0|1", RESTART},   // exit_buttons.c: Exit to Desktop on the System tab (patch set, 1.4.3)
     {"WALK_KEY", "none", NULL, LIVE},
     {"WALK_SCALE", "0.51", "0.2..0.9", LIVE},

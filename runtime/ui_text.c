@@ -351,6 +351,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHOT_HIDE_HUD_DESC] =
         "Hides hearts, the map and other HUD for the moment a photo is taken, so a screenshot in normal play is "
         "clean too.",
+    [UI_MENU_PAD_PHOTO_FULL] = "Full-size Purah Pad photos",
+    [UI_MENU_PAD_PHOTO_FULL_DESC] =
+        "Also saves each photo you keep in the Purah Pad's album as a picture at the game's resolution, in the "
+        "screenshots folder. The album keeps its own small photo. At 4K a picture takes about 33 MB.",
     [UI_MENU_SHOT_OPEN] = "Open the photo folder",
     [UI_MENU_SHOT_OPEN_DESC] =
         "Shows the screenshots folder next to totk.exe, where photos are saved as PNG files.",

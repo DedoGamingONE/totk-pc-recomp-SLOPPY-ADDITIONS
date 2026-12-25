@@ -434,6 +434,7 @@ The **Photos** rows on *Camera & photo* change what is saved, live:
 |---|---|
 | `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out, except the Inventory+ screens, which take the place of the game's own inventory; `0` keeps them all |
 | `screenshot_hide_hud = 1` | hides the game's HUD for the moment of the photo |
+| `pad_photo_full = 1` | also saves each photo you keep in the Purah Pad's album at the game's resolution, as `<date>_<time>_pad.png`; the album's own photo stays 1280x720. Nothing is added at a game resolution of 1280x720 |
 | `screenshot_timer` | self-timer of up to 10 seconds with a countdown |
 | `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it. A photo with an Inventory+ screen is the window's size |
 | `screenshot_crop` | `square`, `4x5`, `9x16`, `4x3` or `21x9`, cut from the middle; the free camera darkens what is cut off |
