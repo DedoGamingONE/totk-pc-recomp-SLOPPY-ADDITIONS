@@ -130,10 +130,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Pause with the free camera:** turn on *Pause the world with free camera* (*F1 › Camera › Free camera*,
   `freecam_pause`, off by default) and the world stops as soon as the free camera flies, and goes on when you lock the
   view or leave. A pause you made yourself stays.
-- **Gloss by type of item:** the Materials page has a gloss slider for each kind of thing: armor and outfits, weapons,
+- **Gloss by type of item:** *F1 › Graphics › Cel shading* has a gloss slider for each kind of thing: armor and outfits, weapons,
   enemies, people and animals, items, and the environment's stone, ground, wood, metal, cloth and plants, with one more for
   other objects. 0 % leaves a type as the game has it, which is where all of them start. Higher makes it shinier, lower
   duller, and it changes while you look. With screen-space reflections on, glossy stone also mirrors its surroundings.
+- **Make the surface you look at glossy:** set a *Gloss key* or *Gloss button* (*Controls › Keybinds*, none by default), point
+  the middle of the screen at a floor, a wall or a piece of an outfit and press it: satin, polished, wet, then back to
+  normal. The Cel shading page lists what you picked, and `glossy-surfaces.txt` keeps it.
 
 ## 1.9.1 — 2026-12-25
 
