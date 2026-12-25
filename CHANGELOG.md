@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Every color preset in one list, and a new one:** *Color profile* (*F1 › Graphics › Color*) now holds the built-in presets, the
+  eight looks from Setup and your own files from `color-presets`, where the files had a row of their own further down. A file
+  you put in the folder shows up without a restart, and the row keeps the name of the preset you picked. New among them is
+  **Nostalgic Daydream**, next to Lulu Preset, both for SDR.
 - **Gold, gems and stone on two outfits with Cel shading off:** the Gerudo outfit's gold trim looks like metal and its
   rubies, blue drops and inlays like gems and polished stone, instead of cloth. On the Hylian set the belt buckles, the
   glove hardware and the cape's clasp are metal, apart from the leather around them. Part of the recomp no-cel-shading
