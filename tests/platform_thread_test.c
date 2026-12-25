@@ -245,7 +245,7 @@ static void test_interrupt(void) {
 
 // ---- fibers that wander between threads, each keeping its own registers, stack and rounding mode
 enum { FIBERS = 24, HOPPERS = 6 };
-typedef struct { PlatFiber *f; volatile int32_t busy; PlatFiber *back; int id; int64_t hops; uint32_t ran_on[4]; } Hop;
+typedef struct { PlatFiber *f; volatile int32_t busy; PlatFiber *back; int id; uint32_t ran_on; volatile int32_t moved; } Hop;
 static Hop hop[FIBERS];
 static __thread Hop *leaving;
 static __attribute__((noinline)) Hop **leaving_slot(void) { __asm__ volatile(""); return &leaving; }
@@ -261,8 +261,8 @@ static void hop_main(void *arg) {
     for (;;) {
         double a = h->id + 0.5, b = a * 3;   // kept in registers across the switch
         uint32_t id = plat_thread_id();
-        if (h->ran_on[h->hops & 3] != id) h->ran_on[h->hops & 3] = id;
-        h->hops++;
+        if (h->ran_on && h->ran_on != id) h->moved = 1;
+        h->ran_on = id;
         plat_fiber_switch(h->back);
         CHECK(b == a * 3 && a == h->id + 0.5, "registers lost over a fiber switch");
         CHECK((plat_fp_get() & PLAT_FP_RC_MASK) == round, "fiber %d lost its rounding mode", h->id);
@@ -288,8 +288,7 @@ static void hopper(void *arg) {
 }
 static int fibers_moved(void) {
     int moved = 0;
-    for (int i = 0; i < FIBERS; i++)
-        for (int k = 1; k < 4; k++) moved += hop[i].ran_on[k] != hop[i].ran_on[0];
+    for (int i = 0; i < FIBERS; i++) moved += hop[i].moved;
     return moved;
 }
 static void test_fibers(void) {
@@ -310,7 +309,7 @@ static void test_fibers(void) {
         for (int i = 0; i < HOPPERS; i++) plat_thread_join(t[i]);
         int moved = fibers_moved();
         for (int i = 0; i < FIBERS; i++) plat_fiber_free(hop[i].f);
-        CHECK(moved > FIBERS / 2, "the fibers hardly moved between threads (%d)", moved);
+        CHECK(moved > FIBERS / 2, "only %d of %d fibers moved between threads", moved, FIBERS);
         int now = open_things();
         CHECK(!round || now < before + 20, "%d open handles or mappings became %d", before, now);
         before = now;

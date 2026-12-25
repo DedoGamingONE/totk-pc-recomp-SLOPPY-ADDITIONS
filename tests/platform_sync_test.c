@@ -203,7 +203,8 @@ static void test_timed(void) {
             uint64_t d = plat_now_ns() - t0;
             // Windows' own condition variable may end a whole-millisecond wait a fraction of a clock tick early
             CHECK(r || d + 1000000 >= len[i], "a %llu ns wait timed out after %llu", (unsigned long long)len[i], (unsigned long long)d);
-            CHECK(d < len[i] + 500000000, "a %llu ns wait took %llu", (unsigned long long)len[i], (unsigned long long)d);
+            // a starved thread comes back late; a wait in the wrong unit lasts 16 s
+            CHECK(d < len[i] + 5000000000u, "a %llu ns wait took %llu", (unsigned long long)len[i], (unsigned long long)d);
             timeouts += !r;
             plat_inc64(&progress);
         }
