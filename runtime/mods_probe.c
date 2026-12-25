@@ -127,8 +127,8 @@ static void probe_list(const char *root) {
         {"cheats", {"cheats/0123456789ABCDEF.txt"}, "c ok"},
         {"cheats too", {"romfs/l.bin", "cheats/0123456789ABCDEF.txt", "exefs/main.npdm"}, "rc ok"},
         {"empty", {"romfs/"}, " empty"},
-        {"module", {"exefs/subsdk9"}, "s plugin, code subsdk9"},
-        {"module too", {"romfs/h.bin", "exefs/subsdk9"}, "rs plugin, code subsdk9"},
+        {"module", {"exefs/subsdk9"}, "s later, waiting 1"},
+        {"module too", {"romfs/h.bin", "exefs/subsdk9"}, "rs later, waiting 1"},
         {"new main", {"romfs/i.bin", "exefs/main"}, "rs plugin, code main"},
         {"other patch", {"exefs/main.pchtxt"}, "e other version, foreign 1"},
         {"other patch too", {"romfs/z.bin", "exefs/1234.ips"}, "re ok, foreign 1"},
@@ -165,14 +165,14 @@ static void probe_list(const char *root) {
     mods_move(1, -1);
     check(same(mods_at(0)->name, "A") && same(mods_at(1)->name, "B") && mods_changed(), "A moves above B");
     const char *order = cfg_get("TOTK_MODS_ORDER");
-    check(order && !strncmp(order, "A|B|C|cheats|", 13) && !strstr(order, "Gone"), "the order is written, without the lost name");
+    check(order && !strncmp(order, "A|B|C|TKMM|cheats|", 18) && !strstr(order, "Gone"), "the order is written, without the lost name");
     mods_set_enabled(2, 1);
     const char *off = cfg_get("TOTK_MODS_DISABLED");
     check(mods_at(2)->enabled && !(off && *off), "C switched on");
     mods_set_enabled(0, 0);
     check(same(cfg_get("TOTK_MODS_DISABLED"), "A"), "A switched off");
-    mods_set_no_code(7, 1);
-    check(same(cfg_get("TOTK_MODS_NO_CODE"), "module too"), "a mod used without its code");
+    mods_set_no_code(9, 1);
+    check(same(cfg_get("TOTK_MODS_NO_CODE"), "new main"), "a mod used without its code");
 }
 
 static void probe_texture_packs(const char *root) {   // the online room leaves out mods that only change textures
