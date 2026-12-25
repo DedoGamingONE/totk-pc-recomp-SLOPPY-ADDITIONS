@@ -3,8 +3,7 @@
 // The software keyboard has every language; the menu has every game language except Portugal's Portuguese
 // (English, Russian, Brazilian Portuguese, Simplified Chinese, Traditional Chinese, German, French, Spanish, Italian,
 // Dutch, Japanese, Korean), and Vietnamese.
-// The twelve non-English arrays live in ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and
-// ui_text_langs_vi.c, with the macros every array shares in ui_text_langs.h.
+// The twelve non-English arrays live in ui_text_langs.c and ui_text_langs_*.c, two languages a file, with the macros every array shares in ui_text_langs.h.
 #include <ctype.h>
 #include <stdatomic.h>
 #include <string.h>
