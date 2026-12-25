@@ -164,7 +164,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_WINDOW_SIZE", "window size resolution windowed"},
         {"TOTK_FULLSCREEN", "fullscreen windowed borderless exclusive full screen"},
         {"TOTK_HDR", "hdr hdr10 high dynamic range brightness nits"},
-        {"TOTK_COLOR_PRESET", "color profile grading colour preset vivid punchy"},
+        {"TOTK_COLOR_PRESET", "color profile grading colour preset saved punchy lulu nostalgic daydream"},
         {"TOTK_PERF_OVERLAY", "fps counter overlay stats performance f10 frametime"},
         {"TOTK_ANISO", "anisotropic af texture filtering"},
         {"TOTK_LOD_BIAS", "sharp textures mipmap lod"},

@@ -73,7 +73,7 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_COLOR, {
         {kNoText, "COLOR_PRESET COLOR_LUT COLOR_LUT_STRENGTH COLOR_BYPASS", false},
         {UI_MENU_DOCK_GRP_BASICS, "COLOR_SDR_EXPOSURE COLOR_HDR_EXPOSURE COLOR_SDR_CONTRAST COLOR_HDR_CONTRAST COLOR_SDR_SATURATION COLOR_HDR_SATURATION COLOR_SDR_BRIGHTNESS COLOR_SDR_SCENE_TEMP COLOR_HDR_TEMP", false},
-        {UI_MENU_DOCK_GRP_YOUR_PRESETS, "##cg_user_preset ##cg_save_preset ##cg_copy_hdr ##cg_reset", false},
+        {UI_MENU_DOCK_GRP_YOUR_PRESETS, "##cg_save_preset ##cg_copy_hdr ##cg_reset", false},
         {UI_MENU_GRP_CG_TONE, "COLOR_CURVE COLOR_GAME_GRADE COLOR_SDR_BLACK COLOR_SDR_WHITE COLOR_SDR_PIVOT COLOR_HDR_PIVOT COLOR_SDR_SHADOWS COLOR_SDR_HIGHLIGHTS COLOR_SDR_SCURVE COLOR_SDR_GAMMA COLOR_HDR_GAMMA COLOR_SDR_SCENE_TINT COLOR_HDR_TINT", true},
         {UI_MENU_DOCK_GRP_COLOR_BALANCE, "COLOR_SDR_VIBRANCE COLOR_HDR_VIBRANCE COLOR_SDR_CHROMA COLOR_HDR_CHROMA COLOR_SDR_HUE COLOR_HDR_HUE COLOR_SDR_TEMP COLOR_SDR_TINT COLOR_SDR_GAIN_R COLOR_SDR_GAIN_G COLOR_SDR_GAIN_B COLOR_HDR_GAIN_R COLOR_HDR_GAIN_G COLOR_HDR_GAIN_B COLOR_SDR_MONO COLOR_HDR_MONO", true},
         {UI_MENU_DOCK_GRP_ONE_COLOR_AT_A_TIME, "COLOR_RED_HUE COLOR_RED_SAT COLOR_YELLOW_HUE COLOR_YELLOW_SAT COLOR_GREEN_HUE COLOR_GREEN_SAT COLOR_CYAN_HUE COLOR_CYAN_SAT COLOR_BLUE_HUE COLOR_BLUE_SAT COLOR_MAGENTA_HUE COLOR_MAGENTA_SAT", true},
@@ -823,10 +823,14 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
             const bool on = p == g_dock_page && !searching, over = ImGui::IsItemHovered();
             const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
             if (on || over) dl->AddRectFilled(a, b, (fg & 0x00FFFFFFu) | (on ? 0x1C000000u : 0x0F000000u), 6 * u);
-            dl->AddText(ImGui::GetFont(), fs, ImVec2(a.x + 10 * u, (a.y + b.y - fs) * 0.5f), on || over ? fg : quiet, menu_text(kDock[p].name));
             int changed = 0;
             for (int g = 0; g < (int)kDock[p].groups.size(); g++)
                 for (const DockRow &r : dock_group_rows(p, g)) changed += dock_changed(r.key);
+            // a long page name (French, Russian) is drawn smaller, so it ends before the count and the list's edge
+            const char *name = menu_text(kDock[p].name);
+            const float room = b.x - a.x - (changed ? 40 : 18) * u, nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
+            const float ts = nw0 > room ? fmaxf(fs * room / nw0, fs * 0.7f) : fs;
+            dl->AddText(ImGui::GetFont(), ts, ImVec2(a.x + 10 * u, (a.y + b.y - ts) * 0.5f), on || over ? fg : quiet, name);
             if (changed) {
                 char n[12];
                 snprintf(n, sizeof n, "%d", changed);
