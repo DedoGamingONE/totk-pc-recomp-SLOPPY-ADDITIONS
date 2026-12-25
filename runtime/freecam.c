@@ -83,7 +83,9 @@ static FreecamPad pad_now;
 static int speed_clicks;
 static int wheel_notches;
 static double mouse_deg[2];
-static unsigned generation;   // modulo 3: FREECAM_OFF, FREECAM_MOVE, FREECAM_LOCK
+// Atomic: the FREECAM_* state in the low two bits, above them the flight's number, which grows each time the camera goes
+// from off to on. Flying and locked in turns stay one flight, which keeps its pose.
+static unsigned mode_word;
 // Manual HUD hide, flipped by TOTK_HUD_TOGGLE_KEY / TOTK_HUD_TOGGLE_PAD (input.c); separate from the freecam's own
 // hide (freecam_hide_hud) and the auto-follow below, so a screenshot hotkey works with the free camera off too.
 static volatile int hud_hidden;
@@ -158,19 +160,26 @@ static FcCfg read_fc_cfg(void) {
     return C.snap[__atomic_load_n(&C.cur, __ATOMIC_ACQUIRE)];
 }
 
-int freecam_state(void) { return (int)(__atomic_load_n(&generation, __ATOMIC_ACQUIRE) % 3); }
+int freecam_state(void) { return (int)(__atomic_load_n(&mode_word, __ATOMIC_ACQUIRE) & 3); }
 
 // 1 when the game HUD should be suppressed: the always mode, the manual toggle's own state (the HUD toggle key and
 // combo), or the freecam mode with the free camera on. The auto-follow default (hud_toggle_auto = 1) acts as
 // freecam mode for the freecam's own hide only while it is left at off, so an explicit freecam_hide_hud setting
 // keeps meaning exactly what it said.
+//
+// A menu over the world (menu_ui_over) always shows: the game may draw only a bare world behind it, without Link, and
+// cover that with a picture the hide would leave out as well. A dialogue box shows too, so the player can talk to
+// people with the view locked, unless the player hid the HUD by hand or with the always mode.
 int freecam_hide_hud_active(void) {
+    int over = menu_ui_over();
+    if (over & MENU_UI_OVER_MENU) return 0;
     if (screenshot_hides_hud()) return 1;   // a screenshot about to be taken (TOTK_SCREENSHOT_HIDE_HUD)
     if (menu_cam_hides_hud()) return 1;      // the settings menu's camera shows Link (TOTK_MENU_CAM_HIDE_HUD)
     if (bench_flight_active()) return 1;
     FcCfg s = read_fc_cfg();
     if (s.hide_hud == 2) return 1;
     if (__atomic_load_n(&hud_hidden, __ATOMIC_ACQUIRE)) return 1;
+    if (over & MENU_UI_OVER_DIALOGUE) return 0;
     if (s.hide_hud == 0 && !s.hide_hud_auto) return 0;
     return freecam_state() != FREECAM_OFF;
 }
@@ -664,30 +673,43 @@ int freecam_available(void) {
     return (rt_game_version == 121 || rt_game_version == 143) && rt_patch_enabled(rt_patch_set("freecam"));
 }
 
-void freecam_cycle(void) {
-    unsigned gen = __atomic_add_fetch(&generation, 1, __ATOMIC_ACQ_REL);
-    static const char *const names[] = {"off", "move", "lock"};
-    if (gen % 3 == FREECAM_OFF) freecam_path_play(0);
-    rt_log("freecam: %s", names[gen % 3]);
-}
-
 void freecam_set_state(int target) {
     if (!freecam_available()) return;
     target = target < 0 ? 0 : target > 2 ? 2 : target;
-    unsigned cur = __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
-    while ((int)(cur % 3) != target) {
-        unsigned next = cur + 1;
-        if (__atomic_compare_exchange_n(&generation, &cur, next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) cur = next;
-    }
+    unsigned cur = __atomic_load_n(&mode_word, __ATOMIC_ACQUIRE), next;
+    do {
+        unsigned flight = (cur >> 2) + ((cur & 3) == FREECAM_OFF && target != FREECAM_OFF);
+        next = flight << 2 | (unsigned)target;
+    } while (!__atomic_compare_exchange_n(&mode_word, &cur, next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
     if (target == FREECAM_OFF) freecam_path_play(0);
     static const char *const names[] = {"off", "move", "lock"};
     rt_log("freecam: %s", names[target]);
+}
+
+// The free camera button's tap: off to flying, then flying and locked in turns, which keeps the pose. A note says how to
+// go on and how to leave: at the start of a flight and at its first lock, so switching back and forth stays quiet.
+void freecam_switch(void) {
+    static unsigned told;   // atomic: the flight whose lock note was shown
+    int was = freecam_state();
+    freecam_set_state(was == FREECAM_MOVE ? FREECAM_LOCK : FREECAM_MOVE);
+    unsigned flight = __atomic_load_n(&mode_word, __ATOMIC_ACQUIRE) >> 2;
+    if (was == FREECAM_OFF) menu_toast(UI_FREECAM_HINT_FLY, 3500);
+    else if (was == FREECAM_MOVE && __atomic_exchange_n(&told, flight, __ATOMIC_ACQ_REL) != flight)
+        menu_toast(UI_FREECAM_HINT_LOCK, 3500);
+}
+
+// Back to the game's camera from either mode. 0 when it was there already.
+int freecam_leave(void) {
+    if (freecam_state() == FREECAM_OFF) return 0;
+    freecam_set_state(FREECAM_OFF);
+    return 1;
 }
 
 // Game thread state
 static struct {
     unsigned flight;
     int started;
+    int state_was;   // FREECAM_* at the last step
     // Smoothed pose actually driven to camera
     double pos[3], yaw, pitch, roll, fov_deg;
     // Target pose updated by input (converged smoothly toward pos/yaw/pitch/roll/fov_deg)
@@ -1144,8 +1166,8 @@ static void own_camera(uint64_t cam) {
 static void freecam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     memcpy(&c->x[8], (const void *)(uintptr_t)(cam + OFF_LINK), sizeof c->x[8]);
-    unsigned gen = __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
-    int state = (int)(gen % 3), active = state != FREECAM_OFF;
+    unsigned mode = __atomic_load_n(&mode_word, __ATOMIC_ACQUIRE);
+    int state = (int)(mode & 3), active = state != FREECAM_OFF;
     uint64_t level_until = __atomic_load_n(&force_level_until, __ATOMIC_ACQUIRE);
     if (!active && !fc.n && !level_until) {
         photo_look_frame(c, 0, NULL);
@@ -1169,15 +1191,20 @@ static void freecam_hook(Cpu *c) {
         }
     }
     if (active) first_person_yield(cam);
-    if ((gen + 2) / 3 != fc.flight) {
-        fc.flight = (gen + 2) / 3;
-        fc.started = 0, fc.anchored = 0;
+    if (mode >> 2 != fc.flight) {
+        fc.flight = mode >> 2;
+        fc.started = 0, fc.anchored = 0, fc.state_was = FREECAM_OFF;
         if (fc.speed <= 0.0) fc.speed = SPEED_START;   // a later flight keeps the speed the last one ended with
+    }
+    if (state == FREECAM_MOVE && fc.state_was != FREECAM_MOVE) {   // no input from before it flew (again)
         plat_mutex_lock(&pad_lock);
+        pad_now = (FreecamPad){0};
         mouse_deg[0] = mouse_deg[1] = 0;
         plat_mutex_unlock(&pad_lock);
         __atomic_exchange_n(&wheel_notches, 0, __ATOMIC_RELAXED);
+        __atomic_exchange_n(&speed_clicks, 0, __ATOMIC_RELAXED);
     }
+    fc.state_was = state;
     int i = driven_index(cam);
     if (!active) {
         // Restore every driven camera component immediately on exit rather than waiting for each component to tick
@@ -1351,6 +1378,7 @@ __attribute__((constructor)) static void freecam_register(void) {
 int freecam_available(void) { return 0; }
 void freecam_put_link(Cpu *c, const float to[3]) { (void)c, (void)to; }
 void freecam_warp_guest(Cpu *c) { (void)c; }
-void freecam_cycle(void) {}
+void freecam_switch(void) {}
+int freecam_leave(void) { return 0; }
 void freecam_set_state(int state) { (void)state; }
 #endif

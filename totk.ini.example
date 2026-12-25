@@ -1224,8 +1224,9 @@
 # Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code
 # as shipped and the combo and key below do nothing. Read at start.
 # freecam_patch = 0
-# The gamepad combo that steps it through move, lock and off, buttons by position joined with +, the pad: names of the
-# bind_ lines. While it moves the game gets no input and the view flies: the left stick along
+# The gamepad combo for it, buttons by position joined with +, the pad: names of the bind_ lines. A tap starts it, and
+# each tap after that switches between flying and locked, on the same view; held for half a second it goes back to the
+# game's camera. While it flies the game gets no input and the view flies: the left stick along
 # the view and sideways, the triggers straight up and down, the right stick turns; each press of L halves the speed, of
 # R doubles it. Locked, the view stays and Link walks where the left stick points on screen (docs/controls.md, "Free
 # camera"). none turns the combo off. Default: capture, a Switch Pro Controller's Capture button (Share on an Xbox
@@ -1236,6 +1237,11 @@
 # the keys of ZR and ZL go up and down, those of R and L change the speed, and the mouse turns. none turns it off.
 # Default: none (for example f2).
 # freecam_key = none
+# A combo and a key that only leave the free camera, flying or locked, for a button that cannot be held (docs/controls.md).
+# Written as the two above; the menu offers zl+zr+back and l+r+back (both shoulders or triggers and Minus). Both change
+# while the game runs.
+# freecam_exit_pad = none
+# freecam_exit_key = none
 # Teleport Link to the free camera: while the view flies, a press of this combo or key puts Link where the camera is
 # and gives him back the controls (the free camera switches off). He keeps the camera's height, so he falls from there,
 # and a far place may still be loading when he arrives. The combo is buttons by position joined with +, as freecam_pad;

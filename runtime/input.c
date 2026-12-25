@@ -36,6 +36,7 @@
 #include "true_pause.h"
 #include "anim_player.h"
 #include "input_map.h"
+#include "freecam_press.h"
 #include "map_chests.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -1127,7 +1128,8 @@ uint32_t input_pad_combo(const char *env, const char *s) {
     return mask;
 }
 
-// TOTK_FREECAM_PAD (live): the combo that switches the free camera (freecam.c), "capture" by default (or e.g.
+// TOTK_FREECAM_PAD (live): the combo that switches the free camera (a tap: on, then flying and locked in turns) and
+// leaves it (held; freecam_press.h), "capture" by default (or e.g.
 // zl+zr+lstick); none for no combo. Under lock.
 static uint32_t freecam_pad_mask(void) {
     static unsigned seen;
@@ -1217,15 +1219,16 @@ static int freecam_slow_key(void) {
 }
 
 // The flying free camera's other hotkeys, each a gamepad combo (TOTK_FREECAM_<name>_PAD) and a key (_KEY), both live.
-enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_LOCK, FCH_FLIGHT_REC, FCH_FLIGHT_PLAY, FCH_COUNT };
+// FCH_EXIT, none by default, works while it is locked as well.
+enum { FCH_BACK, FCH_UNDO, FCH_PATH_ADD, FCH_PATH_PLAY, FCH_VIEW_NEXT, FCH_VIEW_SAVE, FCH_LOCK, FCH_FLIGHT_REC, FCH_FLIGHT_PLAY, FCH_EXIT, FCH_COUNT };
 static const char *const fch_pads[FCH_COUNT] = {
     "TOTK_FREECAM_BACK_PAD", "TOTK_FREECAM_UNDO_PAD", "TOTK_FREECAM_PATH_ADD_PAD",
     "TOTK_FREECAM_PATH_PLAY_PAD", "TOTK_FREECAM_VIEW_NEXT_PAD", "TOTK_FREECAM_VIEW_SAVE_PAD",
-    "TOTK_FREECAM_LOCK_PAD", "TOTK_FREECAM_FLIGHT_REC_PAD", "TOTK_FREECAM_FLIGHT_PLAY_PAD"};
+    "TOTK_FREECAM_LOCK_PAD", "TOTK_FREECAM_FLIGHT_REC_PAD", "TOTK_FREECAM_FLIGHT_PLAY_PAD", "TOTK_FREECAM_EXIT_PAD"};
 static const char *const fch_keys[FCH_COUNT] = {
     "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
     "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
-    "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY"};
+    "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY", "TOTK_FREECAM_EXIT_KEY"};
 static uint32_t fch_mask[FCH_COUNT];
 static int fch_key[FCH_COUNT];
 
@@ -1727,7 +1730,8 @@ static void freecam_photo_act(uint64_t press) {
 static unsigned g_fch_press;
 static void freecam_hotkeys_gate(int layout, int act) {
     static unsigned pad_held, key_held;
-    int flying = freecam_state() == FREECAM_MOVE, keys = !gamepad_only() && ikb_foreground();
+    int flying = freecam_state() == FREECAM_MOVE, on = freecam_state() != FREECAM_OFF;
+    int keys = !gamepad_only() && ikb_foreground();
     freecam_hotkeys_read();
     for (int i = 0; i < FCH_COUNT; i++) {
         unsigned bit = 1u << i;
@@ -1736,7 +1740,7 @@ static void freecam_hotkeys_gate(int layout, int act) {
         int fresh_pad = combo && !(pad_held & bit), fresh_key = key && !(key_held & bit);
         pad_held = combo ? pad_held | bit : pad_held & ~bit;
         key_held = key ? key_held | bit : key_held & ~bit;
-        if (act && ((flying && (fresh_pad || fresh_key)) || (i == FCH_UNDO && fresh_key))) g_fch_press |= bit;
+        if (act && (((i == FCH_EXIT ? on : flying) && (fresh_pad || fresh_key)) || (i == FCH_UNDO && fresh_key))) g_fch_press |= bit;
     }
 }
 
@@ -1774,22 +1778,33 @@ static void freecam_hotkey_act(unsigned press) {
 }
 
 static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked) {
-    static int held, key_held, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute;
+    static int held, let_go, available = -1, shoulder[2], warp_held, warp_key_held, warp_mute, exit_mute;
+    static FcPress pad_press, key_press;
     if (available < 0) available = freecam_available();
     uint32_t mask = available ? freecam_pad_mask() : 0;
     int layout = pad_layout_get();
     uint32_t raw = pad_combo_down(mask, layout);
     if (!mask) held = 0;
     else if (held) held = raw != 0;
-    else if (raw == mask) {
-        held = 1;
-        if (!blocked) freecam_cycle();
-    }
+    else held = raw == mask;
+    // A combo counts as down until its first button is let go, and again only after all of them were
+    if (!held) let_go = 0;
+    else if (raw != mask) let_go = 1;
     int key = available ? freecam_key() : KEY_NONE;
-    int key_down = key != KEY_NONE && !gamepad_only() && ikb_foreground() && ikb_down(key);
-    if (!blocked && key_down && !key_held) freecam_cycle();
-    key_held = key_down;
+    int key_down = key != KEY_NONE && !gamepad_only() && ikb_down(key);
+    // Tap or hold (freecam_press.h), the combo and the key each on their own
+    uint64_t now = plat_now_ns();
+    for (int k = 0; k < 2; k++) {
+        int what = k ? fcb_step(&key_press, key_down && ikb_foreground(), freecam_state() != FREECAM_OFF, blocked || !ikb_foreground(), now)
+                     : fcb_step(&pad_press, held && !let_go, freecam_state() != FREECAM_OFF, blocked, now);
+        if (what == FCB_SWITCH) freecam_switch();
+        else if (what == FCB_LEAVE) freecam_leave();
+    }
     if (available) freecam_hotkeys_gate(layout, !blocked);
+    if (g_fch_press >> FCH_EXIT & 1) {
+        g_fch_press &= ~(1u << FCH_EXIT);
+        exit_mute = freecam_leave();
+    }
     // Track shortcut edges through the menu and text entry, including their release wait. Leave their inputs
     // intact and stop the last flight command until play resumes.
     if (blocked) {
@@ -1813,6 +1828,16 @@ static void freecam_gate(uint64_t *b, int32_t sl[2], int32_t sr[2], int blocked)
         // the combo; Y for the default key) as soon as the camera is back on him.
         if (warp_mute && !warp_held && !wkey_down) warp_mute = 0;
         if (warp_mute) {
+            freecam_photo_gate(*b, 0);
+            *b = 0;
+            sl[0] = sl[1] = sr[0] = sr[1] = 0;
+            return;
+        }
+    }
+    // The same for the exit combo and key: they left the camera, and the game gets nothing until they are let go
+    if (exit_mute) {
+        exit_mute = pad_combo_down(fch_mask[FCH_EXIT], layout) != 0 || (fch_key[FCH_EXIT] != KEY_NONE && ikb_down(fch_key[FCH_EXIT]));
+        if (exit_mute) {
             freecam_photo_gate(*b, 0);
             *b = 0;
             sl[0] = sl[1] = sr[0] = sr[1] = 0;
@@ -2577,6 +2602,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     // While quick load drives the game's load menu the pointer leaves it alone and the game gets only its presses
     if (!gamepad_only() && !g_block && !g_menu && !quicksave_busy()) menu_cursor_poll(buttons);
     ui_layout_frame();
+    menu_ui_over_poll();
     if (!g_block && !g_menu) descend_input(buttons);   // a left-stick click while Ascend aims switches it up / down
     // A quick load under way goes on while the settings menu or a text entry opens: the held picture ends with it
     if ((quicksave_busy() || (!g_block && !g_menu)) && quicksave_poll(buttons, lx, ly, rx, ry)) return;
