@@ -5115,10 +5115,10 @@ static void tab_mods(float scale) {
             const ModPatch *p = &m->patches[k];
             char pid[32], label[320];
             snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->label);
+            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(p->code == MOD_PATCH_POSE_PLAY ? UI_MENU_MODS_POSE_PLAY : UI_MENU_MODS_POSE_WHEEL) : p->label);
             bool stale = p->state == MOD_PATCH_STALE;
             if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = p->desc[0] ? p->desc : menu_text(p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+            const char *desc = p->desc[0] ? p->desc : menu_text(p->code == MOD_PATCH_POSE_PLAY ? UI_MENU_MODS_POSE_PLAY_DESC : p->code ? UI_MENU_MODS_POSE_WHEEL_DESC : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
             if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
                 mods_set_patch(i, k, p->state != MOD_PATCH_ON);
                 opt_save_soon();
