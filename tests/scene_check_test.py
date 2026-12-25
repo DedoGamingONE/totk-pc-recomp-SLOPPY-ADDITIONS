@@ -149,6 +149,8 @@ class SceneCheckTest(unittest.TestCase):
         code, text = self.command('check', *args, '--build', f'v1={t / "bad"}')
         self.assertEqual(code, 1)
         self.assertIn('pictures differ', text)
+        with mock.patch.object(sc, 'MAX_ONE', 10):   # runs too different to judge one picture give no baseline
+            self.assertIn('NO BASELINE', self.command('record', *args, '--build', f'v1={t / "good"}', '--repeat', 3)[1])
         slow = '\n'.join(x for x in log().splitlines() if not sc.PERF.search(x))
         (t / 'game.txt').write_text(slow, encoding='utf-8')   # beside other games no full window may fit: no failure
         self.assertEqual(self.command('check', *args, '--build', f'v1={t / "good"}')[0], 2)

@@ -52,6 +52,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
 NO_TIMES = 'no frame times in the time window'
 MAX_ODD = 25       # a baseline whose unchanged runs differ by more lasting odd blocks than this could not show a missing object
+MAX_ONE = 100      # nor one whose limit for a single picture is above this: its runs do not show the same scene
 RUN_EXTRA = 35     # seconds a run needs besides its own: the start, the save load, the reports; beside other games 65
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
 PERF = re.compile(r'perf: frame (\d+): interval avg ([\d.]+) ms max ([\d.]+) ms.*?replay avg ([\d.]+) ms; ab \d+/(\d+); '
@@ -453,7 +454,7 @@ def main():
                 failed += 1
                 continue
             b = make_baseline(results, folders, cfg['scenes'][name].get('still', False))
-            if b['lasting_limit'] > MAX_ODD * 1.5:
+            if b['lasting_limit'] > MAX_ODD * 1.5 or b['one_limit'] > MAX_ONE:
                 print(f'{key}: NO BASELINE, unchanged runs differ too much: odd blocks {b["seen"]}', flush=True)
                 failed += 1
                 continue
