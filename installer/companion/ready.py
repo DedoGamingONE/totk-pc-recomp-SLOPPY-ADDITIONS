@@ -96,7 +96,7 @@ def code_due(install):
 
 
 def merge_due(install):
-    """Whether the game asks for a merge at its start (runtime/mods.c resolve_merged_archives). Looser than
+    """Whether the game asks for a merge at its start (runtime/mods_merge.c mods_merge_resolve). Looser than
     merge.merge_is_current, which decides whether the setup merges again once it runs."""
     install = Path(install)
     _, disabled, mode = merge.read_ini_mods(install)

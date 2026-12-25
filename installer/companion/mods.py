@@ -99,7 +99,7 @@ def order_and_disabled(install):
 
 
 def _entries(folder):
-    """Mod names in the folder, as runtime/mods.c scan_cb takes them: folders and .tkcl files."""
+    """Mod names in the folder, as runtime/mods.c read_entry takes them: folders and .tkcl files."""
     out = []
     try:
         it = list(os.scandir(folder))
@@ -195,7 +195,7 @@ def _patch_build(p):
 
 
 def same_build(hexid, bid):
-    """As runtime/mods.c same_build: hex names bid, trailing zeros left out or not."""
+    """As runtime/mods_exefs.c names_this_build: hex names bid, trailing zeros left out or not."""
     if not bid:
         return True
     if not hexid or len(hexid) > 64 or any(c not in '0123456789abcdef' for c in hexid):

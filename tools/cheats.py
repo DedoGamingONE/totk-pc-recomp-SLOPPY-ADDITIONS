@@ -106,7 +106,7 @@ def _mod_dirs(mods):
 
 def cheat_files(mods, bid):
     """[(mod folder name, cheat file)] of the folders of mods, by name: <mod>/cheats/<bid>.txt or its Atmosphere places
-    (runtime/mods.c find_root), the file name in any case."""
+    (runtime/mods.c mods_find_part), the file name in any case."""
     out = []
     for mod in _mod_dirs(mods):
         for where in ('cheats', f'atmosphere/contents/{TITLE}/cheats', f'contents/{TITLE}/cheats', f'{TITLE}/cheats'):
