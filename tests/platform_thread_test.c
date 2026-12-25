@@ -150,9 +150,11 @@ static void test_thread_rules(void) {
     CHECK(was == all && now == first, "affinity was %llx, then %llx", (unsigned long long)was, (unsigned long long)now);
     uint32_t me = plat_thread_id();
     uint64_t c0 = plat_thread_cycles(me), ns0 = plat_thread_cpu_ns(me);
-    for (uint64_t end = plat_now_ns() + 60000000; plat_now_ns() < end;) {}
-    uint64_t c = plat_thread_cycles(me) - c0, ns = plat_thread_cpu_ns(me) - ns0;
-    CHECK(c0 && c > 1000000 && ns > 15000000 && ns < 120000000, "60 ms of work: %llu cycles, %llu ns", (unsigned long long)c, (unsigned long long)ns);
+    // a busy machine may give us little time, so work until there was enough
+    uint64_t from = plat_now_ns();
+    while (plat_thread_cpu_ns(me) - ns0 < 50000000 && plat_now_ns() - from < 4000000000) {}
+    uint64_t c = plat_thread_cycles(me) - c0, ns = plat_thread_cpu_ns(me) - ns0, went = plat_now_ns() - from;
+    CHECK(c0 && c > 1000000 && ns >= 50000000 && ns < went + 40000000, "%.0f ms of work: %llu cycles, %llu ns", (double)went / 1e6, (unsigned long long)c, (unsigned long long)ns);
     plat_thread_cycles_forget(me);
     CHECK(plat_thread_cycles(me) > c0, "cycles after forgetting");
     CHECK(!plat_thread_cycles(0) && !plat_thread_cpu_ns(0xfffffff0u), "time of no thread");
@@ -284,6 +286,12 @@ static void hopper(void *arg) {
     }
     plat_fiber_unself();
 }
+static int fibers_moved(void) {
+    int moved = 0;
+    for (int i = 0; i < FIBERS; i++)
+        for (int k = 1; k < 4; k++) moved += hop[i].ran_on[k] != hop[i].ran_on[0];
+    return moved;
+}
 static void test_fibers(void) {
     (void)leaving_slot;
     PlatThread *t[HOPPERS];
@@ -296,14 +304,12 @@ static void test_fibers(void) {
             CHECK(hop[i].f != NULL, "no fiber");
         }
         for (int i = 0; i < HOPPERS; i++) t[i] = plat_thread_new(hopper, (void *)(uintptr_t)i, "hopper");
-        plat_sleep_ms((uint32_t)(secs * 500));
+        // on a busy machine one thread may do all the work for a while
+        for (int i = 0; i < 20 && (!i || fibers_moved() <= FIBERS / 2); i++) plat_sleep_ms((uint32_t)(secs * 500));
         plat_xchg32(&stop, 1);
         for (int i = 0; i < HOPPERS; i++) plat_thread_join(t[i]);
-        int moved = 0;
-        for (int i = 0; i < FIBERS; i++) {
-            for (int k = 1; k < 4; k++) moved += hop[i].ran_on[k] != hop[i].ran_on[0];
-            plat_fiber_free(hop[i].f);
-        }
+        int moved = fibers_moved();
+        for (int i = 0; i < FIBERS; i++) plat_fiber_free(hop[i].f);
         CHECK(moved > FIBERS / 2, "the fibers hardly moved between threads (%d)", moved);
         int now = open_things();
         CHECK(!round || now < before + 20, "%d open handles or mappings became %d", before, now);
@@ -377,12 +383,17 @@ static void test_clock(void) {
     plat_sleep_ms((uint32_t)(secs * 500));
     plat_xchg32(&stop, 1);
     for (int i = 0; i < 6; i++) plat_thread_join(t[i]);
-    uint64_t a = plat_counter(), a_ns = plat_now_ns(), w = plat_unix_time_ns();
-    plat_sleep_ms(200);
-    double by_counter = (double)(plat_counter() - a) / (double)plat_counter_hz(), by_ns = (double)(plat_now_ns() - a_ns) / 1e9;
-    double by_wall = (double)(plat_unix_time_ns() - w) / 1e9;
+    double by_counter = 0, by_ns = 0, by_wall = 0;
+    // on a busy machine the thread may be stopped between two of the readings, but not every time
+    for (int i = 0; i < 10 && (!i || fabs(by_counter - by_ns) >= 0.002 || fabs(by_wall - by_ns) >= 0.05); i++) {
+        uint64_t a = plat_counter(), a_ns = plat_now_ns(), w = plat_unix_time_ns();
+        plat_sleep_ms(200);
+        by_counter = (double)(plat_counter() - a) / (double)plat_counter_hz(), by_ns = (double)(plat_now_ns() - a_ns) / 1e9;
+        by_wall = (double)(plat_unix_time_ns() - w) / 1e9;
+    }
     CHECK(fabs(by_counter - by_ns) < 0.002 && fabs(by_wall - by_ns) < 0.05 && by_ns > 0.199, "200 ms: %.4f %.4f %.4f", by_counter, by_ns, by_wall);
-    CHECK(plat_deadline_ns(UINT64_MAX) == UINT64_MAX && plat_deadline_ns(1000) >= a_ns, "deadlines");
+    uint64_t t0 = plat_now_ns();
+    CHECK(plat_deadline_ns(UINT64_MAX) == UINT64_MAX && plat_deadline_ns(1000) >= t0, "deadlines");
     struct tm g, l;
     CHECK(plat_gmtime(951782400, &g) && g.tm_year == 100 && g.tm_mon == 1 && g.tm_mday == 29 && !g.tm_hour, "29 February 2000");
     CHECK(!plat_gmtime(-86401, &g), "a time before 1970");

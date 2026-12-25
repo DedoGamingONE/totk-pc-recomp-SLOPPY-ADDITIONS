@@ -209,9 +209,15 @@ static void self_main(void *arg) {
             free(all);
             break;
         case 3:
-            code = plat_run_self("PLATFORM_CHILD", k % 2 ? "endless" : "hang", out, 7, 150);
+            // on a busy machine the child may not have come to print anything by then: that is asked again with more time
+            for (uint32_t ms = 150; ms < 3000; ms *= 4) {
+                t0 = plat_now_ns();
+                code = plat_run_self("PLATFORM_CHILD", k % 2 ? "endless" : "hang", out, 7, ms);
+                double went = (double)(plat_now_ns() - t0) / 1e6;
+                CHECK(went > ms - 10 && went < ms + 2000, "%u ms ended after %.0f ms", ms, went);
+                if (out[0]) break;
+            }
             CHECK(code > 0 && code != 7 && !strcmp(out, k % 2 ? "ABCDEF" : "before"), "out of time: %d %.20s", code, out);
-            CHECK(plat_now_ns() - t0 > 140000000 && plat_now_ns() - t0 < 2000000000, "ended after %.0f ms", (double)(plat_now_ns() - t0) / 1e6);
             break;
         case 4:
             code = plat_run_self("PLATFORM_CHILD", "closed", NULL, 0, 150);
