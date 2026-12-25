@@ -266,6 +266,9 @@ static void revive_opt(VkExecTarget *t) {
 int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->sun);
     revive_opt(&j->amb);
+    revive_opt(&j->fog_in);
+    revive_opt(&j->fog_t);
+    revive_opt(&j->half_depth);
     revive_opt(&j->lamps);
     revive_opt(&j->interior);
     revive_opt(&j->albedo);
