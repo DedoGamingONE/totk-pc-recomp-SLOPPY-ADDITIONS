@@ -124,6 +124,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **The companion with a controller:** move, press and change pages from the couch.
 - **No more white patches on hair in the inventory with Cel shading off:** the hair of the character in the pause menu had
   hard white spots and a thin white rim. It now has a soft shine, as in the game world.
+- **Pause with the free camera:** turn on *Pause the world with free camera* (*F1 › Camera › Free camera*,
+  `freecam_pause`, off by default) and the world stops as soon as the free camera flies, and goes on when you lock the
+  view or leave. A pause you made yourself stays.
 
 ## 1.9.1 — 2026-12-25
 
