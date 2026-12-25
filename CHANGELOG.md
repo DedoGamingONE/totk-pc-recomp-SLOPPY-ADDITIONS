@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Shore foam and light through waves (new):** two more strengths in the Water group (*F1 › Graphics › Sky and weather*,
+  `water_foam`, `water_glow`), both off by default. Foam gathers where the water meets the shore and around rocks, posts and
+  legs, and waves glow when the sun stands behind them. With *Finer waves* on, water far away also sparkles less.
+  ([details](docs/graphics-suite.md#realistic-water))
 - **Smoother slanted edges with SMAA:** *High* and *Ultra* now draw one straight line through the small stairs of an edge near
   45 degrees, such as roofs, ropes and fences. Until now they made such edges a little rougher than *Medium* did.
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
@@ -110,6 +114,14 @@ The latest setup includes the features below. Each dated entry records what chan
   copy the outfit as a line of text. Others load it from the picture, a copied image or the text. Dyes and ZGW's skin,
   hair, eye and nail colors go along if you want. A loaded outfit can be tried on in the inventory, put on or saved as an
   armor set. Share cards in the Discord server's outfit forums, where a bot reads every card.
+- **No more square blocks on lava falls:** the foot of a lava fall flickered in small squares, with ray tracing on or off.
+  The game draws it as overlapping pieces that blend with each other, and each piece now waits for the one below it.
+- **Share your mods as a list:** *Share mods* on the companion's Play page saves a small file with a profile's mods, their
+  order and options. *Load a mod list* makes a profile from one, says what is missing and downloads what it can from
+  GameBanana. No mod files are shared.
+- **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
+  the game with it. ([guide](docs/companion.md#start-a-profile-directly))
+- **The companion with a controller:** move, press and change pages from the couch.
 
 ## 1.9.1 — 2026-12-25
 
