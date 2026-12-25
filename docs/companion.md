@@ -272,7 +272,7 @@ sea. **Copy coordinates** copies the same numbers.
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
-The independent **F1 › Companion › Coordinates feed** setting stays as you set it. Older builds need
+The independent **F1 › Companion › Live map › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
 
 The companion renews a local request once a second next to the position file. On Windows this is

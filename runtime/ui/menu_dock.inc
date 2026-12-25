@@ -823,10 +823,14 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
             const bool on = p == g_dock_page && !searching, over = ImGui::IsItemHovered();
             const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
             if (on || over) dl->AddRectFilled(a, b, (fg & 0x00FFFFFFu) | (on ? 0x1C000000u : 0x0F000000u), 6 * u);
-            dl->AddText(ImGui::GetFont(), fs, ImVec2(a.x + 10 * u, (a.y + b.y - fs) * 0.5f), on || over ? fg : quiet, menu_text(kDock[p].name));
             int changed = 0;
             for (int g = 0; g < (int)kDock[p].groups.size(); g++)
                 for (const DockRow &r : dock_group_rows(p, g)) changed += dock_changed(r.key);
+            // a long page name (French, Russian) is drawn smaller, so it ends before the count and the list's edge
+            const char *name = menu_text(kDock[p].name);
+            const float room = b.x - a.x - (changed ? 40 : 18) * u, nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
+            const float ts = nw0 > room ? fmaxf(fs * room / nw0, fs * 0.7f) : fs;
+            dl->AddText(ImGui::GetFont(), ts, ImVec2(a.x + 10 * u, (a.y + b.y - ts) * 0.5f), on || over ? fg : quiet, name);
             if (changed) {
                 char n[12];
                 snprintf(n, sizeof n, "%d", changed);
