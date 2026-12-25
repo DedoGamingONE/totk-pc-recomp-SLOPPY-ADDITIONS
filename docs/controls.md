@@ -219,8 +219,12 @@ Older files without the last two load as they are.
 
 *Actors on a path*, on the same page, gives an actor a copy of the path (`runtime/actor_path.c`). Record his path, give it
 to him, clear it, record the camera's own, and *Play* runs both together on one clock. *Play / stop the actors* runs them
-without the camera. The actor is moved along and looks where he travels, but he keeps his own animation and mind, so a
-standing actor glides. The paths are forgotten when he leaves the world or the game closes.
+without the camera. The actor looks where he travels, and with *Walk along* on he walks or runs in step with the path
+(`runtime/actor_walk.c`): the clip follows the distance covered, so his feet stay put on the ground, and the game's own animation is back
+as soon as the path ends, stops or is forgotten. Past twice the pace his run was made for he slides a little. He glides in
+the pose he has when *Walk along* is off, when the path hangs more than half a metre over the floor (*Stay on the ground*
+off), and when his kind has no walking animation: fish, insects, Chuchus, Keese and Like Likes, for example. His
+mind stays his own. The paths are forgotten when he leaves the world or the game closes.
 
 *Pause the world* on the Free camera page, or `pause_key` and `pause_pad` on the Keybinds tab (both `none` by default),
 stops Link, enemies, physics, weather, effects and sound where they are. The free camera and the settings menu keep
@@ -583,7 +587,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> PATH <step>                          # the camera path: add, clear, play [from to], stop, pause [0], seek <s>,
                                            # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
                                            # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
-                                           # for the actors': give spawned|link|middle, act
+                                           # for the actors': give spawned|link|middle [glide], act [0], forget
 @<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
 @<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
 @<ms> ANIM stop|pause|resume|key           # key: as anim_key
