@@ -88,6 +88,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
+  They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
 - **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
   `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
