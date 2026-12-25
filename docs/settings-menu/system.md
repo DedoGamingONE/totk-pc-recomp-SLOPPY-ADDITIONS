@@ -58,7 +58,7 @@
 
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
-| Problem recorder | [`problem_rec`](../../totk.ini.example#L1557) | on/off | 0 | Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
+| Problem recorder | [`problem_rec`](../../totk.ini.example#L1561) | on/off | 0 | Problem recorder: keeps the last 20 seconds of picture (854x480, 15 frames a second) and sound in memory, so a problem report (Ctrl+F8, or F1 > Advanced > Save problem report) holds a video of what went wrong. |
 
 ## Advanced
 
@@ -101,10 +101,10 @@
 | Dynamic alpha to coverage | [`vk_dyn_a2c`](../../totk.ini.example#L253) | choice | 1 | Dynamic alpha to coverage, 0 or 1. |
 | Pin subgroup size | [`vk_subgroup_pin`](../../totk.ini.example#L258) | on/off | 1 | Pin the shader subgroup size to 32 when the GPU allows it. |
 | **Diagnostics** (closed until opened) | | | | |
-| Trace | [`trace`](../../totk.ini.example#L1549) | row | perf | Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. |
-| Flight recorder | [`flight`](../../totk.ini.example#L1552) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1553) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
-| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1561) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
+| Trace | [`trace`](../../totk.ini.example#L1553) | row | perf | Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. |
+| Flight recorder | [`flight`](../../totk.ini.example#L1556) | on/off | 0 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| Freeze threshold (ms) | [`flight_spike_ms`](../../totk.ini.example#L1557) | slider | 100 | Flight recorder: keeps the last frames and saves them to a flight folder next to the folder of totk.exe when a frame takes longer than flight_spike_ms (0 to 60000). |
+| GPU pass marks | [`pass_crumbs`](../../totk.ini.example#L1565) | choice | 1 | GPU pass marks: after a GPU crash (device lost) the log names the render pass or dispatch the GPU had started and the last one it finished. |
 | Input record | [`input_record`](../../totk.ini.example#L1258) | row | input.txt | Write the input of this run to a file that replays as a script (docs/controls.md, "Scripted input"). |
 
 ---
