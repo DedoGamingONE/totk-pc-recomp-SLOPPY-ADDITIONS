@@ -1511,12 +1511,10 @@ set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0
 site native_attack_speed_1_5 main 41ca28 1e210800 1e2f1000 # attack time step -> 1.5
 set native_attack_speed_2 TOTK_CHEAT_ATTACK_SPEED_2 0
 site native_attack_speed_2 main 41ca28 1e210800 1e201000   # -> 2.0
-set native_day_length_2 TOTK_CHEAT_DAY_LENGTH_2 0
-site native_day_length_2 main 68c15c bd403e69 1e2e1009     # clock scale -> 1.0 (2x longer days)
-set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
-site native_day_length_3 main 68c15c bd403e69 1e2c1009     # clock scale -> 0.5 (3x longer days)
-set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
-site native_day_length_4 main 68c15c bd403e69 1e2a1009     # clock scale -> 0.25 (4x longer days)
+# The step is [x19, #0x3c], twice the 30 Hz frame ratio: 2 a frame at 30 fps, 1 at 60 fps. It is multiplied by the
+# float at +0x100 of the patch page (native_cheats.c choice_switch_to: 1/4 for days 4x as long, 30 for 1/30).
+set native_day_length TOTK_CHEAT_DAY_LENGTH_SET 0
+site native_day_length main 68c15c bd403e69 bd403e69 @page:x9 bd410120 1e200929   # ldr s9, [x19, #0x3c]; ldr s0, [page, #0x100]; fmul s9, s9, s0
 
 # Ultrahand's five part gates, as in patches-v121.txt. The 1.4.3 attach gate reads w8.
 set ultrahand TOTK_ULTRAHAND_PARTS 1
@@ -1589,7 +1587,7 @@ site inv_cam main 89e980 f80b4268 94c904e4   # stur x8, [x19, #0xb4] -> bl page+
 # World time hold (runtime/world_env.c, the Cheats tab's World group "Time of day"): the clock step's load at the Time
 # stop cheat's site becomes `fmov s9, wzr`, so the world clock advances by exactly zero while an hour is held. The
 # cheat's `nop` leaves s9 as the caller had it. The runtime switches the set; it is off by default and sits at the end
-# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length sets
+# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length set
 # (earlier in the file, so they would win the site) off and back afterwards.
 set world_time_hold TOTK_WORLD_TIME_HOLD 0
 site world_time_hold main 68c15c bd403e69 1e2703e9   # ldr s9, [x19, #0x3c] -> fmov s9, wzr: the clock steps by zero
@@ -2067,3 +2065,12 @@ site zgw_wheel main 2181f64 a90027e8 @call:main+3adf780 a90027e8   # stp x8, x9:
 site zgw_wheel main 2181130 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
 site zgw_wheel main 2181fa8 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
 site zgw_wheel main 2182160 3100051f @call:main+3adf7a0 3100051f   # cmn w8, #1: the choice
+
+# Map cursor speed on 1.4.3 (see patches-v121.txt): s0 is the smoothed stick speed times the frame ratio s1 here, used
+# by both axes after it. x8 and x9 are still read later, x10 is free.
+set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
+site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800   # fmul s0, s0, s1; ldr s1, [page, #0x104]; fmul s0, s0, s1
+
+# Lens flare strength on 1.4.3 (see patches-v121.txt): the same start value of an element's brightness.
+set lens_flare TOTK_LENS_FLARE_SET 0
+site lens_flare main 13bdf0 52a7f008 @page:x8 b9410908   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]

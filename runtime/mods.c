@@ -2076,7 +2076,7 @@ void mods_move(int i, int delta) {
 }
 
 int mods_cel_patch_waiting(void) {
-    int cel_on = cfg_bool("TOTK_CEL_SHADING") != 0;
+    int cel_on = cfg_own_bool("TOTK_CEL_SHADING") != 0;   // not what an effects bypass shows for a moment
     for (int i = 0; i < nmods; i++)
         for (int k = 0; mods[i].enabled && k < mods[i].patch_count; k++) {
             const ModPatch *p = &mods[i].patches[k];
