@@ -6,7 +6,6 @@ extern "C" {
 #endif
 
 void zgw_play_step(int buttons);           // once per pad read, outside the input lock; buttons: any is down
-void zgw_play_gear(void);                  // from every animation step (anim_player.c), on several threads
 void zgw_pose_next(void);                  // the key: the next favorite pose, after the last none
 int zgw_poses_available(void);             // 1 when ZGW runs with a pose list and this build can show a pose
 // For the menu. id: a pose as "001"

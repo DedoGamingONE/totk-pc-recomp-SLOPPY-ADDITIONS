@@ -40,7 +40,7 @@ sets player_life, player_stamina, player_drop and damage_dealt), +0x400..0x64f t
 move_speed and stamina_cost), +0xc00..0xcff and
 +0xd20..0xd3f Descend's host calls (runtime/descend.c, set descend_own), +0xd40..0xd6f the moved menu
 panels (runtime/ui_layout.c, set ui_layout), +0x770..0x7af the pose menu's host calls on the ability wheel
-(runtime/zgw_wheel.c, set zgw_wheel), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
+(runtime/zgw_wheel.c, set zgw_wheel), +0x7c0..0x7cf ZGW's read of its hidden gear (runtime/zgw_play.c), +0xd70..0xd7f the head turn's host call (runtime/photo_look.c, set
 photolook), +0xd80..0xd9f the armour effects' host calls (runtime/armor_effects.c, set armor_effects),
 +0xdc0..0xdcf the animation player's host call (runtime/anim_player.c, set anim_player), +0xe90..0xebf
 the ragdoll button's host calls (runtime/ragdoll.c, set ragdoll), +0xe40..0xe5f and
