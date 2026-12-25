@@ -427,6 +427,12 @@ The latest setup includes the features below. Each dated entry records what chan
   setting stops the game from starting.
 - **A rebuild keeps your language:** when mods made the game rebuild, the setup put the language back to the one chosen
   at the first install.
+- **Share your mods as a list:** *Share mods* on the companion's Play page saves a small file with a profile's mods, their
+  order and options. *Load a mod list* makes a profile from one, says what is missing and downloads what it can from
+  GameBanana. No mod files are shared.
+- **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
+  the game with it. ([guide](docs/companion.md#start-a-profile-directly))
+- **The companion with a controller:** move, press and change pages from the couch.
 
 ## 1.8.0 — 2026-12-23
 

@@ -1,7 +1,7 @@
 """The Play page's calls (play.py does the work)."""
 import threading
 
-from . import api_map, modlist, play, profiles, ready, saves, startset
+from . import api_map, modlist, play, profiles, quickstart, ready, saves, startset
 from .api_mods import _guard, _install
 from .server import Raw, route
 
@@ -49,6 +49,17 @@ def _start(app, query, body):
         app.data['game'] = play.safe_start(install) if safe else play.start(install)
         app.data['safe'] = safe
     return 200, {'ok': True}
+
+
+@route('GET', '/api/play/problem')
+def _problem(app, query, body):
+    return 200, {'problem': quickstart.problem(app.state)}
+
+
+@route('POST', '/api/play/shortcut')
+@_guard
+def _shortcut(app, query, body):
+    return 200, {'name': quickstart.shortcut(_install(app), str(body.get('id', '')))}
 
 
 def _no_setup(app):

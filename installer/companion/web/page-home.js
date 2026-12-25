@@ -139,17 +139,19 @@
         h('div', { class: 'what' }, h('div', null, p.name),
           h('div', { class: 'dim' }, p.current ? 'In use' : p.exists ? facts(p) : 'Its folder is missing: ' + p.path)),
         p.current ? null : h('button', { disabled: off || !p.exists, onclick: () => act('/api/play/select', { id: p.id }) }, 'Use'),
-        p.mods.on ? h('button', { class: 'plain', title: 'Save a file that lists the mods of this profile', onclick: () => shareList(p) }, 'Share mods') : null,
+        p.mods.on ? h('button', { class: 'plain', title: 'Save a file that lists the mods of this profile', onclick: () => tell(() => ModList.share(c, p)) }, 'Share mods') : null,
+        p.exists ? h('button', { class: 'plain', title: 'Put a shortcut on the desktop that starts the game with this profile', onclick: () => tell(async () =>
+          `Made the shortcut ${(await post('/api/play/shortcut', { id: p.id })).name} on your desktop.`) }, 'Shortcut') : null,
         h('button', { class: 'plain', disabled: busy, onclick: () => { renaming = p.id; refresh(true); } }, 'Rename'),
         p.main || p.current ? null : h('button', { class: 'plain', disabled: busy, onclick: () => {
           if (window.confirm(`Remove ${p.name}? Its saves move to the profiles-removed folder of the install.`)) act('/api/play/remove', { id: p.id });
         } }, 'Remove'));
     }
 
-    async function shareList(p) {
+    async function tell(work) {
       said = '';
       note.hidden = true;
-      try { said = await ModList.share(c, p); } catch (e) { note.textContent = e.message; note.hidden = false; }
+      try { said = await work(); } catch (e) { note.textContent = e.message; note.hidden = false; }
       refresh(true);
     }
     const loadList = () => {
@@ -204,6 +206,8 @@
       if (state !== checked) { checked = state; before.load(); }
     }
     await refresh(true);
+    const { problem } = await get('/api/play/problem');   // a desktop shortcut that could not start the game
+    if (problem) { note.textContent = problem; note.hidden = false; }
     clearInterval(timer);
     timer = setInterval(() => {
       if (c.stale()) return clearInterval(timer);
