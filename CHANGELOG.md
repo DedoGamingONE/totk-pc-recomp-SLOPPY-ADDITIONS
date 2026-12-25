@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
   haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
   the surface and leaves the fog in front of it alone.
   ([#393](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/393))
+- **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
+  They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
 - **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
   `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
