@@ -150,6 +150,16 @@ int probe_cfg(void) {
     CHECK(EQ(cfg_get("TOTK_FPS60"), "1"), "environment overrides the file");
     plat_setenv("TOTK_FPS60", NULL);
     CHECK(EQ(cfg_get("TOTK_FPS60"), "0"), "file value returns when the variable is removed");
+    // online co-op: only a build for testing it (RT_ONLINE) lets a setting or the environment turn it on
+    plat_setenv("TOTK_ONLINE_TAB", "1");
+    plat_setenv("TOTK_COOP", "host:5578");
+    CHECK(cfg_online() == (RT_ONLINE && RT_V143), "online_tab = 1 offers online co-op only in a build for testing it");
+    CHECK(RT_ONLINE ? EQ(cfg_get("TOTK_COOP"), "host:5578") : !cfg_get("TOTK_COOP"), "TOTK_COOP likewise");
+    plat_setenv("TOTK_COOP", NULL);
+    plat_setenv("TOTK_COOP_MODE", "host");
+    CHECK(!cfg_get("TOTK_COOP") == !cfg_online(), "coop_mode likewise");
+    plat_setenv("TOTK_COOP_MODE", NULL);
+    plat_setenv("TOTK_ONLINE_TAB", NULL);
     plat_file_delete(path);
     CHECK(cfg_load(path) == 0, "missing file is not an error");
     CHECK(cfg_get("TOTK_FPS60") == NULL, "missing file leaves no keys");
@@ -910,6 +920,21 @@ int probe_cfg(void) {
     CHECK(plat_file_write(path, old_layout_own, sizeof old_layout_own - 1) && cfg_load(path) == 1 &&
               EQ(cfg_get("TOTK_PAD_LAYOUT"), "nintendo") && EQ(cfg_get("TOTK_PROMPTS"), "nintendo"),
           "a prompts line of the file's own wins over 0.1.9's pad_layout = xbox_prompts");
+    // 1.8.0's movement cheats (cfg.c migrate_speeds): read as the multipliers they stood for, saved under the new names
+    static const char old_speeds[] = "[cheats]\r\ncheat_climb_speed = 1\r\ncheat_swim_speed = 1\r\ncheat_glider = 1.5\r\n";
+    CHECK(plat_file_write(path, old_speeds, sizeof old_speeds - 1) && cfg_load(path) == 1 &&
+              cfg_double("TOTK_SPEED_CLIMB") == 2.5 && cfg_double("TOTK_SPEED_SWIM") == 3 && cfg_double("TOTK_SPEED_GLIDER") == 4.3,
+          "1.8.0's climbing, swimming and glider cheats read as speeds");
+    CHECK(cfg_save_to(path) == 1, "the read speeds save");
+    saved = (char *)plat_file_read(path, &saved_n);
+    CHECK(saved && strstr(saved, "speed_climb = 2.5") && strstr(saved, "speed_swim = 3") && strstr(saved, "speed_glider = 4.3") &&
+              !strstr(saved, "cheat_"),
+          "the next save writes the speeds instead of the old cheats");
+    free(saved);
+    static const char old_speeds_own[] = "[cheats]\r\ncheat_climb_speed = 0\r\ncheat_glider = 3\r\nspeed_glider = 0.5\r\n";
+    CHECK(plat_file_write(path, old_speeds_own, sizeof old_speeds_own - 1) && cfg_load(path) == 1 &&
+              cfg_double("TOTK_SPEED_CLIMB") == 1 && cfg_double("TOTK_SPEED_GLIDER") == 0.5,
+          "an old speed cheat that was off stays off, and a speed line of the file's own wins");
     plat_file_delete(path);
     cfg_load("cfg-probe-missing.ini");
     int listed = 0;

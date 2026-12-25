@@ -89,6 +89,18 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
+  flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
+  framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
+  its own for that (*Leave the free camera*, `freecam_exit_pad` and `freecam_exit_key`). Until now the second press
+  locked the view and the third left it.
+- **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
+  empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
+  conversations through.
+- **Fixed: ambient occlusion showed black through fog.** With XeGTAO on, creases and corners in a foggy cave, or in the
+  haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
+  the surface and leaves the fog in front of it alone.
+  ([#393](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/393))
 - **Full-size Purah Pad photos:** with *Full-size Purah Pad photos* on (*Camera*, *Photos*; `pad_photo_full`), each photo you
   keep in the album is also saved in the screenshots folder at the game's resolution. Off by default; a 4K picture takes
   about 33 MB. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
@@ -255,7 +267,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Flight readout:** speed, field of view, tilt, height and distance to Link or your subject in the corner while you
   fly, never in a screenshot. Off by default (`freecam_readout`).
 - **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
-  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
+  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. They walk
+  or run in step with it and go back to their own animation at the end; kinds without a walking animation glide. Up to
   eight at once (*F1 › Camera › Camera paths › Actors on a path*).
 - **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
@@ -312,6 +325,18 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Movement speeds as sliders:** set how fast Link sprints, walks, climbs, swims and glides, each from a quarter to five
+  times the game's speed (the glider to ten), under *F1 › Cheats › Movement*. They change while you play. The old climbing, swimming and
+  glider speed cheats are now these sliders; what you had switched on carries over (`speed_run`, `speed_walk`,
+  `speed_climb`, `speed_swim`, `speed_glider`).
+- **Stamina, your way:** two sliders under *F1 › Cheats › Stamina* set what actions cost and how fast the wheel fills up
+  again, and four switches make only sprinting, gliding, climbing or swimming free (`stamina_drain`,
+  `stamina_recovery`, `stamina_free_*`).
+- **Moon jump:** choose a button under *F1 › Cheats › Movement* and Link rises for as long as you hold it, as fast as you
+  set (`moon_jump`, `moon_jump_speed`).
+- **Gravity:** make Link lighter or heavier, or the whole world with everything in it, from none at all to five times the
+  game's; a switch keeps the paraglider at its height (`gravity_link`, `gravity_world`, `glider_float`).
+- **Link's size:** from a fifth to five times his own, while you play (`link_size`).
 - **Fixed: ray-traced lighting on 1.4.3** now follows the game's own curve for dark corners where the place has one of
   its own, as it already did on 1.2.1.
 - **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
@@ -347,6 +372,9 @@ The latest setup includes the features below. Each dated entry records what chan
   (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
 - **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
   stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
+- **Mods with bigger models load:** a model or outfit no longer goes missing when a mod's version of it is much larger
+  than the game's and the mod brings no size table of its own. The memory set aside for it now follows the size the
+  model file states, not a guess from its compressed size.
 - **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
   through a cave's mouth, and torches, lanterns, campfires and your placed lights glow. Set its strength, height, clear
   distance, sunlight, lamps and tint under
@@ -376,6 +404,16 @@ The latest setup includes the features below. Each dated entry records what chan
   scene sizes of the Quality to Ultra performance modes. After a restart.
 - **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
   read it from a place in memory where it only usually is. Nobody reported a wrong number.
+- **A new look for the TotK Companion:** it wears the colours of your F1 menu theme, your own colours included. The Play
+  page and the save slots show the picture of where you left Link, and the pages lost their clutter.
+- **Start settings before the game starts:** the companion's new page sets the resolution, upscaler, ray tracing, HDR,
+  language and more, and each profile keeps its own. **Fill in for this PC** picks them for your graphics card.
+- **Before you start:** the Play page says when your mods make the game rebuild and can do it ahead of time, backs up your
+  save, and finds and installs updates.
+- **Safe start:** starts once without mods and with plain settings on a copy of your save, to find out whether a mod or a
+  setting stops the game from starting.
+- **A rebuild keeps your language:** when mods made the game rebuild, the setup put the language back to the one chosen
+  at the first install.
 
 ## 1.8.0 — 2026-12-23
 

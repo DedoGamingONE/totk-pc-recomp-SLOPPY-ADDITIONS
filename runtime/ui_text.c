@@ -410,7 +410,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_SAVE_PRESET] = "Save user preset",
     [UI_MENU_CG_SAVE_PRESET_DESC] = "Saves the SDR and HDR grading settings as a new file in the color-presets folder "
                                     "next to totk.ini, under the name shown. Saved preset below loads it back.",
-    [UI_MENU_CAM_MODE] = "Cycle camera mode", [UI_MENU_CAM_MODE_DESC] = "Cycles Free Camera between Off, Free Fly (camera steals input), and Lock View (camera stays put while you play).",
+    [UI_MENU_CAM_MODE] = "Fly / lock the view",
+    [UI_MENU_CAM_MODE_DESC] = "Starts the free camera. After that it switches between Free fly, where you steer the camera, and "
+                              "Lock view, where the camera stays and you play on. The view is kept each time.",
     [UI_MENU_CAM_RESET_POSE] = "Reset camera pose", [UI_MENU_CAM_RESET_POSE_DESC] = "Snaps Free Camera back to the current game camera and resets Roll and FOV overrides.",
     [UI_MENU_CAM_ROLL] = "Roll / Dutch angle",
     [UI_MENU_CAM_ROLL_DESC] = "Tilts the horizon, from -180 to +180 degrees. While flying, D-pad left and right (and "
@@ -1779,20 +1781,29 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FREECAM_OFF_NOTE] = "Turn on Free camera under Camera, then restart",
     [UI_MENU_FREECAM_PAD] = "Free camera combo",
-    [UI_MENU_FREECAM_PAD_DESC] = "Gamepad buttons pressed together that step the view through three stages: it leaves "
-        "Link and flies, it stays where it was left while Link plays on, and it comes back. While it flies the game "
-        "gets no input: the left stick flies along the view and sideways, the triggers up and down, the right stick "
+    [UI_MENU_FREECAM_PAD_DESC] = "Tap to start flying the camera. Tap again to lock the view where it is and play as Link; "
+        "another tap flies on from the same view. Hold for half a second to go back to the normal camera. While it "
+        "flies the game gets no input: the left stick flies along the view and sideways, the triggers up and down, the right stick "
         "turns, and each press of L or R halves or doubles the speed. Locked, Link walks where the left stick points "
         "on screen. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FREECAM_PAD_V143] = "Game versions 1.2.1 and 1.4.3 only",
     [UI_MENU_FREECAM_KEY] = "Free camera key",
-    [UI_MENU_FREECAM_KEY_DESC] = "A key that steps the view through the same stages: it leaves Link and flies, it "
-                                 "stays while Link plays on, and it comes back. While it flies: W A S D fly along the "
+    [UI_MENU_FREECAM_KEY_DESC] = "A key that does the same: tap to fly, tap to lock the view or fly on, hold for half "
+                                 "a second to go back to the normal camera. While it flies: W A S D fly along the "
                                  "view and sideways, the keys bound to ZR and ZL (X and Z by default) up and down, "
                                  "the mouse and the arrow keys turn, and the keys bound to L and R (Q and R) halve or "
                                  "double the speed. Game versions 1.2.1 and 1.4.3. The keys bound to D-pad left and "
                                  "right (1 and 3) roll the view; those bound to D-pad up and down (2 and 4) and the "
                                  "mouse wheel zoom.",
+    [UI_MENU_FREECAM_EXIT_PAD] = "Leave free camera combo",
+    [UI_MENU_FREECAM_EXIT_PAD_DESC] = "Goes straight back to the normal camera, flying or locked. Useful when your free camera button "
+        "cannot be held. Off by default.",
+    [UI_MENU_FREECAM_EXIT_KEY] = "Leave free camera key",
+    [UI_MENU_FREECAM_EXIT_KEY_DESC] = "A key that does the same. Off by default.",
+    [UI_MENU_CAM_LEAVE] = "Leave the free camera",
+    [UI_MENU_CAM_LEAVE_DESC] = "Goes back to the normal camera. In play, hold the free camera button for half a second.",
+    [UI_FREECAM_HINT_FLY] = "Free camera: tap again to lock the view, hold to leave",
+    [UI_FREECAM_HINT_LOCK] = "View locked: tap to fly on, hold to leave",
     [UI_MENU_FREECAM_WARP_PAD] = "Teleport to camera combo",
     [UI_MENU_FREECAM_WARP_PAD_DESC] = "While the free camera flies, gamepad buttons pressed together that put Link where the camera "
         "is and give him back the controls. He keeps the camera's height and falls from there; a far "
@@ -2055,6 +2066,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ACTOR_CENTRE] = "In the middle of the picture",
     [UI_MENU_ACTOR_GROUND] = "Stay on the ground",
     [UI_MENU_ACTOR_GROUND_DESC] = "On: the actor travels on the floor below the path. Off: at the path's own height.",
+    [UI_MENU_ACTOR_WALK] = "Walk along",
+    [UI_MENU_ACTOR_WALK_DESC] = "On: the actor walks or runs in step with the path's speed. Off: they glide in the pose they have. "
+        "Actors without a walking animation always glide.",
     [UI_MENU_ACTOR_GIVE] = "Give this path to the actor",
     [UI_MENU_ACTOR_GIVE_DESC] = "The actor keeps a copy of the camera path as it is now and travels along it whenever a "
         "camera path plays. Then clear the path and record the camera's own. Up to 8 actors.",
@@ -2675,7 +2689,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_FALL] = "No fall damage", [UI_MENU_NATIVE_FALL_DESC] = "Falls never hurt or knock you down while this is on. Turn it off and falling hurts again.",
     [UI_MENU_NATIVE_STEALTH] = "Stealth mode", [UI_MENU_NATIVE_STEALTH_DESC] = "Enemies do not notice you while this is on. Turn it off and they see you again.",
     [UI_MENU_NATIVE_AMIIBO] = "Unlimited amiibo", [UI_MENU_NATIVE_AMIIBO_DESC] = "Each amiibo can be scanned again on the same day while this is on, instead of once a day. Turn it off and the daily limit returns.",
-    [UI_MENU_NATIVE_GLIDER] = "Glider speed", [UI_MENU_NATIVE_GLIDER_DESC] = "Multiplies the paraglider's forward speed: 1.5x, 2x or 3x.",
+    [UI_MENU_NATIVE_GLIDER] = "Glider speed",
     [UI_MENU_NATIVE_PICKUP] = "Item pickup multiplier", [UI_MENU_NATIVE_PICKUP_DESC] = "Picks up several of an item at once: 2x, 4x or 8x.",
     [UI_MENU_NATIVE_AMIIBO_DROPS] = "Amiibo rare drops", [UI_MENU_NATIVE_AMIIBO_DROPS_DESC] = "Guaranteed: every amiibo scan gives its rare drop (a paraglider fabric, armour or a weapon). Fabrics only: the rare drop is always a paraglider fabric you do not have yet; when you have its fabric, the amiibo gives its usual large drop instead.",
     [UI_MENU_NATIVE_HORSE_STAMINA] = "Infinite horse stamina", [UI_MENU_NATIVE_HORSE_STAMINA_DESC] = "Horse spurs never deplete when galloping. Switch off to restore normal horse stamina.",
@@ -2687,8 +2701,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_QUICKFIRE] = "Quickfire bow", [UI_MENU_NATIVE_QUICKFIRE_DESC] = "Removes the delay between consecutive bow shots.",
     [UI_MENU_NATIVE_SWORD_BEAM] = "Master Sword beam upgrade", [UI_MENU_NATIVE_SWORD_BEAM_DESC] = "Doubles Master Sword beam damage.",
     [UI_MENU_NATIVE_NO_SLIP] = "No climbing slip", [UI_MENU_NATIVE_NO_SLIP_DESC] = "Prevents Link from slipping while climbing in rain or on wet surfaces.",
-    [UI_MENU_NATIVE_CLIMB_SPEED] = "Climbing speed 2x", [UI_MENU_NATIVE_CLIMB_SPEED_DESC] = "Increases Link's wall and ladder climbing speed.",
-    [UI_MENU_NATIVE_SWIM_SPEED] = "Swimming speed 3x", [UI_MENU_NATIVE_SWIM_SPEED_DESC] = "Increases Link's swimming and swim-dash speed.",
+
     [UI_MENU_NATIVE_DIVE_BOOST] = "Dive boost", [UI_MENU_NATIVE_DIVE_BOOST_DESC] = "Increases skydive speed.",
     [UI_MENU_NATIVE_JUMP_HIGHER] = "Jump higher", [UI_MENU_NATIVE_JUMP_HIGHER_DESC] = "Increases Link's jump height.",
     [UI_MENU_NATIVE_ALWAYS_RUN] = "Default movement is running", [UI_MENU_NATIVE_ALWAYS_RUN_DESC] = "Makes Link run by default instead of walking.",
@@ -2733,6 +2746,47 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_LINK_DROP_DESC] = "When you drop a material Link holds, or a weapon, bow or shield from the inventory, this many extra copies appear in front of him. Copied weapons are new and keep what is fused to them, but not their bonus. 0 is off.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "How long a day lasts. 2x to 4x slow the world clock; 1/2 to 1/30 speed it up, so at 1/30 a day passes in under a minute. Ignored while Time stop is on.",
+    [UI_MENU_MOVE_GROUP] = "Movement",
+    [UI_MENU_MOVE_RUN] = "Running speed",
+    [UI_MENU_MOVE_RUN_DESC] = "How fast Link sprints; 1× is the game's speed. Speed meals and armor still add to it.",
+    [UI_MENU_MOVE_WALK] = "Walking speed",
+    [UI_MENU_MOVE_WALK_DESC] = "How fast Link moves on foot without sprinting; 1× is the game's speed.",
+    [UI_MENU_MOVE_CLIMB] = "Climbing speed",
+    [UI_MENU_MOVE_CLIMB_DESC] = "How fast Link climbs walls and ladders; 1× is the game's speed.",
+    [UI_MENU_MOVE_SWIM] = "Swimming speed",
+    [UI_MENU_MOVE_SWIM_DESC] = "How fast Link swims, the dash included; 1× is the game's speed.",
+    [UI_MENU_MOVE_GLIDER_DESC] = "How fast the paraglider flies forward; 1× is the game's speed.",
+    [UI_MENU_MOON_JUMP] = "Moon jump",
+    [UI_MENU_MOON_JUMP_DESC] = "Hold this button and Link rises into the air; let go and he falls. The button keeps its own "
+                               "action too: X is the jump, so holding it after a jump carries on upward.",
+    [UI_MENU_MOON_JUMP_SPEED] = "Moon jump speed",
+    [UI_MENU_MOON_JUMP_SPEED_DESC] = "How fast Link rises during a moon jump, in meters per second.",
+    [UI_MENU_GRAVITY_LINK] = "Link's gravity",
+    [UI_MENU_GRAVITY_LINK_DESC] = "How hard Link is pulled down; 1× is the game's gravity. A jump stays as high, but "
+                                  "lower values make it slow and floating.",
+    [UI_MENU_GRAVITY_WORLD] = "World gravity",
+    [UI_MENU_GRAVITY_WORLD_DESC] = "How hard everything is pulled down: enemies, objects and Link; 1× is the game's "
+                                   "gravity. Below 1× Link moves as in the Water Temple.",
+    [UI_MENU_GLIDER_FLOAT] = "Glider keeps its height",
+    [UI_MENU_GLIDER_FLOAT_DESC] = "The paraglider no longer sinks: it flies level until you put it away or run out of "
+                                  "stamina.",
+    [UI_MENU_LINK_SIZE] = "Link's size",
+    [UI_MENU_LINK_SIZE_DESC] = "Makes Link smaller or larger; 1× is his own size. Very large sizes do not fit through "
+                               "doors and caves.",
+    [UI_MENU_STAMINA_GROUP] = "Stamina",
+    [UI_MENU_STAMINA_ALL] = "Infinite stamina is on, so nothing here applies.",
+    [UI_MENU_STAMINA_DRAIN] = "Stamina use",
+    [UI_MENU_STAMINA_DRAIN_DESC] = "How much stamina every action costs; 1× is the game's cost, 0× makes all of them free.",
+    [UI_MENU_STAMINA_RECOVERY] = "Stamina recovery",
+    [UI_MENU_STAMINA_RECOVERY_DESC] = "How fast the wheel fills up again; 1× is the game's speed, 0× stops it.",
+    [UI_MENU_STAMINA_SPRINT] = "Free sprinting",
+    [UI_MENU_STAMINA_SPRINT_DESC] = "Sprinting uses no stamina; other actions still do.",
+    [UI_MENU_STAMINA_GLIDE] = "Free gliding",
+    [UI_MENU_STAMINA_GLIDE_DESC] = "The paraglider uses no stamina; other actions still do.",
+    [UI_MENU_STAMINA_CLIMB] = "Free climbing",
+    [UI_MENU_STAMINA_CLIMB_DESC] = "Climbing and jumping up a wall use no stamina; other actions still do.",
+    [UI_MENU_STAMINA_SWIM] = "Free swimming",
+    [UI_MENU_STAMINA_SWIM_DESC] = "Swimming and the swim dash use no stamina; other actions still do.",
     [UI_MENU_WORLD_GROUP] = "World",
     [UI_MENU_WORLD_TIME] = "Time of day",
     [UI_MENU_WORLD_TIME_DESC] = "Sets the hour and keeps it there: the sun, moon and light stay put until you pick Game clock again. Hold current time stops the clock where it is now.",
@@ -3180,8 +3234,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                               "to roll left or right and zoom in or out. Available on game versions 1.2.1 and 1.4.3.",
     [UI_MENU_FC_CONTROLS] = "Move with the left stick or WASD. Look with the right stick or mouse.",
     [UI_MENU_FC_HOTKEY] = "Free camera hotkey",
-    [UI_MENU_FC_HOTKEY_DESC] = "Opens the Keybinds tab, where a gamepad combo or a key steps the free camera through "
-                               "Off, Free fly and Lock view.",
+    [UI_MENU_FC_HOTKEY_DESC] = "Opens the Keybinds tab, where you set the gamepad combo or key that starts, locks and "
+                               "leaves the free camera.",
     [UI_MENU_FC_PATH] = "Camera path",
     [UI_MENU_FC_PATH_DESC] = "A smooth curve through the keyframes you add; Play path flies the camera along it.",
     [UI_MENU_FC_PATH_PLAYING] = "Playing (%d keyframes, %.0f%%)",

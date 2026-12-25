@@ -145,7 +145,18 @@ bind_Y = pad:north, key:mouse_l
 
 ## Free camera
 
-On game 1.4.3, a chosen gamepad combo or a key steps the free camera through three stages: move, lock, and off again.
+On game 1.2.1 and 1.4.3, one gamepad button or combo, or one key, runs the free camera:
+
+| Press | Free camera off | Flying | Locked |
+|---|---|---|---|
+| tap | starts flying from the game camera's view | locks the view; Link gets the controls | flies on from the same view |
+| hold half a second | starts flying | back to the game's camera | back to the game's camera |
+
+So you can go back and forth to correct the framing or change Link's clothes: position, angle, roll and zoom stay. A
+note at the top of the picture says so when a flight starts and at its first lock. *Leave the free camera* on the Free
+camera page, or the optional `freecam_exit_pad` and `freecam_exit_key` (both `none` by default), leave as well, for a
+pad whose button sends no long press.
+
 It is off by default: turn on *Free camera* on Camera & photo (`freecam_patch = 1`) and restart. `freecam_pad`
 defaults to `capture` (a Switch Pro Controller's Capture button, Share on an Xbox Series pad, or the DualSense's mute
 button — unbound in the game, so toggling the camera never triggers a Switch action), and `freecam_key` defaults to
@@ -208,8 +219,12 @@ Older files without the last two load as they are.
 
 *Actors on a path*, on the same page, gives an actor a copy of the path (`runtime/actor_path.c`). Record his path, give it
 to him, clear it, record the camera's own, and *Play* runs both together on one clock. *Play / stop the actors* runs them
-without the camera. The actor is moved along and looks where he travels, but he keeps his own animation and mind, so a
-standing actor glides. The paths are forgotten when he leaves the world or the game closes.
+without the camera. The actor looks where he travels, and with *Walk along* on he walks or runs in step with the path
+(`runtime/actor_walk.c`): the clip follows the distance covered, so his feet stay put on the ground, and the game's own animation is back
+as soon as the path ends, stops or is forgotten. Past twice the pace his run was made for he slides a little. He glides in
+the pose he has when *Walk along* is off, when the path hangs more than half a metre over the floor (*Stay on the ground*
+off), and when his kind has no walking animation: fish, insects, Chuchus, Keese and Like Likes, for example. His
+mind stays his own. The paths are forgotten when he leaves the world or the game closes.
 
 *Pause the world* on the Free camera page, or `pause_key` and `pause_pad` on the Keybinds tab (both `none` by default),
 stops Link, enemies, physics, weather, effects and sound where they are. The free camera and the settings menu keep
@@ -221,6 +236,10 @@ leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row 
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
+
+The game's menus always show, also with the HUD hidden: the inventory, the map, the ability wheel and the D-pad menus,
+ZGW's among them. The text of a conversation shows while the free camera hides the HUD, so you can talk to people with
+the view locked; it stays hidden if you hid the HUD yourself, with the toggle or with `freecam_hide_hud = always`.
 
 `first_person_key` (none by default) or `first_person_pad` (`none`, `l+r+lstick` or `zl+zr+lstick`) turns the
 first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *First-person camera* row on Camera &
@@ -571,7 +590,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> PATH <step>                          # the camera path: add, clear, play [from to], stop, pause [0], seek <s>,
                                            # goto <key>, seconds <key> <s>, curve <key> <0-5>, earlier <key>, bring,
                                            # move <x> <y> <z> <degrees>, root <0-2>, save|load <name>, log
-                                           # for the actors': give spawned|link|middle, act
+                                           # for the actors': give spawned|link|middle [glide], act [0], forget
 @<ms> SPAWN setup <name>                  # a saved setup; also: SPAWN report, SPAWN hurt <life>
 @<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
 @<ms> ANIM stop|pause|resume|key           # key: as anim_key

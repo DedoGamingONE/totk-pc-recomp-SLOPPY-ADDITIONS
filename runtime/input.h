@@ -85,6 +85,11 @@ uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name);
 unsigned menu_ui_open_mask(const char *const *names, unsigned n);
 void menu_ui_open_names(char *out, size_t cap);     // the open screens' layout names, each after a space
 uint64_t menu_ui_open_screen(const char *layout);   // the first open screen of that layout, 0 when none
+// What the game draws over the world now (freecam.c freecam_hide_hud_active): MENU_UI_OVER_* bits, as the last poll saw
+// them. menu_ui_over_poll: once per game pad read on the game thread.
+enum { MENU_UI_OVER_MENU = 1, MENU_UI_OVER_DIALOGUE = 2 };
+int menu_ui_over(void);
+void menu_ui_over_poll(void);
 int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);
@@ -135,7 +140,8 @@ typedef struct {
 } FreecamTelemetry;
 int freecam_available(void);   // game 1.2.1 or 1.4.3 with the freecam patch set on
 int freecam_state(void);       // FREECAM_*
-void freecam_cycle(void);      // off, move, lock, off; logs; input thread
+void freecam_switch(void);     // off to move, then move and lock in turns on the same pose, with a note; logs
+int  freecam_leave(void);      // off from move or lock; 0 when it is off already
 void freecam_set_state(int state);
 void freecam_pad(const FreecamPad *p);
 void freecam_speed_click(int faster);   // R (1) doubles the speed, L (0) halves it

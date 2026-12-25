@@ -124,9 +124,11 @@ enum { VK_FX_HOOK_WATER, VK_FX_HOOK_WET, VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, V
 extern const int vk_fx_nhooks;
 
 // The sequential replay's calls: every hook in order at a pass start (vk_exec_pass_begin), the at_flush ones at a
-// flush point (vk_exec_op_xfer, op_dispatch).
+// flush point (vk_exec_op_xfer, op_dispatch) and before a whole-target clear outside a pass (vk_exec.c clear_color,
+// clear_ds).
 void vk_fx_pass_begin(VkExec *ex);
 void vk_fx_flush(VkExec *ex);
+void vk_fx_before_clear(VkExec *ex);
 // A draw's turn for the draw hooks (vk_exec_draw.c prepare_draw): 1 when a row skips it. Then the pass_end of those
 // that asked for it (vk_exec_pass_end). vk_fx_end_due: 1 while the given row waits for the end of the open pass.
 int vk_fx_draw(VkExec *ex, VkFxDraw *d);
