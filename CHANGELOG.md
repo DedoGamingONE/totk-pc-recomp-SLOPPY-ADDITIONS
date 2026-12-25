@@ -89,6 +89,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
+  flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
+  framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
+  its own for that (*Leave the free camera*, `freecam_exit_pad` and `freecam_exit_key`). Until now the second press
+  locked the view and the third left it.
+- **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
+  empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
+  conversations through.
 - **Fixed: ambient occlusion showed black through fog.** With XeGTAO on, creases and corners in a foggy cave, or in the
   haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
   the surface and leaves the fog in front of it alone.
@@ -251,7 +259,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Flight readout:** speed, field of view, tilt, height and distance to Link or your subject in the corner while you
   fly, never in a screenshot. Off by default (`freecam_readout`).
 - **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
-  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
+  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. They walk
+  or run in step with it and go back to their own animation at the end; kinds without a walking animation glide. Up to
   eight at once (*F1 › Camera › Camera paths › Actors on a path*).
 - **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
   ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as

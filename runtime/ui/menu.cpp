@@ -2518,7 +2518,9 @@ static void rows_freecam(void) {
         snprintf(st_sub, sizeof st_sub, "%s", menu_text(UI_MENU_FC_CONTROLS));
     opt_text_row("##cam_status", menu_text(UI_MENU_FC_STATE), st_val, st_sub, menu_text(UI_MENU_FC_STATE_DESC), false);
     if (freecam_available()) {
-        if (opt_button("##cam_cycle", UI_MENU_CAM_MODE, UI_MENU_CAM_MODE_DESC)) freecam_cycle();
+        if (opt_button("##cam_cycle", UI_MENU_CAM_MODE, UI_MENU_CAM_MODE_DESC)) freecam_switch();
+        if (tm.state == FREECAM_OFF) opt_disable_next(UI_FREECAM_NEEDED);
+        if (opt_button("##cam_leave", UI_MENU_CAM_LEAVE, UI_MENU_CAM_LEAVE_DESC)) freecam_leave();
         if (opt_button("##cam_reset_pose", UI_MENU_CAM_RESET_POSE, UI_MENU_CAM_RESET_POSE_DESC)) {
             freecam_reset_pose();
             cfg_set("TOTK_FREECAM_ROLL", "0");
@@ -3180,6 +3182,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kHotkeys[] = {
         {"TOTK_SCREENSHOT_KEY", UI_MENU_SCREENSHOT_KEY},
         {"TOTK_FREECAM_KEY", UI_MENU_FREECAM_KEY},
+        {"TOTK_FREECAM_EXIT_KEY", UI_MENU_FREECAM_EXIT_KEY},
         {"TOTK_FREECAM_WARP_KEY", UI_MENU_FREECAM_WARP_KEY},
         {"TOTK_FREECAM_SLOW_KEY", UI_MENU_FREECAM_SLOW_KEY},
         {"TOTK_FREECAM_BACK_KEY", UI_MENU_FREECAM_BACK_KEY},
@@ -3234,7 +3237,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
 // 1 when another port hotkey of key_taken's list names the same key as setting (a Switch binding does not count).
 static int port_key_taken(const char *setting) {
     static const char *const kHotkeys[] = {
-        "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
+        "TOTK_SCREENSHOT_KEY", "TOTK_FREECAM_KEY", "TOTK_FREECAM_EXIT_KEY", "TOTK_FREECAM_WARP_KEY", "TOTK_COLOR_BYPASS_KEY", "TOTK_QUICKSAVE_KEY",
         "TOTK_FREECAM_SLOW_KEY", "TOTK_FREECAM_BACK_KEY", "TOTK_FREECAM_UNDO_KEY", "TOTK_FREECAM_PATH_ADD_KEY",
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
@@ -3287,6 +3290,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
     static const struct { const char *setting; UiTextId label; } kPadHotkeys[] = {
         {"TOTK_SCREENSHOT_PAD", UI_MENU_SCREENSHOT_PAD},
         {"TOTK_FREECAM_PAD", UI_MENU_FREECAM_PAD},
+        {"TOTK_FREECAM_EXIT_PAD", UI_MENU_FREECAM_EXIT_PAD},
         {"TOTK_FREECAM_WARP_PAD", UI_MENU_FREECAM_WARP_PAD},
         {"TOTK_FREECAM_SLOW_PAD", UI_MENU_FREECAM_SLOW_PAD},
         {"TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD},
@@ -3474,6 +3478,12 @@ static const char *fc_key_taken(const char *setting, char (&note)[64], bool in_p
 static void rows_freecam_hotkeys(void) {
     int supported = rt_game_version == 121 || rt_game_version == 143, on = freecam_available();
     UiTextId why = !supported ? UI_MENU_FREECAM_PAD_V143 : UI_MENU_FREECAM_OFF_NOTE;
+    if (!on) opt_disable_next(why);
+    static FcCombos leave = {{"zl+zr+back", "l+r+back", "none"}};
+    opt_choice_list("TOTK_FREECAM_EXIT_PAD", UI_MENU_FREECAM_EXIT_PAD, leave.values, fc_combo_names(leave), 3,
+                    UI_MENU_FREECAM_EXIT_PAD_DESC, -1, on ? pad_taken("TOTK_FREECAM_EXIT_PAD", leave.note, sizeof leave.note) : nullptr);
+    binds_key_row("TOTK_FREECAM_EXIT_KEY", UI_MENU_FREECAM_EXIT_KEY, UI_MENU_FREECAM_EXIT_KEY_DESC,
+                  on ? fc_key_taken("TOTK_FREECAM_EXIT_KEY", leave.key_note, true) : menu_text(why));
     if (!on) opt_disable_next(why);
     static FcCombos back = {{"zl+zr+west", "l+r+west", "none"}};
     opt_choice_list("TOTK_FREECAM_BACK_PAD", UI_MENU_FREECAM_BACK_PAD, back.values, fc_combo_names(back), 3,
@@ -4079,7 +4089,7 @@ static void tab_keybinds(float scale) {
     row_walk_key();
     if (opt_button("##hotkeys_reset", UI_MENU_HOTKEYS_RESET, UI_MENU_HOTKEYS_RESET_DESC)) {
         static const char *const kReset[] = {
-            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
+            "SCREENSHOT_PAD", "SCREENSHOT_KEY", "FREECAM_PAD", "FREECAM_KEY", "FREECAM_EXIT_PAD", "FREECAM_EXIT_KEY", "FREECAM_WARP_PAD", "FREECAM_WARP_KEY",
             "FREECAM_SLOW_PAD", "FREECAM_SLOW_KEY",
             "FREECAM_BACK_PAD", "FREECAM_BACK_KEY",
             "FREECAM_UNDO_PAD", "FREECAM_UNDO_KEY",
