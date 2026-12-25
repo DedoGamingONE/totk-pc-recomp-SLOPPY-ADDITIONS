@@ -33,8 +33,7 @@ static inline uint64_t nvn_hm_hash(const void *key, uint32_t len) {
         w = 0;
         memcpy(&w, p, left);
     }
-    h = nvn_hm_mix(h ^ w);
-    return h ^ h >> 29;
+    return nvn_hm_mix(nvn_hm_mix(h ^ w));        // twice: one round takes a word's top bits to a few of the low ones only
 }
 
 static inline uint32_t nvn_hm_home(const nvn_hmap *m, const void *key) {
