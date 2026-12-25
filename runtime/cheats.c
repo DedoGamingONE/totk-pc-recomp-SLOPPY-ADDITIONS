@@ -12,6 +12,7 @@
 // the same, else it waits for the next build (mods_rebuild.c).
 #include "cheats.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -116,17 +117,6 @@ static int read_files(void) {
     return files;
 }
 
-static int read_build_id(void) {
-    char path[PLAT_PATH_MAX];
-    uint8_t head[0x48];
-    snprintf(path, sizeof path, "%s/main", rt_config()->exefs);
-    PlatFile *f = plat_file_open(path);
-    int ok = f && plat_file_pread(f, head, sizeof head, 0) == sizeof head && !memcmp(head, "NSO0", 4);
-    if (f) plat_file_close(f);
-    for (int i = 0; ok && i < 8; i++) snprintf(file_name + 2 * i, sizeof file_name - 2 * (size_t)i, "%02X.txt", head[0x40 + i]);
-    return ok;
-}
-
 // ---- what each cheat is
 // Of a cheat that the build does not know: its kind, by its instructions
 static CheatKind classify(Cheat *c) {
@@ -209,7 +199,9 @@ void cheats_init(void) {
     char path[PLAT_PATH_MAX];
     int kinds[CHEAT_UNSUPPORTED + 1] = {0}, on = 0, repeated = 0;
     uint64_t n;
-    if (!game || !read_build_id()) return;
+    if (!game || !*mods_main_build_id()) return;
+    snprintf(file_name, sizeof file_name, "%.16s.txt", mods_main_build_id());
+    for (char *c = file_name; *c != '.'; c++) *c = (char)toupper((unsigned char)*c);
     code_size = (game->text_end + 0xFFF) & ~0xFFFull;
     cheat_vm_main(game->base, game->size);
     int files = read_files();

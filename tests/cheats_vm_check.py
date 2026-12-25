@@ -130,12 +130,10 @@ void rt_patch_switch(int set, int on) { (void)set; (void)on; }
 void input_poll(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) { *b = 0, *lx = *ly = *rx = *ry = 0; }
 void mods_rebuild_start(void) {}
 void mods_scan(void) {}
+const char *mods_main_build_id(void) { return ""; }
 int mods_count(void) { return 0; }
 ModInfo *mods_at(int i) { (void)i; return NULL; }
 int plat_exe_path(char *out, size_t cap) { (void)out; (void)cap; return 0; }
-PlatFile *plat_file_open(const char *path) { (void)path; return NULL; }
-void plat_file_close(PlatFile *f) { (void)f; }
-int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) { (void)f; (void)buf; (void)n; (void)off; return -1; }
 uint8_t *plat_file_read(const char *path, uint64_t *size) { (void)path; (void)size; return NULL; }
 int plat_fs_list(const char *dir, int (*cb)(const char *, int, uint64_t, void *), void *ctx) { (void)dir; (void)cb; (void)ctx; return 0; }
 int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) { (void)addr; *end = limit; return PLAT_PROT_RW; }

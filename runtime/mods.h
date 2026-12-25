@@ -73,6 +73,7 @@ typedef struct {
     ModOption *options;
     int option_count, custom_options;
     int kind, enabled;     // kind: MOD_SUBSDK for any code module
+    int start_enabled, start_no_code, start_place;   // enabled, no_code and its place in the list when the game started
     uint64_t texture_grow_kib;   // pack metadata follows the mod when the menu reorders it
     int hdpack_4k;                // matches the HDPacks 4K v1.0 texture inventory
     int textures_only;            // it changes textures and nothing else (texpacks_only)

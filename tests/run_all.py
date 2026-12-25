@@ -93,6 +93,7 @@ TESTS = {
     'input_motion_source_test': ('.venv', 'cc', [], 'compiles the production motion-source selector'),
     'cheats_vm_check':          ('.venv', 'cc', ['--cc', '<cc>'], 'compiles runtime/cheats.c into a harness with clang'),
     'cheats_files_check':       ('.venv', 'cc', ['--cc', '<cc>'], 'reads folders of made up cheat files, and starts pretended rebuilds'),
+    'mods_list_check':          ('.venv', 'cc+deps', ['--cc', '<cc>', '--deps', '<deps>'], 'scans folders of made up mods, orders and switches them, stores their patches'),
     'present_submit_check':     ('system', 'cc', ['--cc', '<cc>'], 'checks presentation queue submission failures'),
     'sha256_check':             ('.venv', 'cc', ['--cc', '<cc>'], 'compares runtime/sha256.c with Python, with the SHA instructions and in plain C'),
     'gameplay_tweaks_check':    ('.venv', 'cc', ['--cc', '<cc>', '--mutants'], 'plays the wheel and A / D tweaks against a pretended game'),
@@ -201,6 +202,15 @@ def find_cc():
     return Path(w) if w else None
 
 
+def find_deps():
+    """The folder with the build's headers (include/vulkan, include/vma): DEPS, the default of tools/build_game.py, or MSYS2."""
+    env = os.environ.get('DEPS')
+    for c in ([Path(env)] if env else []) + [ROOT / 'toolchain' / 'deps-mingw', MSYS_BIN.parent]:
+        if (c / 'include' / 'vulkan' / 'vulkan.h').is_file():
+            return c
+    return None
+
+
 def resolve(needs):
     """({placeholder: what the arg takes}, or the reasons the needs cannot be met here)."""
     if needs is None:
@@ -227,6 +237,10 @@ def resolve(needs):
             p = find_cc()
             if p is None: missing.append('no clang (MSYS2 UCRT64 on Windows)')
             else: vals['<cc>'] = str(p)
+        elif need == 'deps':
+            p = find_deps()
+            if p is None: missing.append('no folder with the Vulkan headers (set DEPS)')
+            else: vals['<deps>'] = str(p)
         elif need == 'vkheaders':
             if '<cc>' not in vals: continue
             probe = subprocess.run([vals['<cc>'], '-E', '-x', 'c', '-'], capture_output=True,
