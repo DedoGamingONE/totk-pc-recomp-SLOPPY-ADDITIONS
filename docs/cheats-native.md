@@ -155,7 +155,7 @@ at the hooked instruction), **7 data writes**, **2 key switches**, **1 restore**
 
 ## The first tranche
 
-Nine switches, each **off by default**, each with a `totk.ini` key under `[cheats]`, a row on the Cheats tab and a
+Nine switches, each **off by default**, each with a `totk.ini` key under `[cheats]`, a row on the Cheats page and a
 description there that names the mechanism. Eight are implemented; Invincible is the ninth and is not.
 
 | Switch | `totk.ini` key | Patch set | Mechanism | Sites (1.2.1) |
@@ -303,7 +303,7 @@ They are free multipliers now, together with running, walking and the stamina co
 describes its sites; [settings.md](settings.md), `speed_run` on.
 ## Link and enemies (runtime/player_cheats.c)
 
-The top group of the Cheats tab. Its patch sets are on only while a row needs them; the module switches them once a
+The top group of the Cheats page. Its patch sets are on only while a row needs them; the module switches them once a
 frame (`player_cheats_frame`).
 
 | row | setting | set | 1.2.1 | 1.4.3 |

@@ -329,7 +329,7 @@ Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** pag
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
 
-To hide the lights temporarily, turn off **Lighting → Placed lights**. This also disables the placement
+To hide the lights temporarily, turn off **Graphics → Lighting → Placed lights**. This also disables the placement
 shortcut. Turn it back on to restore the saved lights.
 
 Up to four point lights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
