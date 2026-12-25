@@ -122,6 +122,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Start a profile from the desktop, Steam or Playnite:** *Shortcut* beside a profile makes a desktop shortcut that starts
   the game with it. ([guide](docs/companion.md#start-a-profile-directly))
 - **The companion with a controller:** move, press and change pages from the couch.
+- **No more white patches on hair in the inventory with Cel shading off:** the hair of the character in the pause menu had
+  hard white spots and a thin white rim. It now has a soft shine, as in the game world.
 
 ## 1.9.1 — 2026-12-25
 
