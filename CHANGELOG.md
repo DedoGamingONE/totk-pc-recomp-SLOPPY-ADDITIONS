@@ -107,6 +107,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - **In-game updates no longer get stuck on a leftover folder:** the update stopped with "setup is in use" every time when
   Windows would not delete what an earlier update left behind. Read-only files are now deleted, anything else that
   is stuck is left aside while the update goes on, and `logs/update-fail.log` names the file and Windows' reason.
+- **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
 
 ## 1.9.0 — 2026-12-25
 
