@@ -1,11 +1,9 @@
 // Locks and condition variables on Linux futexes (platform.h, "locks").
-#include <errno.h>
+#include "plat_linux.h"
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
-
-#include "platform.h"
 
 // ---- the lock: one 32-bit word, 0 when free.
 // Writers and readers sleep on the same word but under different futex bits, so a release can wake one writer without

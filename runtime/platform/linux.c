@@ -1,6 +1,8 @@
 // Linux implementation of platform.h: pthreads, CLOCK_MONOTONIC, futex locks and condition variables, POSIX files,
 // /proc and sysfs for the load counters, posix_spawn for child processes.
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -38,7 +40,7 @@
 #include <SDL3/SDL_clipboard.h>
 
 #include "cfg.h"
-#include "platform.h"
+#include "plat_linux.h"
 
 // The write-watch ABI of Linux 6.7 (uapi linux/fs.h and linux/userfaultfd.h), for headers older than it: the release
 // builds against the Steam Runtime's 5.10 headers and runs on newer kernels. The kernel refuses what it lacks at run time.
@@ -79,471 +81,6 @@ struct pm_scan_arg {
 #endif
 
 extern char **environ;
-
-// ---- threads
-
-struct PlatThread {
-    pthread_t t;
-    PlatThreadFn fn;
-    void *arg;
-    volatile int32_t tid;   // the kernel's id once the thread runs, for plat_thread_set_priority
-    char name[16];          // the kernel keeps 15 characters
-};
-
-// A signal stack for the calling thread, so the fault and crash handlers still run when its own stack is exhausted.
-// Never freed: threads that end are few, and a stack freed while a handler might run on it would be worse.
-static void alt_stack(void) {
-    stack_t cur;
-    if (!sigaltstack(NULL, &cur) && !(cur.ss_flags & SS_DISABLE)) return;
-    size_t size = 64 << 10;   // a signal frame with the AVX-512 state takes several KiB
-    void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (p == MAP_FAILED) return;
-    stack_t ss = {.ss_sp = p, .ss_size = size};
-    sigaltstack(&ss, NULL);
-}
-
-static void *thread_main(void *p) {
-    PlatThread *t = p;
-    alt_stack();
-    __atomic_store_n(&t->tid, (int32_t)syscall(SYS_gettid), __ATOMIC_RELEASE);
-    if (t->name[0]) pthread_setname_np(pthread_self(), t->name);
-    t->fn(t->arg);
-    return NULL;
-}
-
-PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name) {
-    return plat_thread_new_ex(fn, arg, name, 0);
-}
-
-// glibc places each thread's static TLS (that of the program and of the libraries loaded at start) at the top of the
-// stack it is given, and pthread_create fails with EINVAL when the stack cannot hold it. The game's own TLS is over
-// 64 KiB, so a stack size is the room a thread needs to run plus this: the TLS blocks of every loaded object, each with
-// its alignment, rounded up to whole pages. Measured once; dl_iterate_phdr is safe from any thread.
-static int tls_add(struct dl_phdr_info *info, size_t size, void *arg) {
-    (void)size;
-    for (int i = 0; i < info->dlpi_phnum; i++)
-        if (info->dlpi_phdr[i].p_type == PT_TLS)
-            *(size_t *)arg += info->dlpi_phdr[i].p_memsz + info->dlpi_phdr[i].p_align;
-    return 0;
-}
-
-static size_t thread_stack(size_t room) {
-    static size_t tls;   // 0 until measured; every thread that measures it finds the same size
-    size_t n = __atomic_load_n(&tls, __ATOMIC_RELAXED);
-    if (!n) {
-        long page = sysconf(_SC_PAGESIZE);
-        size_t p = page > 0 ? (size_t)page : 4096;
-        dl_iterate_phdr(tls_add, &n);
-        n = (n + p - 1) / p * p + p;   // (one page more: the TLS descriptor and the thread's own bookkeeping)
-        __atomic_store_n(&tls, n, __ATOMIC_RELAXED);
-    }
-    return room + n;
-}
-
-PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
-    PlatThread *t = calloc(1, sizeof *t);
-    if (!t) return NULL;
-    t->fn = fn;
-    t->arg = arg;
-    if (name) snprintf(t->name, sizeof t->name, "%s", name);
-    pthread_attr_t a;
-    pthread_attr_init(&a);
-    // The stack is mapped lazily, as Windows reserves it: only the pages a thread touches cost memory.
-    pthread_attr_setstacksize(&a, thread_stack(stack ? stack : PLAT_STACK_DEFAULT));
-    int e = pthread_create(&t->t, &a, thread_main, t);
-    pthread_attr_destroy(&a);
-    if (e) { free(t); return NULL; }
-    return t;
-}
-
-static int read_u64_file(const char *path, uint64_t *v);
-
-// The physical core of each logical processor is in /sys/devices/system/cpu/cpu<n>/topology/core_id together with its
-// package; the lowest-numbered processor of each (package, core) pair is the core's first.
-int plat_cpu_cores(uint64_t *all, uint64_t *first) {
-    cpu_set_t set;
-    *all = *first = 0;
-    if (sched_getaffinity(0, sizeof set, &set)) return 0;
-    int cores = 0;
-    uint64_t seen[64][2];
-    for (int i = 0; i < 64; i++) {
-        if (!CPU_ISSET(i, &set)) continue;
-        *all |= 1ull << i;
-        uint64_t core = 0, pkg = 0;
-        char path[96];
-        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/topology/core_id", i);
-        if (!read_u64_file(path, &core)) core = (uint64_t)i;
-        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/topology/physical_package_id", i);
-        read_u64_file(path, &pkg);
-        int k = 0;
-        while (k < cores && (seen[k][0] != core || seen[k][1] != pkg)) k++;
-        if (k == cores) seen[cores][0] = core, seen[cores][1] = pkg, cores++, *first |= 1ull << i;
-    }
-    return cores;
-}
-
-// Linux has no process-wide affinity: each thread of /proc/self/task gets the mask, and threads started later inherit
-// it from the thread that starts them.
-int plat_process_affinity(uint64_t mask) {
-    cpu_set_t set;
-    CPU_ZERO(&set);
-    for (int i = 0; i < 64; i++)
-        if (mask >> i & 1) CPU_SET(i, &set);
-    DIR *d = opendir("/proc/self/task");
-    if (!d) return 0;
-    int ok = 1;
-    for (struct dirent *e; (e = readdir(d));)
-        if (e->d_name[0] != '.' && sched_setaffinity((pid_t)atoi(e->d_name), sizeof set, &set)) ok = 0;
-    closedir(d);
-    return ok;
-}
-
-// The first field of /proc/self/task/<tid>/schedstat is the time the thread has run, in ns.
-uint64_t plat_thread_cpu_ns(uint32_t tid) {
-    char path[64];
-    snprintf(path, sizeof path, "/proc/self/task/%u/schedstat", tid);
-    FILE *f = fopen(path, "r");
-    unsigned long long ns = 0;
-    if (f) {
-        if (fscanf(f, "%llu", &ns) != 1) ns = 0;
-        fclose(f);
-    }
-    return ns;
-}
-
-uint64_t plat_thread_cycles(uint32_t tid) { return plat_thread_cpu_ns(tid); }
-void plat_thread_cycles_forget(uint32_t tid) { (void)tid; }
-
-// ---- thread interruption: a signal handshake in place of Windows' SuspendThread / Get/SetThreadContext.
-// The caller moves the handle from IDLE to REQ and signals the thread. The thread's handler stores where it was and
-// moves REQ to STOPPED, then spins until the caller moves it on to GO (with the redirect in to), changes its own
-// return context, and goes back to IDLE. A caller that sees no STOPPED within INTR_WAIT_NS (the thread is blocked in
-// the kernel and runs no handler) takes REQ back to IDLE; a handler that then finds IDLE returns at once.
-enum { INTR_IDLE, INTR_REQ, INTR_STOPPED, INTR_GO };
-#define INTR_WAIT_NS 200000u
-
-struct PlatIntr {
-    pthread_t pt;
-    volatile int32_t state;
-    uint64_t rip, rsp, to;
-};
-
-static __thread PlatIntr *intr_me;
-static int intr_sig;
-
-static void intr_handler(int sig, siginfo_t *si, void *uc) {
-    (void)sig, (void)si;
-    PlatIntr *t = intr_me;
-    ucontext_t *u = uc;
-    if (!t) return;
-    t->rip = (uint64_t)u->uc_mcontext.gregs[REG_RIP];
-    t->rsp = (uint64_t)u->uc_mcontext.gregs[REG_RSP];
-    int32_t req = INTR_REQ;
-    if (!__atomic_compare_exchange_n(&t->state, &req, INTR_STOPPED, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;
-    while (__atomic_load_n(&t->state, __ATOMIC_ACQUIRE) != INTR_GO) plat_pause();
-    if (t->to) u->uc_mcontext.gregs[REG_RIP] = (greg_t)t->to;
-    __atomic_store_n(&t->state, INTR_IDLE, __ATOMIC_RELEASE);
-}
-
-PlatIntr *plat_intr_self(void) {
-    static PlatMutex install = PLAT_MUTEX_INIT;
-    if (!__atomic_load_n(&intr_sig, __ATOMIC_ACQUIRE)) {
-        plat_mutex_lock(&install);
-        if (!intr_sig) {
-            int sig = SIGRTMIN + 4;   // glibc keeps the first real-time signals for itself; SIGRTMIN skips them
-            struct sigaction sa = {.sa_sigaction = intr_handler, .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK};
-            sigemptyset(&sa.sa_mask);
-            if (!sigaction(sig, &sa, NULL)) __atomic_store_n(&intr_sig, sig, __ATOMIC_RELEASE);
-        }
-        plat_mutex_unlock(&install);
-    }
-    if (!intr_sig) return NULL;
-    PlatIntr *t = calloc(1, sizeof *t);
-    if (!t) return NULL;
-    t->pt = pthread_self();
-    intr_me = t;
-    return t;
-}
-
-// Called by the thread itself as it ends, or by another once the thread no longer runs.
-void plat_intr_free(PlatIntr *t) {
-    if (!t) return;
-    if (intr_me == t) intr_me = NULL;
-    free(t);
-}
-
-int plat_intr_stop(PlatIntr *t, uint64_t *rip, uint64_t *rsp) {
-    int32_t idle = INTR_IDLE;
-    if (!__atomic_compare_exchange_n(&t->state, &idle, INTR_REQ, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 0;
-    if (pthread_kill(t->pt, intr_sig)) {
-        __atomic_store_n(&t->state, INTR_IDLE, __ATOMIC_RELEASE);
-        return 0;
-    }
-    uint64_t end = plat_now_ns() + INTR_WAIT_NS;
-    while (__atomic_load_n(&t->state, __ATOMIC_ACQUIRE) != INTR_STOPPED) {
-        if (plat_now_ns() < end) {
-            plat_pause();
-            continue;
-        }
-        int32_t req = INTR_REQ;
-        if (__atomic_compare_exchange_n(&t->state, &req, INTR_IDLE, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 0;
-    }
-    *rip = t->rip;
-    *rsp = t->rsp;
-    return 1;
-}
-
-int plat_intr_resume(PlatIntr *t, uint64_t to) {
-    t->to = to;
-    __atomic_store_n(&t->state, INTR_GO, __ATOMIC_RELEASE);
-    return 1;
-}
-
-// ---- fibers: a stack switch of our own. glibc's swapcontext saves and restores the signal mask with a system call
-// on every switch, and the game switches fibers often. fiber_swap saves the callee-saved registers, the MXCSR and the
-// x87 control word on the current stack, stores the stack pointer in *save and loads the other one. A new fiber's
-// stack is laid out as fiber_swap leaves one, returning into fiber_entry, which realigns the stack and calls fn(arg)
-// (r12 and r13).
-struct PlatFiber {
-    void *sp;
-    void *stack;   // mapped stack (NULL for a thread's own context)
-    size_t size;
-};
-
-void plat_fiber_swap(void **save, void *load);
-void plat_fiber_entry(void);
-__asm__(".text\n"
-        ".globl plat_fiber_swap\n"
-        ".type plat_fiber_swap, @function\n"
-        ".p2align 4\n"
-        "plat_fiber_swap:\n"
-        "    .cfi_startproc\n"
-        "    pushq %rbp\n"
-        "    pushq %rbx\n"
-        "    pushq %r12\n"
-        "    pushq %r13\n"
-        "    pushq %r14\n"
-        "    pushq %r15\n"
-        "    subq $16, %rsp\n"
-        "    stmxcsr 8(%rsp)\n"
-        "    fnstcw (%rsp)\n"
-        "    movq %rsp, (%rdi)\n"
-        "    movq %rsi, %rsp\n"
-        "    fldcw (%rsp)\n"
-        "    ldmxcsr 8(%rsp)\n"
-        "    addq $16, %rsp\n"
-        "    popq %r15\n"
-        "    popq %r14\n"
-        "    popq %r13\n"
-        "    popq %r12\n"
-        "    popq %rbx\n"
-        "    popq %rbp\n"
-        "    ret\n"
-        "    .cfi_endproc\n"
-        ".size plat_fiber_swap, .-plat_fiber_swap\n"
-        ".globl plat_fiber_entry\n"
-        ".type plat_fiber_entry, @function\n"
-        ".p2align 4\n"
-        "plat_fiber_entry:\n"
-        // fiber_swap's ret lands here with rsp = top - 8, as at the entry of a called function. The call below must
-        // be made with rsp 16-byte aligned so that fn starts with rsp = 8 mod 16, as the System V ABI demands; without
-        // the realignment every 16-byte local of fn is off by 8, which the VEX instructions of a v3 build tolerate
-        // but the SSE ones of a v2 or k10 build (movdqa, pcmpeqb with a memory operand) fault on.
-        "    andq $-16, %rsp\n"
-        "    movq %r13, %rdi\n"
-        "    callq *%r12\n"
-        "    ud2\n"
-        ".size plat_fiber_entry, .-plat_fiber_entry\n");
-
-static __thread PlatFiber *fiber_cur;
-static __thread PlatFiber fiber_own;
-
-PlatFiber *plat_fiber_self(void) {
-    fiber_own = (PlatFiber){0};
-    fiber_cur = &fiber_own;
-    return &fiber_own;
-}
-
-void plat_fiber_unself(void) { fiber_cur = NULL; }
-
-PlatFiber *plat_fiber_new(size_t stack, void (*fn)(void *arg), void *arg) {
-    PlatFiber *f = calloc(1, sizeof *f);
-    if (!f) return NULL;
-    // Reserved, not committed; the lowest page stays inaccessible, so an overflow faults instead of corrupting.
-    void *m = mmap(NULL, stack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
-    if (m == MAP_FAILED) {
-        free(f);
-        return NULL;
-    }
-    mprotect(m, 4096, PROT_NONE);
-    f->stack = m, f->size = stack;
-    uint64_t *top = (uint64_t *)(((uintptr_t)m + stack) & ~(uintptr_t)15);
-    uint64_t *sp = top - 10;   // fpu state (2 words), r15, r14, r13, r12, rbx, rbp, return address, padding
-    sp[0] = 0x037f;            // x87 control word: the default
-    sp[1] = 0x1f80;            // MXCSR: the default
-    sp[2] = sp[3] = 0;         // r15, r14
-    sp[4] = (uint64_t)(uintptr_t)arg;   // r13
-    sp[5] = (uint64_t)(uintptr_t)fn;    // r12
-    sp[6] = sp[7] = 0;         // rbx, rbp
-    sp[8] = (uint64_t)(uintptr_t)plat_fiber_entry;
-    sp[9] = 0;
-    f->sp = sp;
-    return f;
-}
-
-void plat_fiber_switch(PlatFiber *to) {
-    PlatFiber *from = fiber_cur;
-    fiber_cur = to;   // on this thread; the switch back into from sets it on whichever thread that is
-    plat_fiber_swap(&from->sp, to->sp);
-}
-
-void plat_fiber_free(PlatFiber *f) {
-    if (!f) return;
-    if (f->stack) munmap(f->stack, f->size);
-    free(f);
-}
-
-int plat_thread_spawn(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
-    PlatThread *t = plat_thread_new_ex(fn, arg, name, stack);
-    if (t) plat_thread_detach(t);
-    return t != NULL;
-}
-
-void plat_thread_join(PlatThread *t) {
-    pthread_join(t->t, NULL);
-    free(t);
-}
-
-int plat_thread_join_ns(PlatThread *t, uint64_t ns) {
-    struct timespec at;
-    clock_gettime(CLOCK_REALTIME, &at);   // pthread_timedjoin_np takes a CLOCK_REALTIME deadline
-    uint64_t end = (uint64_t)at.tv_sec * 1000000000u + (uint64_t)at.tv_nsec + ns;
-    at.tv_sec = (time_t)(end / 1000000000u), at.tv_nsec = (long)(end % 1000000000u);
-    if (pthread_timedjoin_np(t->t, NULL, &at)) return 0;
-    free(t);
-    return 1;
-}
-
-// The thread keeps using t->fn and t->arg, so the struct stays allocated (a few bytes per detached thread).
-void plat_thread_detach(PlatThread *t) { pthread_detach(t->t); }
-
-uint64_t plat_thread_affinity(PlatThread *t, uint64_t mask) {
-    pthread_t th = t ? t->t : pthread_self();
-    cpu_set_t old, set;
-    if (pthread_getaffinity_np(th, sizeof old, &old)) return 0;
-    CPU_ZERO(&set);
-    for (int i = 0; i < 64; i++)
-        if (mask >> i & 1) CPU_SET(i, &set);
-    if (pthread_setaffinity_np(th, sizeof set, &set)) return 0;
-    uint64_t prev = 0;
-    for (int i = 0; i < 64; i++)
-        if (CPU_ISSET(i, &old)) prev |= 1ull << i;
-    return prev;
-}
-
-uint32_t plat_cpu_count(void) {
-    long n = sysconf(_SC_NPROCESSORS_ONLN);
-    return n > 0 ? (uint32_t)n : 1;
-}
-
-// The processors of the process's affinity mask (taskset, a launcher's CPU set), every online one when it is unknown.
-uint32_t plat_cpu_usable(void) {
-    cpu_set_t set;
-    if (!sched_getaffinity(0, sizeof set, &set) && CPU_COUNT(&set) > 0) return (uint32_t)CPU_COUNT(&set);
-    return plat_cpu_count();
-}
-
-// Windows' levels map to nice values: IDLE 19, LOWEST 4, BELOW_NORMAL 2, NORMAL 0, ABOVE_NORMAL -2, HIGHEST -5,
-// TIME_CRITICAL -10. Applied only when the process may lower a nice value again (platform.h says why).
-static int nice_of(int prio) {
-    return prio <= PLAT_PRIO_IDLE ? 19 : prio == PLAT_PRIO_LOWEST ? 4 : prio == PLAT_PRIO_BELOW_NORMAL ? 2
-         : prio == PLAT_PRIO_NORMAL ? 0 : prio == PLAT_PRIO_ABOVE_NORMAL ? -2 : prio == PLAT_PRIO_HIGHEST ? -5 : -10;
-}
-
-static int may_renice(int nice) {
-    static int lowest = 100;   // the lowest nice value this process may set; 100 until probed
-    if (lowest == 100) {
-        struct rlimit r;
-        int l = !getrlimit(RLIMIT_NICE, &r) && r.rlim_cur != RLIM_INFINITY ? 20 - (int)r.rlim_cur : -20;
-        // CAP_SYS_NICE shows as being allowed to set a nice value below the limit's
-        pid_t tid = (pid_t)syscall(SYS_gettid);
-        errno = 0;
-        int cur = getpriority(PRIO_PROCESS, (id_t)tid);
-        if (!errno && l > cur - 1 && !setpriority(PRIO_PROCESS, (id_t)tid, cur - 1)) {
-            setpriority(PRIO_PROCESS, (id_t)tid, cur);
-            l = -20;
-        }
-        __atomic_store_n(&lowest, l, __ATOMIC_RELAXED);
-    }
-    return lowest <= 0 && nice >= lowest;
-}
-
-static void renice(pid_t tid, int prio) {
-    int nice = nice_of(prio);
-    if (tid > 0 && may_renice(nice)) setpriority(PRIO_PROCESS, (id_t)tid, nice);
-}
-
-void plat_thread_priority(int prio) { renice((pid_t)syscall(SYS_gettid), prio); }
-
-void plat_thread_set_priority(PlatThread *t, int prio) { renice(__atomic_load_n(&t->tid, __ATOMIC_ACQUIRE), prio); }
-
-int plat_thread_priority_get(void) {
-    errno = 0;
-    int nice = getpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid));
-    if (errno) return PLAT_PRIO_NORMAL;
-    return nice >= 19 ? PLAT_PRIO_IDLE : nice >= 4 ? PLAT_PRIO_LOWEST : nice >= 2 ? PLAT_PRIO_BELOW_NORMAL
-         : nice >= 0 ? PLAT_PRIO_NORMAL : nice >= -2 ? PLAT_PRIO_ABOVE_NORMAL : nice >= -5 ? PLAT_PRIO_HIGHEST
-         : PLAT_PRIO_TIME_CRITICAL;
-}
-
-void plat_yield(void) { sched_yield(); }
-
-// ---- time
-
-uint64_t plat_now_ns(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
-}
-
-uint64_t plat_counter(void) { return plat_now_ns(); }
-uint64_t plat_counter_hz(void) { return 1000000000u; }
-
-// The timer slack (50 us by default) is how late the kernel may wake a sleeping thread to batch wakeups. New threads
-// inherit it from the thread that creates them.
-void plat_timer_1ms(void) { prctl(PR_SET_TIMERSLACK, 1000ul, 0, 0, 0); }
-
-int plat_power_full(void) { return -1; }
-
-int plat_perf_core_setup(char *why, size_t n) {
-    snprintf(why, n, "not done on Linux");
-    return 0;
-}
-int plat_thread_perf_core(void) { return -1; }
-
-// clock_nanosleep wakes within the timer slack (50 us by default) of its deadline; the last PLAT_SPIN_NS are spent
-// yielding so the deadline is met closely, as on Windows.
-#define PLAT_SPIN_NS 100000u
-
-void plat_sleep_ns(uint64_t ns) {
-    uint64_t end = plat_now_ns() + ns;
-    if (ns > PLAT_SPIN_NS) {
-        uint64_t at = end - PLAT_SPIN_NS;
-        struct timespec ts = {(time_t)(at / 1000000000u), (long)(at % 1000000000u)};
-        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {}
-    }
-    while (plat_now_ns() < end) sched_yield();
-}
-
-void plat_wait_ns(uint64_t ns) {
-    struct timespec ts = {(time_t)(ns / 1000000000u), (long)(ns % 1000000000u)};
-    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
-}
-
-void plat_sleep_ms(uint32_t ms) {
-    struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
-    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
-}
 
 // ---- files
 
@@ -908,7 +445,7 @@ static void fault_install(void) {
     static int done;
     if (done) return;
     done = 1;
-    alt_stack();
+    plat_linux_signal_stack();
     struct sigaction sa = {.sa_sigaction = fault_handler, .sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER};
     sigemptyset(&sa.sa_mask);
     sigaction(SIGSEGV, &sa, NULL);
@@ -1228,11 +765,6 @@ size_t plat_getenv(const char *name, char *out, size_t cap) {
 // the runtime starts child processes with posix_spawn only, so no forked copy inherits a stale id. noinline: a fiber
 // may resume on another thread (platform.h), and a caller that inlined this could keep the address of tid it computed
 // before a plat_fiber_switch; as a call it reads the slot of the thread it runs on.
-__attribute__((noinline)) uint32_t plat_thread_id(void) {
-    static __thread uint32_t tid;
-    if (!tid) tid = (uint32_t)syscall(SYS_gettid);
-    return tid;
-}
 
 // The first set variable of names ("ru_RU.UTF-8") as a BCP-47 tag ("ru-RU") into tag; "" for C and POSIX.
 static void locale_tag(const char *const *names, int n, char *tag, size_t cap) {
@@ -1494,35 +1026,14 @@ uint64_t plat_process_uptime_ns(void) {
     return now > at ? now - at : 0;
 }
 
-uint64_t plat_unix_time_ns(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_REALTIME, &t);
-    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
-}
 
-void plat_local_time(struct tm *out) {
-    time_t t = time(NULL);
-    localtime_r(&t, out);
-}
 
 // The range of the Windows CRT's localtime_s and gmtime_s (1970 to 3000), which glibc exceeds: the game's time
 // service reports times outside it as invalid on both hosts.
 #define PLAT_TIME_MAX 32535215999ll
 
-int plat_localtime(int64_t unix_s, struct tm *out) {
-    time_t t = (time_t)unix_s;
-    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && localtime_r(&t, out) != NULL;
-}
 
-int plat_gmtime(int64_t unix_s, struct tm *out) {
-    time_t t = (time_t)unix_s;
-    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && gmtime_r(&t, out) != NULL;
-}
 
-long plat_tz_west(void) {
-    tzset();
-    return timezone;
-}
 
 int plat_run_self(const char *env_name, const char *env_value, char *out, size_t cap, uint32_t timeout_ms) {
     // the arguments, NUL-separated, from /proc/self/cmdline
@@ -1740,15 +1251,6 @@ struct PlatLoad {
     char temp[256];               // the CPU's hwmon temp1_input; empty when unknown
 };
 
-static int read_u64_file(const char *path, uint64_t *v) {
-    FILE *f = fopen(path, "r");
-    if (!f) return 0;
-    unsigned long long x;
-    int ok = fscanf(f, "%llu", &x) == 1;
-    fclose(f);
-    if (ok) *v = x;
-    return ok;
-}
 
 // The hwmon device of the CPU package: k10temp (AMD), coretemp (Intel), or the first that has a temp1_input.
 static void find_cpu_temp(char *out, size_t cap) {
@@ -1786,7 +1288,7 @@ static void find_gpu(char *out, size_t cap, int bus) {
         snprintf(dev, sizeof dev, "/sys/class/drm/%s/device", e->d_name);
         snprintf(path, sizeof path, "%s/gpu_busy_percent", dev);
         uint64_t v, used = 0;
-        if (!read_u64_file(path, &v)) continue;
+        if (!plat_linux_read_number(path, &v)) continue;
         if (bus >= 0) {   // device links to the PCI function, "0000:03:00.0": domain, bus, device, function
             char real[PATH_MAX];
             unsigned dom, b;
@@ -1794,7 +1296,7 @@ static void find_gpu(char *out, size_t cap, int bus) {
             if (!base || sscanf(base + 1, "%x:%x:", &dom, &b) != 2 || (int)b != bus) continue;
         }
         snprintf(path, sizeof path, "%s/mem_info_vram_used", dev);
-        read_u64_file(path, &used);
+        plat_linux_read_number(path, &used);
         if (!out[0] || used > best) snprintf(out, cap, "%s", dev), best = used;
     }
     closedir(d);
@@ -1835,7 +1337,7 @@ void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c
         l->busy = busy, l->total = total, l->proc_ns = pns;
     }
     uint64_t mc;
-    if (l->temp[0] && read_u64_file(l->temp, &mc)) *temp_c = (float)mc / 1000.0f;
+    if (l->temp[0] && plat_linux_read_number(l->temp, &mc)) *temp_c = (float)mc / 1000.0f;
 }
 
 void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb) {
@@ -1844,9 +1346,9 @@ void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb) {
     char path[300];
     uint64_t v;
     snprintf(path, sizeof path, "%s/gpu_busy_percent", l->gpu);
-    if (read_u64_file(path, &v)) *load_pct = (float)v;
+    if (plat_linux_read_number(path, &v)) *load_pct = (float)v;
     snprintf(path, sizeof path, "%s/mem_info_vram_used", l->gpu);
-    if (read_u64_file(path, &v)) *vram_used_mb = (float)(v >> 20);
+    if (plat_linux_read_number(path, &v)) *vram_used_mb = (float)(v >> 20);
 }
 
 void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
@@ -2168,7 +1670,7 @@ int plat_spawn(const char *const *argv, const char *cwd) {
     pthread_attr_t attributes;
     int error = pthread_attr_init(&attributes);
     if (error) { free(request); return 0; }
-    error = pthread_attr_setstacksize(&attributes, thread_stack(64 << 10));   // (the room it needs, plus the TLS)
+    error = pthread_attr_setstacksize(&attributes, (64 << 10) + plat_linux_stack_extra());   // (the room it needs, plus the TLS)
     if (!error) error = pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
     plat_mutex_lock(&request->lock);
     pthread_t worker;
@@ -2227,4 +1729,14 @@ int plat_restart_wait(uint32_t timeout_ms) {
     }
     close(fd);
     return r;
+}
+
+int plat_linux_read_number(const char *path, uint64_t *v) {
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    unsigned long long x;
+    int ok = fscanf(f, "%llu", &x) == 1;
+    fclose(f);
+    if (ok) *v = x;
+    return ok;
 }

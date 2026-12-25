@@ -34,19 +34,37 @@ def layer_sources(folder):
     return sorted(p for p in folder.glob('*.c') if not p.stem.endswith(other))
 
 
-def build(args, name, layer, out, optimise='-O2'):
-    exe = out / (name + ('.exe' if WIN else ''))
-    stub = out / 'stub.c'
-    stub.write_text('' if WIN else STUB, encoding='utf-8')
-    (out / 'SDL3').mkdir(exist_ok=True)
-    (out / 'SDL3/SDL_clipboard.h').write_text(STUB_H, encoding='utf-8')
-    cmd = [args.cc, *shlex.split(args.cflags), optimise, '-march=x86-64-v3', '-Wall', '-I', str(layer.parent), '-I', str(layer),
-           '-I', str(ROOT / 'runtime'), '-I', str(out), *(['-D_WIN32_WINNT=0x0A00'] if WIN else ['-D_GNU_SOURCE']),
-           str(ROOT / f'tests/platform_{name}_test.c'), *map(str, layer_sources(layer)), str(stub), '-o', str(exe), *LIBS]
+def compiler(args, layer, out):
+    return [args.cc, *shlex.split(args.cflags), '-O2', '-march=x86-64-v3', '-Wall', '-I', str(layer.parent), '-I', str(layer),
+            '-I', str(ROOT / 'runtime'), '-I', str(out), *(['-D_WIN32_WINNT=0x0A00'] if WIN else [])]
+
+
+def call(cmd, what):
     r = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
     if r.returncode:
-        sys.exit(f'cannot build {name} from {layer}:\n{r.stderr[-3000:]}')
+        raise SystemExit(f'cannot build {what}:\n{r.stderr[-3000:]}')
+
+
+def compile_all(args, layer, files, out):
+    """{source stem: object} of files, compiled against the headers in layer."""
+    out.mkdir(exist_ok=True)
+    (out / 'SDL3').mkdir(exist_ok=True)
+    (out / 'SDL3/SDL_clipboard.h').write_text(STUB_H, encoding='utf-8')
+    (out / 'stub.c').write_text('' if WIN else STUB, encoding='utf-8')
+    objects = {p.stem: out / (p.stem + '.o') for p in files}
+    with ThreadPoolExecutor(min(args.jobs, 6)) as pool:
+        list(pool.map(lambda p: call([*compiler(args, layer, out), '-c', str(p), '-o', str(objects[p.stem])], p.name), files))
+    return objects
+
+
+def link(args, name, objects, out):
+    exe = out / (name + ('.exe' if WIN else ''))
+    call([args.cc, *shlex.split(args.cflags), *map(str, objects.values()), '-o', str(exe), *LIBS], name)
     return exe
+
+
+def test_source(name):
+    return ROOT / f'tests/platform_{name}_test.c'
 
 
 def run(exe, secs, only=None, limit=120):
@@ -59,7 +77,7 @@ def run(exe, secs, only=None, limit=120):
     return ('ok' if r.returncode == 0 else 'hung' if r.returncode == 3 else f'failed ({r.returncode})'), r.stdout + r.stderr
 
 
-def planted(args, top, i, name, fault):
+def planted(args, top, objects, i, name, fault):
     what, file, old, new, part = fault
     folder = top / f'fault{i}'
     shutil.copytree(LAYER, folder / 'platform')
@@ -68,7 +86,11 @@ def planted(args, top, i, name, fault):
     if text.count(old) != 1:
         return False, f'{name}: fault "{what}" fits {text.count(old)} places in {file}, not 1'
     path.write_text(text.replace(old, new), encoding='utf-8')
-    exe = build(args, name, folder / 'platform', folder)
+    # only what the fault touches is compiled again
+    files = [path] if path.suffix == '.c' else [*layer_sources(folder / 'platform'), test_source(name)]
+    changed = compile_all(args, folder / 'platform', files, folder)
+    own = {k: v for k, v in objects.items() if not k.endswith('_test') or k == test_source(name).stem}
+    exe = link(args, name, {**own, **changed}, folder)
     for _ in range(3):   # a rare interleaving gets three chances
         got, out = run(exe, args.secs, part, 40)
         if got != 'ok':
@@ -85,14 +107,18 @@ def main():
     ap.add_argument('--secs', type=float, default=0.5, help='length of each stress part')
     ap.add_argument('--only', default='')
     ap.add_argument('--no-faults', action='store_true')
-    ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--jobs', type=int, default=6)
     args = ap.parse_args()
     names = [n for n in platform_faults.FAULTS if not args.only or n in args.only.split(',')]
     bad = 0
     with tempfile.TemporaryDirectory(prefix='totk-platform-', ignore_cleanup_errors=True) as tmp:
         top = Path(tmp)
+        out = top / 'base'
+        out.mkdir()
+        (out / 'stub.c').write_text('', encoding='utf-8')
+        objects = compile_all(args, LAYER, [*layer_sources(LAYER), out / 'stub.c', *map(test_source, names)], out)
         for name in names:   # one at a time: they load every processor
-            exe = build(args, name, LAYER, top)
+            exe = link(args, name, {k: v for k, v in objects.items() if not k.endswith('_test') or k == test_source(name).stem}, out)
             got, out = run(exe, args.secs)
             print(f'{name}: {got}', flush=True)
             if got != 'ok':
@@ -100,9 +126,9 @@ def main():
                 bad += 1
         if not args.no_faults:
             system = 'win' if WIN else 'linux'
-            todo = [(n, f[1:]) for n in names for f in platform_faults.FAULTS[n] if f[0] in ('both', system)]
+            todo = [(n, f) for n in names for f in platform_faults.spelled(platform_faults.FAULTS[n], system)]
             with ThreadPoolExecutor(args.jobs) as pool:
-                for ok, line in pool.map(lambda x: planted(args, top, x[0], *x[1]), enumerate(todo)):
+                for ok, line in pool.map(lambda x: planted(args, top, objects, x[0], *x[1]), enumerate(todo)):
                     print(('ok    ' if ok else 'FAIL  ') + line, flush=True)
                     bad += not ok
             print(f'{len(todo)} planted faults')

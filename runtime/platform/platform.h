@@ -73,16 +73,9 @@ void plat_fiber_free(PlatFiber *f);       // a fiber nobody runs
 // registers and the floating-point control state. On Windows this is not the C runtime's setjmp: a non-unwinding
 // setjmp leaves the buffer's frame 0, and the C runtime's longjmp ends the process with 0xc0000409 (fast fail 13) on
 // such a buffer when Control Flow Guard is on for the process, which Exploit protection can force on any program.
-#ifdef _WIN32
-typedef struct { uint64_t gpr[10]; uint32_t mxcsr, fpcw; uint64_t pad; uint8_t xmm[160]; } PlatJmp;
+typedef struct { uint64_t kept[32]; } PlatJmp;
 int plat_jmp_save(PlatJmp *j) __attribute__((returns_twice, nothrow));
 _Noreturn void plat_jmp_go(PlatJmp *j);
-#else
-#include <setjmp.h>
-typedef struct { jmp_buf b; } PlatJmp;
-#define plat_jmp_save(j) setjmp((j)->b)
-#define plat_jmp_go(j) longjmp((j)->b, 1)
-#endif
 // Scheduling priority, Windows' seven levels: of the calling thread, or of t. On Linux a thread lowered without the
 // right to raise its priority again (CAP_SYS_NICE, or an RLIMIT_NICE of 20) could never return to normal, and the
 // runtime lowers threads that later take shared locks at normal priority; without that right every change is skipped
