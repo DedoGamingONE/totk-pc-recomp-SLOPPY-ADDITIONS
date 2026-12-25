@@ -11,7 +11,7 @@ it at full resolution. Hardware and installed files can change which rows appear
 
 [Feature table](../README.md#features-at-a-glance) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
-**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Materials](#materials) · [Color & HDR](#color--hdr)
+**Graphics** · [Display](#display) · [Performance](#performance) · [Image quality](#image-quality) · [Lighting](#lighting) · [Materials](#materials) · [Color & HDR](#color--hdr) · [Look presets](#look-presets) · [Shader manager](#shader-manager)
 
 **Play** · [Gameplay & saves](#gameplay--saves) · [Quality of life](#quality-of-life) · [Inventory+](#inventory) · [Controls](#controls) · [Keybinds](#keybinds) · [Camera & photo](#camera--photo)
 
@@ -165,6 +165,22 @@ on, this tones a black-and-white picture.
 [![Save a colour preset](images/focus/preset.png)](images/focus/preset.png)
 
 Choose **Save user preset** to store both SDR and HDR settings under the next available name. Load a saved profile to reuse it.
+
+## Look presets
+
+[![Look presets page](images/tabs/look-presets.png)](images/tabs/look-presets.png)
+
+Save your picture settings under a name, share the small text file and load one somebody shared. Turn on **Switch presets
+by themselves** to use one preset by day, one by night and others in the sky, the Depths, caves and shrines. Your own
+settings come back when you turn it off. [Rows and defaults](settings-menu/graphics.md#look-presets)
+
+## Shader manager
+
+[![Shader manager page](images/tabs/shader-manager.png)](images/tabs/shader-manager.png)
+
+Take grass, water, clouds, gloom, bloom and other groups of the game's own shaders out of the picture to compare or for a
+photo. Nothing here is saved: everything is on again at the next start.
+[Rows and defaults](settings-menu/graphics.md#shader-manager)
 
 ## Gameplay & saves
 

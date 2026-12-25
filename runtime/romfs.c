@@ -56,6 +56,7 @@
 #include "randomizer.h"
 #include "scenery.h"
 #include "sha256.h"
+#include "zgw_wheel.h"
 
 #include <zstd.h>
 
@@ -716,7 +717,7 @@ static void mods_overlay_init(void) {
         // Its mod patches, served as the mod's own files one step above them (the mod's counts and conflicts take them);
         // one made for cel shading off waits while cel shading was on at start (mods.c, ModPatch.idle).
         for (int p = 0; m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && p < m->patch_count; p++)
-            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
                 mod_walk(k, mod_prio(n, k) + 2 * (p + 1), m->patches[p].romfs, "");
     }
     texpack_yield(first);
@@ -733,7 +734,7 @@ static void mods_overlay_log(void) {
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
         for (int p = 0; p < m->patch_count; p++)
-            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
                 rt_log("mods: %s: its patch %s serves %u files, %u more left to its other patches", m->name,
                        m->patches[p].id, m->patches[p].served, m->patches[p].lost);
     }
@@ -1926,6 +1927,45 @@ static void layout_edit_overlay(void) {
     serve_generated(rel, base, z, zn, "layout", what, keeps);
 }
 
+// The ability wheel's picture of ZGW (zgw_wheel.c): an icon file made from the logo in ZGW's title screen, added beside
+// ZGW's own icons. Only for a mod that brings ZGW's pose pictures; the wheel shows the first of those without it.
+static void zgw_logo_overlay(void) {
+    static const char head[] = "UI/LayoutArchive/Title.Product.", keeps[] = "the ability wheel shows a pose picture for ZGW";
+    static const char frame_name[] = "UI/Tex/Icon/ZGW_PoseWheel_Body_001.bntx.zs";
+    static const char rel[] = "UI/Tex/Icon/" ZGW_LOGO_NAME ".bntx.zs";
+    if (rt_patch_set("zgw_wheel") < 0 || !romfs_mod_file(frame_name)) return;
+    const char *title = NULL;
+    for (size_t k = 0; k < noverlay; k++)
+        if (overlays[k].mod && !strncmp(overlays[k].name, head, sizeof head - 1)) title = overlays[k].path;
+    if (!title) return;
+    double t0 = now_s();
+    Packs ps = {0};
+    packs_open(&ps);
+    uint64_t tz = 0, fz = 0;
+    void *tin = plat_file_read(title, &tz), *fin = plat_file_read(romfs_mod_file(frame_name), &fz);
+    size_t tn = 0, fn = 0, n = 0, size = 0;
+    uint8_t *traw = tin ? pack_unpack(&ps, tin, (size_t)tz, &tn) : NULL, *fraw = fin ? pack_unpack(&ps, fin, (size_t)fz, &fn) : NULL;
+    packs_close(&ps);
+    free(tin), free(fin);
+    uint8_t *at, *out = NULL;
+    if (traw && fraw && layout_member(traw, tn, "timg/__Combined.bntx", &at, &size)) out = zgw_logo_icon(at, size, fraw, fn, &n);
+    free(traw), free(fraw);
+    size_t cap = ZSTD_compressBound(n);
+    void *z = out ? malloc(cap) : NULL;
+    size_t zn = z ? ZSTD_compress(z, cap, out, n, 3) : 0;
+    free(out);
+    if (!z || ZSTD_isError(zn)) {
+        free(z);
+        rt_log("RomFS: no logo made from %s; %s", title, keeps);
+        return;
+    }
+    if (!serve_generated(rel, NULL, z, zn, "layout", NULL, keeps)) return;
+    overlays[noverlay - 1].index = ADDED;
+    overlays[noverlay - 1].sized = 1;   // restbl_overlay gives it an entry, as an icon a mod adds
+    zgw_wheel_logo_ready();
+    rt_log("RomFS overlay: ZGW's logo for the ability wheel, %zu bytes from %s (%.0f ms)", n, title, (now_s() - t0) * 1000);
+}
+
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
 // (layout_overlay). Called before overlay_contest, which drops the losers.
 static int port_layout_loaded(void) {
@@ -2102,6 +2142,7 @@ static void overlay_init(void) {
     prompts_mod_serve();
     character_overlay();
     layout_overlay(port_layout, out[0], out[1], wide);
+    zgw_logo_overlay();
     // Before restbl_overlay: sky biomes grows Bootup's sky table, the larger Dream Home the save's list and the randomizer
     // the placement files, and restbl_overlay sizes them (Overlay.sized).
     scenery_overlay();
