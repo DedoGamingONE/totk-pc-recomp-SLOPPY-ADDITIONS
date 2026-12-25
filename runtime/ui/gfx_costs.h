@@ -105,6 +105,14 @@ static const char kGfxCostLensFlareStrength[] =
     "GPU cost: none (the same draws, brighter or fainter).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWet[] =
+    "GPU cost: low while it is wet, none while it is dry.";
+static const char kGfxCostWetParam[] =
+    "GPU cost: none (tunes the wet surfaces).";
+static const char kGfxCostWater[] =
+    "GPU cost: low, and only with water in view.";
+static const char kGfxCostWaterParam[] =
+    "GPU cost: none (picks the color).";
 static const char kGfxCostParticles[] =
     "GPU cost: none at 0, else tiny (~0.04 ms with all kinds on a fast GPU) — one draw per kind, at the game's resolution.";
 static const char kGfxCostRainWater[] =
@@ -298,6 +306,15 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LENS_FLARE", kGfxCostLensFlareStrength},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WET_SURFACES", kGfxCostWet},
+    {"TOTK_WET_PUDDLES", kGfxCostWetParam},
+    {"TOTK_WET_ALWAYS", kGfxCostWetParam},
+    {"TOTK_WATER_WAVES", kGfxCostWater},
+    {"TOTK_WATER_CLARITY", kGfxCostWater},
+    {"TOTK_WATER_TINT", kGfxCostWater},
+    {"TOTK_WATER_CAUSTICS", kGfxCostWater},
+    {"TOTK_WATER_RAIN", kGfxCostWater},
+    {"TOTK_WATER_TINT_COLOR", kGfxCostWaterParam},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
     {"TOTK_WORLD_LIGHT_BRIGHTNESS", kGfxCostWorldLightParam},

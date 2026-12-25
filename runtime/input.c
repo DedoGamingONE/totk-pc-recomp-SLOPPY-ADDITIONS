@@ -215,12 +215,16 @@ static void script_load(void) {
         } else if (!strcmp(name, "FLIGHT")) {   // the benchmark flight's start or stop (bench_flight.c)
             e.stick = 15, e.hold = 1;
             snprintf(e.text, sizeof e.text, "%s", name);
-        } else if (!strcmp(name, "SET")) {   // SET key=value: a setting, as TOTK_MENU_TEST_SET does by presented frame
-            char key[64], value[64];
-            if (sscanf(line + off, " %63[^= ]=%63s", key, value) != 2) { rt_log("input: script line %d: SET needs key=value", ln); continue; }
+        } else if (!strcmp(name, "SET")) {   // SET key=value or SET <setting> <value>: a live setting
+            char key[64], value[96];
+            if (sscanf(line + off, " %63[^= \t]=%95s", key, value) != 2 &&
+                sscanf(line + off, " %63s %95s", key, value) != 2) {
+                rt_log("input: script line %d: SET needs key=value or <setting> <value>", ln);
+                continue;
+            }
             for (char *k = key; *k; k++) *k = (char)toupper((unsigned char)*k);
             e.stick = 16, e.hold = 1;
-            snprintf(e.text, sizeof e.text, "SET %s=%s", key, value);
+            snprintf(e.text, sizeof e.text, "SET %s=%s", strncmp(key, "TOTK_", 5) ? key : key + 5, value);
         } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
