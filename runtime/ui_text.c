@@ -3,8 +3,7 @@
 // The software keyboard has every language; the menu has every game language except Portugal's Portuguese
 // (English, Russian, Brazilian Portuguese, Simplified Chinese, Traditional Chinese, German, French, Spanish, Italian,
 // Dutch, Japanese, Korean), and Vietnamese.
-// The twelve non-English arrays live in ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and
-// ui_text_langs_vi.c, with the macros every array shares in ui_text_langs.h.
+// The twelve non-English arrays live in ui_text_langs.c and ui_text_langs_*.c, two languages a file, with the macros every array shares in ui_text_langs.h.
 #include <ctype.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -184,7 +183,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
     [UI_MENU_CG_COPY_HDR] = "Copy SDR grading to HDR", [UI_MENU_CG_COPY_HDR_DESC] = "Copies compatible tone and color settings from the SDR profile into the HDR profile.",
-    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_LULU] = "Lulu Preset", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
+    [UI_MENU_CG_PRESET_DEFAULT] = "Game default", [UI_MENU_CG_PRESET_NEUTRAL] = "Neutral", [UI_MENU_CG_PRESET_PUNCHY] = "Punchy", [UI_MENU_CG_PRESET_FILMIC] = "Filmic", [UI_MENU_CG_PRESET_LULU] = "Lulu Preset", [UI_MENU_CG_PRESET_DAYDREAM] = "Nostalgic Daydream", [UI_MENU_CG_PRESET_CUSTOM] = "Custom",
     [UI_MENU_CG_CURVE] = "Tonemap curve",
     [UI_MENU_CG_CURVE_DESC] = "The curve that maps the scene's brightness to the screen (SDR). Game: the game's own. "
                               "Filmic: a film-like curve with gentler shadows and highlights. AgX: highlights fade "
@@ -409,7 +408,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_DITHER_OFF] = "Off", [UI_MENU_CG_DITHER_ORD] = "Ordered (Bayer)", [UI_MENU_CG_DITHER_TRI] = "Triangular",
     [UI_MENU_CG_SAVE_PRESET] = "Save user preset",
     [UI_MENU_CG_SAVE_PRESET_DESC] = "Saves the SDR and HDR grading settings as a new file in the color-presets folder "
-                                    "next to totk.ini, under the name shown. Saved preset below loads it back.",
+                                    "next to totk.ini, under the name shown. Color profile lists it from then on.",
     [UI_MENU_CAM_MODE] = "Fly / lock the view",
     [UI_MENU_CAM_MODE_DESC] = "Starts the free camera. After that it switches between Free fly, where you steer the camera, and "
                               "Lock view, where the camera stays and you play on. The view is kept each time.",
@@ -737,13 +736,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                "above); 0 turns it off. The 3D scene upscalers (Image quality) have their own sharpness.",
     [UI_MENU_COLOR] = "Color",
     [UI_MENU_COLOR_PRESET] = "Color profile",
-    [UI_MENU_COLOR_PRESET_DESC] = "Sets the grading sliders below for the profile in use (SDR, or HDR while HDR "
-                                  "output is on). Game default: the game's own look. Neutral: the game's color grade "
-                                  "off, a clean base for your own grading. Punchy: more contrast and color. Filmic: a "
-                                  "softer film curve that keeps the highlights. Lulu Preset (SDR) adds automatic color "
-                                  "correction, soft bloom and limited sharpening. It also enables FXAA and SMAA High. "
-                                  "Moving a slider makes the profile "
-                                  "Custom. Only the 3D scene changes; the HUD and this menu do not.",
+    [UI_MENU_COLOR_PRESET_DESC] = "Every color preset in one list: the game's own look, the built-in presets and the "
+                                  "files in the color-presets folder next to totk.ini, yours included. Picking one sets "
+                                  "the sliders below; moving a slider makes it Custom. Lulu Preset and Nostalgic "
+                                  "Daydream are for SDR, and Lulu Preset also turns on FXAA and SMAA High. Only the 3D "
+                                  "scene changes; the HUD and this menu do not.",
     [UI_MENU_COLOR_DEFAULT] = "Game's own", [UI_MENU_COLOR_VIVID] = "Vivid (OLED)", [UI_MENU_COLOR_CLARITY] = "Clarity",
     [UI_MENU_COLOR_CUSTOM] = "Custom",
     [UI_MENU_COLOR_BRIGHTNESS] = "Brightness", [UI_MENU_COLOR_BRIGHTNESS_DESC] = "Added to every color; 0 leaves it.",
@@ -3171,9 +3168,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_HOTKEY] = "Bypass grade hotkey",
     [UI_MENU_CG_BYPASS_HOTKEY_DESC] = "Opens the Keybinds tab, where a key or a gamepad button turns the grade off "
                                       "and on while you play, to compare.",
-    [UI_MENU_CG_USER_PRESET] = "Saved preset",
-    [UI_MENU_CG_USER_PRESET_DESC] = "Loads a preset saved with Save user preset, or put in the color-presets folder "
-                                    "next to totk.ini. A opens the list; pick one to load it.",
     [UI_MENU_CG_HDR_NOTE] = "In HDR the picture goes through the HDR tone mapper; the exposure "
                             "and white balance below apply before it.",
     [UI_MENU_CG_LUT_NONE] = "None",

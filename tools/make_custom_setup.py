@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_game  # noqa: E402
 import build_tkmerge  # noqa: E402
 import check_content  # noqa: E402
+import license_texts  # noqa: E402
 import pgo  # noqa: E402
 import release_manifest  # noqa: E402
 import runtime_abi  # noqa: E402
@@ -226,8 +227,8 @@ def sync_sources(out, online=False):
               lambda r: '__pycache__' in r or r.startswith('launcher/'))
     shutil.copy2(ROOT / 'totk.ini.example', out / 'totk.ini.example')
     shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', out / 'THIRD_PARTY_NOTICES.md')
-    import make_release   # noqa: PLC0415 - only this step needs it
-    shutil.copy2(ROOT / 'LICENSE', out / 'licenses' / make_release.PROJECT_LICENSE)   # a base from before it had none
+    license_texts.copy_texts(out / 'licenses', 'windows')   # the base may be from before some of these were there
+    license_texts.require_texts(out, 'windows')
     tkmerge_dir = ROOT / 'build' / 'tkmerge'
     missing = [name for name in ('totk_tkmerge.exe', 'totk_tkmerge.id') if not (tkmerge_dir / name).is_file()]
     if missing:

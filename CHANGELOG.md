@@ -89,6 +89,26 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mod merging with our own file code:** the part of Setup that merges TKMM mods reads and writes the game's archives, data
+  and messages with code written for this project. Mods merge as before, checked with ZGW on 1.2.1 and 1.4.3.
+- **Every color preset in one list, and a new one:** *Color profile* (*F1 › Graphics › Color*) now holds the built-in presets, the
+  eight looks from Setup and your own files from `color-presets`, where the files had a row of their own further down. A file
+  you put in the folder shows up without a restart, and the row keeps the name of the preset you picked. New among them is
+  **Nostalgic Daydream**, next to Lulu Preset, both for SDR.
+- **Gold, gems and stone on two outfits with Cel shading off:** the Gerudo outfit's gold trim looks like metal and its
+  rubies, blue drops and inlays like gems and polished stone, instead of cloth. On the Hylian set the belt buckles, the
+  glove hardware and the cape's clasp are metal, apart from the leather around them. Part of the recomp no-cel-shading
+  changes for ZGW's Zelda; Setup makes the new maps the next time it runs.
+- **ZGW chests on the map:** each ZGW chest you have opened gets a chest icon on the game's own map, on the layer it is on
+  (`map_zgw_chests`, off by default). Unopened chests stay hidden, and nothing goes into your save. Open the Companion's
+  map once with ZGW as its source to make the list. Asked for by Oompha.
+- **Fixed: a line on the ground where contact shadows stopped.** With DLSS or FSR below native, the grass above a level line
+  had no contact shadows when the camera pointed down toward the sun.
+  ([#376](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/376))
+- **Fixed: a glowing or dark outline behind the inventory.** With ambient occlusion on, the world behind the inventory got
+  darker the longer it stayed open, and Link's outline glowed in it.
+  ([#388](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/388))
+||||||| parent of e93ed00a (Merge mods with our own archive, data and message code)
 - **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
   flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
   framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
@@ -107,7 +127,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
   They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
 - **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
-  `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
+  `TotK-Recomp-LICENSE.txt`, on Windows and Linux. The license texts of the parts inside our tools and the Linux
+  AppImages were missing and are there too, and an update download now brings the folder along.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
   a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
   work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
