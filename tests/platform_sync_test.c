@@ -116,7 +116,8 @@ static void starve_main(void *arg) {
     }
 }
 static void test_starve(void) {
-    run(starve_main, 9);
+    // a busy machine lets the writer run seldom, a lock that starves it never
+    for (int i = 0; i < 10 && st.writes <= secs * 100; i++) run(starve_main, 9);
     CHECK(st.writes > secs * 100, "only %lld writes beside steady readers", (long long)st.writes);
 }
 

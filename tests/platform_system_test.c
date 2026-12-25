@@ -93,9 +93,11 @@ static int named_child(const char *how) {   // started by plat_run_self
     if (!strcmp(how, "late")) {   // writes the rest and ends while the reader is held up
         write_out("h", 1);
         plat_sleep_ms(30);
-        plat_file_write("held", "", 0);
+        char id[20];
+        plat_file_write("held.part", id, (size_t)snprintf(id, sizeof id, "%u", plat_process_id()));
+        plat_file_replace("held.part", "held");
         while (plat_file_exists("held")) plat_sleep_ms(1);
-        return write_out("ello", 4), 7;
+        return write_out("el", 2), write_out("lo", 2), 7;   // the read that waits takes the first only
     }
     if (!strcmp(how, "parent")) {   // leaves a child of its own that holds the pipe and writes into it
         char me[PLAT_PATH_MAX];
@@ -183,7 +185,8 @@ static int is_flood(const char *s, size_t n) {
     return !s[n];
 }
 static void self_main(void *arg) {
-    for (int k = (int)(intptr_t)arg; !stop; k++) {
+    int first = (int)(intptr_t)arg;
+    for (int k = first; !stop || k < first + 7; k++) {   // each kind at least once
         char out[2000];
         memset(out, '!', sizeof out);
         uint64_t t0 = plat_now_ns();
@@ -255,8 +258,11 @@ static void test_late(void) {
     HANDLE t = CreateThread(NULL, 0, (LPTHREAD_START_ROUTINE)(void *)late_main, (void *)&done, 0, &id);
     while (!plat_file_exists("held") && !plat_add32(&done, 0)) plat_sleep_ms(1);
     SuspendThread(t);   // it waits inside run_self
+    uint64_t size;
+    char *child = (char *)plat_file_read("held", &size);
     plat_file_delete("held");
-    plat_sleep_ms(300);
+    for (int i = 0; child && i < 3000 && plat_process_alive((uint32_t)atoi(child)); i++) plat_sleep_ms(1);
+    free(child);
     ResumeThread(t);
     WaitForSingleObject(t, INFINITE);
     CloseHandle(t);
@@ -299,8 +305,32 @@ static void child_main(void *arg) {
         plat_inc64(&progress);
     }
 }
+// A pipe that another part of the program is making for a child of its own at this moment, and which any new process would
+// get, must not reach ours: its reader would wait for its end as long as ours lives.
+static void test_others_pipe(void) {
+    char path[PLAT_PATH_MAX], b;
+    full_self(path, sizeof path);
+#ifdef _WIN32
+    HANDLE from, to;
+    DWORD n;
+    CreatePipe(&from, &to, &(SECURITY_ATTRIBUTES){.nLength = sizeof(SECURITY_ATTRIBUTES), .bInheritHandle = TRUE}, 0);
+    PlatChild *c = plat_child_start(path, "echo", NULL);
+    CloseHandle(to);
+    CHECK(c && !ReadFile(from, &b, 1, &n, NULL), "bytes from nowhere");   // hangs while the child has it
+    CloseHandle(from);
+#else
+    int ends[2];
+    CHECK(!pipe(ends), "no pipe");
+    PlatChild *c = plat_child_start(path, "echo", NULL);
+    close(ends[1]);
+    CHECK(c && read(ends[0], &b, 1) == 0, "bytes from nowhere");
+    close(ends[0]);
+#endif
+    plat_child_stop(c);
+}
 static void test_child(void) {
     uint32_t err = 0;
+    test_others_pipe();
     CHECK(!plat_child_start("no-such-program", NULL, &err) && err, "started nothing: %u", err);
     int before = open_things();
     crowd(child_main, GROUP);

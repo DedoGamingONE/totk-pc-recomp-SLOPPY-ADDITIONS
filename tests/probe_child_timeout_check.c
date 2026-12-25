@@ -6,10 +6,13 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
-#include "platform/win32.c"
+#include <windows.h>
 #else
-#include "platform/linux.c"
+#include <limits.h>
+#include <spawn.h>
+#include <unistd.h>
 #endif
+#include "platform/platform.h"
 
 #define CHILD_MODE "FIXTURE_CHILD_MODE"
 static int checks, failures;

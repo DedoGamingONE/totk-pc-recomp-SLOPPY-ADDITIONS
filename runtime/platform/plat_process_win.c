@@ -273,10 +273,9 @@ static void collect(HANDLE process, HANDLE pipe, uint64_t deadline, char *out, s
             if (!GetOverlappedResult(pipe, &o, &got, TRUE)) got = 0;
             if (room > have) have += got;
         }
-        if (over) {
-            if (left == MAXDWORD && (!open || !PeekNamedPipe(pipe, NULL, 0, NULL, &left, NULL))) left = 0;
-            else if (left != MAXDWORD) left = got && got < left ? left - got : 0;
-        }
+        if (over && left == MAXDWORD) {   // its end was seen just now: count what else is there
+            if (!open || !PeekNamedPipe(pipe, NULL, 0, NULL, &left, NULL)) left = 0;
+        } else if (over) left = got && got < left ? left - got : 0;
     }
     if (room) out[have] = 0;
     close_handle(o.hEvent);

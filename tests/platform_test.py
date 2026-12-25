@@ -17,26 +17,15 @@ import sys
 import tempfile
 
 import platform_faults
+import platform_layer
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYER = ROOT / 'runtime/platform'
 WIN = os.name == 'nt'
-LIBS = (['-lbcrypt', '-lpsapi', '-luser32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-ladvapi32'] if WIN
-        else ['-lpthread', '-ldl', '-lm'])
-# What the Linux files call outside the layer: SDL's clipboard and the settings.
-STUB = 'int SDL_SetClipboardText(const char *t) { return t != 0; }\nint cfg_bool(const char *n) { return n != 0; }\n'
-STUB_H = 'int SDL_SetClipboardText(const char *text);\n'
-
-
-def layer_sources(folder):
-    """The layer's sources of this system in folder."""
-    other = ('_linux', 'linux') if WIN else ('_win', 'win32')
-    return sorted(p for p in folder.glob('*.c') if not p.stem.endswith(other))
 
 
 def compiler(args, layer, out):
-    return [args.cc, *shlex.split(args.cflags), '-O2', '-march=x86-64-v3', '-Wall', '-I', str(layer.parent), '-I', str(layer),
-            '-I', str(ROOT / 'runtime'), '-I', str(out), *(['-D_WIN32_WINNT=0x0A00'] if WIN else [])]
+    return [args.cc, *shlex.split(args.cflags), '-Wall', *platform_layer.flags(out, layer)]
 
 
 def call(cmd, what):
@@ -47,19 +36,16 @@ def call(cmd, what):
 
 def compile_all(args, layer, files, out):
     """{source stem: object} of files, compiled against the headers in layer."""
-    out.mkdir(exist_ok=True)
-    (out / 'SDL3').mkdir(exist_ok=True)
-    (out / 'SDL3/SDL_clipboard.h').write_text(STUB_H, encoding='utf-8')
-    (out / 'stub.c').write_text('' if WIN else STUB, encoding='utf-8')
+    command = compiler(args, layer, out)
     objects = {p.stem: out / (p.stem + '.o') for p in files}
     with ThreadPoolExecutor(min(args.jobs, 6)) as pool:
-        list(pool.map(lambda p: call([*compiler(args, layer, out), '-c', str(p), '-o', str(objects[p.stem])], p.name), files))
+        list(pool.map(lambda p: call([*command, '-c', str(p), '-o', str(objects[p.stem])], p.name), files))
     return objects
 
 
 def link(args, name, objects, out):
     exe = out / (name + ('.exe' if WIN else ''))
-    call([args.cc, *shlex.split(args.cflags), *map(str, objects.values()), '-o', str(exe), *LIBS], name)
+    call([args.cc, *shlex.split(args.cflags), *map(str, objects.values()), '-o', str(exe), *platform_layer.LIBS], name)
     return exe
 
 
@@ -87,7 +73,7 @@ def planted(args, top, objects, i, name, fault):
         return False, f'{name}: fault "{what}" fits {text.count(old)} places in {file}, not 1'
     path.write_text(text.replace(old, new), encoding='utf-8')
     # only what the fault touches is compiled again
-    files = [path] if path.suffix == '.c' else [*layer_sources(folder / 'platform'), test_source(name)]
+    files = [path] if path.suffix == '.c' else [*platform_layer.sources(folder / 'platform'), test_source(name)]
     changed = compile_all(args, folder / 'platform', files, folder)
     own = {k: v for k, v in objects.items() if not k.endswith('_test') or k == test_source(name).stem}
     exe = link(args, name, {**own, **changed}, folder)
@@ -114,15 +100,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix='totk-platform-', ignore_cleanup_errors=True) as tmp:
         top = Path(tmp)
         out = top / 'base'
-        out.mkdir()
-        (out / 'stub.c').write_text('', encoding='utf-8')
-        objects = compile_all(args, LAYER, [*layer_sources(LAYER), out / 'stub.c', *map(test_source, names)], out)
+        objects = compile_all(args, LAYER, [*platform_layer.sources(LAYER), out / 'stub.c', *map(test_source, names)], out)
         for name in names:   # one at a time: they load every processor
             exe = link(args, name, {k: v for k, v in objects.items() if not k.endswith('_test') or k == test_source(name).stem}, out)
-            got, out = run(exe, args.secs)
+            got, said = run(exe, args.secs)
             print(f'{name}: {got}', flush=True)
             if got != 'ok':
-                print(out)
+                print(said)
                 bad += 1
         if not args.no_faults:
             system = 'win' if WIN else 'linux'

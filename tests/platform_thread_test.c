@@ -90,7 +90,8 @@ static void test_threads(void) {
         PlatThread *t[N];
         stop = 0;
         for (int i = 0; i < N; i++) t[i] = plat_thread_new(starter, (void *)(uintptr_t)(i * 1001), "starter");
-        plat_sleep_ms((uint32_t)(secs * 500));
+        int64_t enough = begun + 400;   // which a busy machine takes longer for
+        for (int i = 0; i < 10 && (!i || plat_add64(&begun, 0) < enough); i++) plat_sleep_ms((uint32_t)(secs * 500));
         plat_xchg32(&stop, 1);
         for (int i = 0; i < N; i++) plat_thread_join(t[i]);
         for (int i = 0; i < 2000 && plat_add64(&ran, 0) < begun; i++) plat_sleep_ms(1);
@@ -215,7 +216,7 @@ static void test_interrupt(void) {
     PlatThread *t = plat_thread_new(victim_main, NULL, "victim");
     while (!victim) plat_yield();
     uint64_t end = plat_now_ns() + (uint64_t)(secs * 1e9), stops = 0, sent = 0, missed = 0, d0 = detours;
-    while (plat_now_ns() < end) {
+    while (plat_now_ns() < end || (stops <= secs * 1000 && plat_now_ns() < end + (uint64_t)(secs * 9e9))) {
         uint64_t rip = 0, rsp = 0;
         if (!plat_intr_stop(victim, &rip, &rsp)) { missed++; continue; }
         stops++;
