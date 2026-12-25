@@ -42,44 +42,6 @@
 #include "cfg.h"
 #include "plat_linux.h"
 
-// The write-watch ABI of Linux 6.7 (uapi linux/fs.h and linux/userfaultfd.h), for headers older than it: the release
-// builds against the Steam Runtime's 5.10 headers and runs on newer kernels. The kernel refuses what it lacks at run time.
-#ifndef PAGEMAP_SCAN
-struct page_region {
-    __u64 start;
-    __u64 end;
-    __u64 categories;
-};
-struct pm_scan_arg {
-    __u64 size;
-    __u64 flags;
-    __u64 start;
-    __u64 end;
-    __u64 walk_end;
-    __u64 vec;
-    __u64 vec_len;
-    __u64 max_pages;
-    __u64 category_inverted;
-    __u64 category_mask;
-    __u64 category_anyof_mask;
-    __u64 return_mask;
-};
-#define PAGEMAP_SCAN _IOWR('f', 16, struct pm_scan_arg)
-#define PAGE_IS_WRITTEN (1 << 1)
-#define PAGE_IS_PRESENT (1 << 3)
-#define PAGE_IS_SWAPPED (1 << 4)
-#define PAGE_IS_PFNZERO (1 << 5)
-#define PM_SCAN_WP_MATCHING (1 << 0)
-#define PM_SCAN_CHECK_WPASYNC (1 << 1)
-#endif
-#ifndef UFFD_FEATURE_WP_ASYNC
-#define UFFD_FEATURE_WP_UNPOPULATED (1 << 13)
-#define UFFD_FEATURE_WP_ASYNC (1 << 15)
-#endif
-#ifndef UFFD_USER_MODE_ONLY
-#define UFFD_USER_MODE_ONLY 1
-#endif
-
 extern char **environ;
 
 // ---- files
@@ -278,199 +240,6 @@ int plat_file_list(const char *dir, const char *ext, int (*cb)(const char *name,
     return 1;
 }
 
-// ---- virtual memory. Reservations are PROT_NONE MAP_NORESERVE mappings; commit is mprotect read-write, decommit
-// MADV_DONTNEED (private anonymous pages read zero afterwards) and PROT_NONE. Linux keeps no committed/reserved
-// distinction, so a byte per guest page records it (pstate, mapped lazily: only the pages touched cost memory).
-//
-// Write watch: a userfaultfd in asynchronous write-protect mode (Linux 6.7) over the watched reservations. The kernel
-// clears a page's protection on the first write without a round trip to us, and PAGEMAP_SCAN lists the pages whose
-// protection was cleared and protects them again. Without it (an older kernel), plat_mem_written reports the ranges as
-// untracked and the back end uploads them in full.
-
-#define PG 4096ull
-#define PS_LIMIT (1ull << 39)
-enum { PS_FREE, PS_RESERVED, PS_NONE, PS_READ, PS_RW };   // PS_NONE.. are committed: PLAT_PROT_* + PS_NONE
-static uint8_t *pstate;
-static int ww_fd = -1, pm_fd = -1;   // userfaultfd and /proc/self/pagemap; -1 when write watch is unavailable
-static PlatMutex vm_lock = PLAT_MUTEX_INIT;
-
-static void ps_set(uint64_t addr, uint64_t n, uint8_t v) {
-    if (addr < PS_LIMIT) memset(pstate + addr / PG, v, (size_t)((n + PG - 1) / PG));
-}
-
-static void ww_open(void) {
-    int fd = (int)syscall(SYS_userfaultfd, O_CLOEXEC | O_NONBLOCK | UFFD_USER_MODE_ONLY);
-    struct uffdio_api api = {.api = UFFD_API,
-                             .features = UFFD_FEATURE_WP_ASYNC | UFFD_FEATURE_WP_UNPOPULATED};
-    if (fd < 0 || ioctl(fd, UFFDIO_API, &api)) {
-        fprintf(stderr, "platform: no asynchronous userfaultfd write protection (%s): written memory is not tracked\n",
-                strerror(errno));
-        if (fd >= 0) close(fd);
-        return;
-    }
-    pm_fd = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
-    if (pm_fd < 0) {
-        close(fd);
-        return;
-    }
-    ww_fd = fd;
-}
-
-int plat_mem_reserve(uint64_t addr, uint64_t n, int watch) {
-    plat_mutex_lock(&vm_lock);
-    if (!pstate) {
-        void *p = mmap(NULL, PS_LIMIT / PG, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-        pstate = p == MAP_FAILED ? NULL : p;
-    }
-    if (watch && ww_fd < 0 && pm_fd < 0) ww_open();
-    void *p = pstate && addr + n <= PS_LIMIT
-                  ? mmap((void *)(uintptr_t)addr, n, PROT_NONE,
-                         MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0)
-                  : MAP_FAILED;
-    int ok = p == (void *)(uintptr_t)addr;
-    if (p != MAP_FAILED && !ok) munmap(p, n);   // a kernel without MAP_FIXED_NOREPLACE put it elsewhere
-    if (ok) {
-        ps_set(addr, n, PS_RESERVED);
-        // Transparent huge pages would populate (and count as written) 2 MiB at the first write of one page; writes are
-        // tracked per 4 KiB page, as on Windows.
-        if (watch) madvise(p, n, MADV_NOHUGEPAGE);
-        struct uffdio_register reg = {.range = {addr, n}, .mode = UFFDIO_REGISTER_MODE_WP};
-        if (watch && ww_fd >= 0 && ioctl(ww_fd, UFFDIO_REGISTER, &reg))
-            fprintf(stderr, "platform: write watch over %#llx+%#llx failed (%s)\n", (unsigned long long)addr,
-                    (unsigned long long)n, strerror(errno));
-    }
-    plat_mutex_unlock(&vm_lock);
-    return ok;
-}
-
-void *plat_mem_alloc(size_t n) {
-    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-    return p == MAP_FAILED ? NULL : p;
-}
-
-int plat_mem_commit(uint64_t addr, size_t n) {
-    if (mprotect((void *)(uintptr_t)addr, n, PROT_READ | PROT_WRITE)) return 0;
-    ps_set(addr, n, PS_RW);
-    return 1;
-}
-
-int plat_mem_decommit(uint64_t addr, uint64_t n) {
-    if (madvise((void *)(uintptr_t)addr, n, MADV_DONTNEED) || mprotect((void *)(uintptr_t)addr, n, PROT_NONE)) return 0;
-    ps_set(addr, n, PS_RESERVED);
-    return 1;
-}
-
-int plat_mem_protect(uint64_t addr, uint64_t n, int prot) {
-    int p = prot == PLAT_PROT_RW ? PROT_READ | PROT_WRITE : prot == PLAT_PROT_READ ? PROT_READ : PROT_NONE;
-    if (mprotect((void *)(uintptr_t)addr, n, p)) return 0;
-    ps_set(addr, n, (uint8_t)(PS_NONE + prot));
-    return 1;
-}
-
-int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) {
-    if (!pstate || addr >= PS_LIMIT) {
-        *end = limit;
-        return PLAT_MEM_FREE;
-    }
-    uint64_t lim = limit < PS_LIMIT ? limit : PS_LIMIT, i = addr / PG;
-    uint8_t v = pstate[i];
-    while ((i + 1) * PG < lim && pstate[i + 1] == v) i++;
-    *end = (i + 1) * PG < lim ? (i + 1) * PG : lim;
-    return v == PS_FREE ? PLAT_MEM_FREE : v == PS_RESERVED ? PLAT_MEM_RESERVED : v - PS_NONE;
-}
-
-uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset) {
-    if (!max || !n) return 0;
-    if (ww_fd < 0) return UINT64_MAX;
-    struct page_region r[256];
-    uint64_t got = 0;
-    for (uint64_t at = addr, end = addr + n; at < end && got < max;) {
-        // Written means: write-protection cleared, on a populated page (present or swapped out) that is not the shared
-        // zero page. A page never touched since its commit has no protection marker either and counts as written to
-        // the kernel; a read maps the zero page there. Neither is a write, as on Windows.
-        struct pm_scan_arg arg = {.size = sizeof arg,
-                                  .flags = reset ? PM_SCAN_WP_MATCHING | PM_SCAN_CHECK_WPASYNC : 0,
-                                  .start = at, .end = end, .vec = (uint64_t)(uintptr_t)r, .vec_len = 256,
-                                  .max_pages = max - got,
-                                  .category_inverted = PAGE_IS_PFNZERO,
-                                  .category_mask = PAGE_IS_WRITTEN | PAGE_IS_PFNZERO,
-                                  .category_anyof_mask = PAGE_IS_PRESENT | PAGE_IS_SWAPPED,
-                                  .return_mask = PAGE_IS_WRITTEN};
-        long k = ioctl(pm_fd, PAGEMAP_SCAN, &arg);
-        if (k < 0) return UINT64_MAX;
-        for (long i = 0; i < k; i++)
-            for (uint64_t p = r[i].start; p < r[i].end && got < max; p += PG) pages[got++] = p;
-        if (arg.walk_end <= at) break;
-        at = arg.walk_end;
-    }
-    return got;
-}
-
-// One handler for the synchronous faults. A SIGSEGV whose page-fault error code has the write bit set goes to the
-// write-fault hook first (memory.c thaws a frozen region); any other fault, in this executable or in a library (Mesa,
-// SDL), then goes to the crash hook (main.c), which reports it and ends the process. Without a crash hook the fault
-// gets the default action. Runs on the thread's signal stack.
-static int (*fault_hook)(uint64_t addr);
-static void (*crash_fn)(const PlatCrash *c);
-
-static void fault_handler(int sig, siginfo_t *si, void *uc) {
-    ucontext_t *u = uc;
-    long err = u->uc_mcontext.gregs[REG_ERR];
-    if (sig == SIGSEGV && fault_hook && (err & 2) && fault_hook((uint64_t)(uintptr_t)si->si_addr)) return;
-    uintptr_t rip = (uintptr_t)u->uc_mcontext.gregs[REG_RIP];
-    Dl_info at, self;
-    if (crash_fn) {
-        int found = dladdr((void *)rip, &at) && at.dli_fname;
-        PlatCrash c = {sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
-                       : sig == SIGILL ? "illegal instruction" : "arithmetic exception",
-                       (uint32_t)sig, rip, found ? rip - (uintptr_t)at.dli_fbase : rip, -1, 0};
-        if (!found) {
-            c.module = "";
-        } else if (!dladdr((void *)plat_crash_hook, &self) || at.dli_fbase != self.dli_fbase) {
-            const char *n = strrchr(at.dli_fname, '/');
-            c.module = n ? n + 1 : at.dli_fname;
-        }
-        if (sig == SIGSEGV || sig == SIGBUS)
-            c.access = (err & 16) ? 8 : (err & 2) ? 1 : 0, c.addr = (uint64_t)(uintptr_t)si->si_addr;
-        static const int gr[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
-                                   REG_R8,  REG_R9,  REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
-        for (int i = 0; i < 16; i++) c.gpr[i] = (uint64_t)u->uc_mcontext.gregs[gr[i]];
-        c.has_regs = 1;
-        crash_fn(&c);
-    }
-    signal(sig, SIG_DFL);   // returns into the faulting instruction, which faults again with the default action
-}
-
-static void fault_install(void) {
-    static int done;
-    if (done) return;
-    done = 1;
-    plat_linux_signal_stack();
-    struct sigaction sa = {.sa_sigaction = fault_handler, .sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER};
-    sigemptyset(&sa.sa_mask);
-    sigaction(SIGSEGV, &sa, NULL);
-    sigaction(SIGBUS, &sa, NULL);
-    sigaction(SIGILL, &sa, NULL);
-    sigaction(SIGFPE, &sa, NULL);
-}
-
-void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
-    fault_hook = fn;
-    fault_install();
-}
-
-void plat_mem_fault_reads(int on) { (void)on; }
-
-void plat_crash_hook(void (*fn)(const PlatCrash *c)) {
-    crash_fn = fn;
-    fault_install();
-}
-
-uintptr_t plat_code_start(uintptr_t pc) {
-    (void)pc;   // dladdr knows exported symbols only, which would name the wrong function
-    return 0;
-}
-
 void plat_reexec(void) {
     static char args[16384];
     char *argv[256];
@@ -488,10 +257,6 @@ void plat_reexec(void) {
     _exit(70);
 }
 
-int plat_mem_read(uint64_t addr, void *out, size_t n) {
-    struct iovec local = {out, n}, remote = {(void *)(uintptr_t)addr, n};
-    return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == (ssize_t)n;
-}
 
 // Not known before the SDL window exists; the Steam Deck has its own profile (cfg.c)
 int plat_screen_size(int *w, int *h) {
@@ -499,20 +264,8 @@ int plat_screen_size(int *w, int *h) {
     return 0;
 }
 
-int plat_mem_readable(uint64_t addr, uint64_t n) {
-    uint8_t b;
-    uint64_t end = addr + (n ? n : 1);
-    for (uint64_t a = addr; a < end; a = (a | 4095) + 1)
-        if (!plat_mem_read(a, &b, 1)) return 0;
-    return 1;
-}
 
-void *plat_aligned_alloc(size_t size, size_t align) {
-    void *p = NULL;
-    return posix_memalign(&p, align < sizeof(void *) ? sizeof(void *) : align, size) ? NULL : p;
-}
 
-void plat_aligned_free(void *p) { free(p); }
 
 // A PlatFile is the descriptor + 1, so descriptor 0 is not NULL.
 PlatFile *plat_file_open(const char *path) {
@@ -1349,83 +1102,6 @@ void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb) {
     if (plat_linux_read_number(path, &v)) *load_pct = (float)v;
     snprintf(path, sizeof path, "%s/mem_info_vram_used", l->gpu);
     if (plat_linux_read_number(path, &v)) *vram_used_mb = (float)(v >> 20);
-}
-
-void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
-    *used_mb = *total_mb = *proc_mb = -1;
-    FILE *f = fopen("/proc/meminfo", "r");
-    if (f) {
-        char line[128];
-        unsigned long long total = 0, avail = 0, k;
-        while (fgets(line, sizeof line, f)) {
-            if (sscanf(line, "MemTotal: %llu kB", &k) == 1) total = k;
-            else if (sscanf(line, "MemAvailable: %llu kB", &k) == 1) avail = k;
-        }
-        fclose(f);
-        if (total) *total_mb = (float)(total >> 10), *used_mb = (float)((total - avail) >> 10);
-    }
-    f = fopen("/proc/self/statm", "r");
-    unsigned long long size, resident;
-    if (f && fscanf(f, "%llu %llu", &size, &resident) == 2) *proc_mb = (float)(resident * (uint64_t)sysconf(_SC_PAGESIZE) >> 20);
-    if (f) fclose(f);
-}
-
-void plat_process_memory(uint64_t *resident, uint64_t *private_bytes) {
-    *resident = *private_bytes = 0;
-    FILE *f = fopen("/proc/self/status", "r");
-    if (!f) return;
-    char line[128];
-    unsigned long long k;
-    while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "VmRSS: %llu kB", &k) == 1) *resident = (uint64_t)k << 10;
-        else if (sscanf(line, "RssAnon: %llu kB", &k) == 1) *private_bytes = (uint64_t)k << 10;
-    }
-    fclose(f);
-}
-
-// Linux overcommits by default, so CommitLimit binds only with vm.overcommit_memory = 2; Committed_AS is what the
-// system has promised. The process's share is its resident anonymous memory, the nearest to Windows' private bytes.
-void plat_commit_info(double *proc_mb, double *used_mb, double *limit_mb) {
-    *proc_mb = *used_mb = *limit_mb = -1;
-    char line[128];
-    unsigned long long k;
-    FILE *f = fopen("/proc/meminfo", "r");
-    if (f) {
-        while (fgets(line, sizeof line, f)) {
-            if (sscanf(line, "CommitLimit: %llu kB", &k) == 1) *limit_mb = (double)(k >> 10);
-            else if (sscanf(line, "Committed_AS: %llu kB", &k) == 1) *used_mb = (double)(k >> 10);
-        }
-        fclose(f);
-    }
-    uint64_t resident, private_bytes;
-    plat_process_memory(&resident, &private_bytes);
-    if (private_bytes) *proc_mb = (double)(private_bytes >> 20);
-}
-
-void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room) {
-    *commit_room = *phys_room = UINT64_MAX;
-    char line[128];
-    unsigned long long k;
-    FILE *f = fopen("/proc/meminfo", "r");
-    if (!f) return;
-    while (fgets(line, sizeof line, f))
-        if (sscanf(line, "MemAvailable: %llu kB", &k) == 1) *phys_room = (uint64_t)k << 10;
-    fclose(f);
-}
-
-void plat_mem_start_room(uint64_t *room, uint64_t *ram) {
-    *room = *ram = UINT64_MAX;
-    char line[128];
-    unsigned long long k, swap = 0;
-    FILE *f = fopen("/proc/meminfo", "r");
-    if (!f) return;
-    while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "MemTotal: %llu kB", &k) == 1) *ram = (uint64_t)k << 10;
-        else if (sscanf(line, "MemAvailable: %llu kB", &k) == 1) *room = (uint64_t)k << 10;
-        else if (sscanf(line, "SwapFree: %llu kB", &k) == 1) swap = k;
-    }
-    if (*room != UINT64_MAX) *room += (uint64_t)swap << 10;
-    fclose(f);
 }
 
 // ---- child processes

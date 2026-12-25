@@ -19,6 +19,7 @@ static void let_go(PlatThread *t) {
 
 static DWORD WINAPI thread_run(void *p) {
     PlatThread *t = p;
+    plat_win_stack_guarantee();
     t->fn(t->arg);
     plat_win_file_thread_end();
     plat_win_time_thread_end();

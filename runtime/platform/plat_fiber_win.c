@@ -26,6 +26,7 @@ void plat_fiber_unself(void) {
 
 static void WINAPI fiber_run(void *p) {
     PlatFiber *f = p;
+    plat_win_stack_guarantee();
     f->fn(f->arg);
 }
 
