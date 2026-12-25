@@ -89,6 +89,28 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+## 1.9.1 — 2026-12-25
+
+In short: Setup works on Linux again, and updates from inside the game no longer get stuck.
+
+Highlights:
+
+- **Linux:** Setup finishes again. 1.9.0 stopped at its last step with "link failed" on every Linux PC.
+- **In-game updates:** a leftover folder that Windows will not delete no longer blocks them.
+- **Clearer reports:** when an update does fail, `logs/update-fail.log` names the file and the reason.
+- **ZGW's Zelda with Cel shading off:** one navel in the right place instead of two marks.
+- **Checks:** a Linux package with this fault can no longer be built.
+
+- **Setup finishes on Linux again:** 1.9.0 stopped at its last step on every Linux PC with "link failed" and
+  "undefined symbol: plat_mem_read_stats". Run the 1.9.1 AppImage over the same folder; saves and settings stay.
+- **In-game updates no longer get stuck on a leftover folder:** the update stopped with "setup is in use" every time when
+  Windows would not delete what an earlier update left behind. Read-only files are now deleted, anything else that
+  is stuck is left aside while the update goes on, and `logs/update-fail.log` names the file and Windows' reason. An
+  update that is stuck now needs one full Setup of 1.9.1.
+- **Zelda's navel sits in its hollow with Cel shading off:** ZGW draws it as a grey dot over a pale patch, a little below
+  the hollow in her body's shape, so smooth lighting showed two marks. The recomp no-cel-shading changes for ZGW's Zelda now
+  shade the hollow itself, on all 18 skin tones. Her original model is the ZGW team's work.
+
 ## 1.9.0 — 2026-12-25
 
 In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.
