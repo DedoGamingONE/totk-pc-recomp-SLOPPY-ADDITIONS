@@ -160,7 +160,7 @@ def set_cgp_scan():
 # keeps the names equal between the training build and a build from another tree (a worktree, an install).
 PGO_NAMES = ['-mllvm', '-static-func-full-module-prefix=false']
 # The profile makes LLVM optimise code that never ran for size (pgso). In a function whose every instruction can be
-# entered (recomp/gen.py function, all_labels: a switch over thousands of cases) that keeps the register allocator busy
+# entered (recomp/emit.py, a br with unknown targets: a switch over thousands of cases) that keeps the register allocator busy
 # for minutes: main_0050 of 1.4.3 took 540 s and takes 19 s without it, main_0101 149 s and 16 s. The chunks with at
 # least PGSO_ENTRIES such instructions compile without it; everything else the profile does stays on.
 NO_PGSO = '-mllvm -pgso=false'
@@ -1329,6 +1329,8 @@ def main():
                     help='compile the generated code with RT_FPNATIVE: skip FP result checks for IEEE add/sub/mul/div/'
                          'sqrt/madd/abd (runtime/simd_fp.h); on by default, --no-fpnative keeps the exact checks for '
                          'A/B builds')
+    ap.add_argument('--online', action='store_true',
+                    help='a build for testing online co-op (runtime/cfg.h RT_ONLINE); without it no setting turns it on')
     ap.add_argument('--expected', type=Path,
                     help='expected hashes (default tools/data/expected-<display version>.json)')
     ap.add_argument('--portable', action='store_true',
@@ -1337,6 +1339,8 @@ def main():
     args = ap.parse_args()
     set_cpu(args.cpu)
     set_lifted_abi(args.lifted_abi)
+    if args.online:
+        RT_FLAGS.append('-DRT_ONLINE=1')
     if args.portable:
         global PORTABLE
         PORTABLE = True

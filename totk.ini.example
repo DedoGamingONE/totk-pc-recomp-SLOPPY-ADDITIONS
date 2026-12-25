@@ -430,7 +430,8 @@
 # color_contrast = 100               # legacy: migrated to color_sdr_contrast
 # color_saturation = 100             # legacy: migrated to color_sdr_saturation
 # color_gamma = 1.0                  # legacy: migrated to color_sdr_gamma
-# color_preset = default             # Last selected profile. Choose Lulu Preset in the SDR menu to apply it.
+# color_preset = default             # Last selected color profile: default, neutral, punchy, filmic, lulu, daydream,
+                                     # custom or a file of color-presets/ (Name.ini). Pick it in the menu to apply it.
 # color_bypass = 0
 # Key or mouse button that toggles color_bypass live (A/B compare against vanilla without opening the menu): a key name
 # of the bind_ lines below, or none; while it is set it presses no button. Set on the Keybinds tab by pressing the key.
