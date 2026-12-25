@@ -1255,7 +1255,6 @@ static int state_op(VkExec *ex, uint32_t op, const void *a) {
 // record at DLSS's point, is an earlier record.
 static uint32_t job_turn;
 static void chunks_wait(int k);
-static void scan_chunks_wait(int k);
 // gfx_replay_job_stats: records whose position held another op, planned ops reached at an earlier position, records a
 // chunk left unrun
 static uint64_t job_wrong_op, job_repeat, job_unrun;
@@ -1263,16 +1262,20 @@ static uint64_t job_wrong_op, job_repeat, job_unrun;
 static void run_job(VkExec *ex) {
     uint32_t turn = ex->job_i;
     VkExecJob j = ex->jobs[ex->job_i++];
-    if (j.kind == VK_JOB_DLSS) chunks_wait(j.chunk);
+    int alias_reset = j.kind == VK_JOB_COLOR_ALIAS_RESET;
+    if (j.kind == VK_JOB_DLSS || alias_reset) chunks_wait(j.chunk);
     while (__atomic_load_n(&job_turn, __ATOMIC_ACQUIRE) != turn) plat_yield();
     vk_exec_pass_end(ex);
     // The hook that planned it records it; with revive, once its targets are resolved from their texture records (a
-    // lighting target without an image leaves the frame without the contact shadows' march, vk_contact_exec).
+    // lighting target without an image leaves the frame without the contact shadows' march, vk_contact_exec). The alias
+    // reset has no targets and does not replace bound state, so it bypasses revive and the dirty-state reset.
     const VkFxHook *k = &vk_fx_hooks[j.hook];
-    if (!k->revive || vk_fx_revive(&j)) k->exec(ex, &j);
+    if (alias_reset || !k->revive || vk_fx_revive(&j)) k->exec(ex, &j);
+    if (!alias_reset) {
+        ex->dirty = VK_EXEC_DIRTY_ALL;
+        vk_exec_draw_new_cb(ex);
+    }
     __atomic_store_n(&job_turn, turn + 1, __ATOMIC_RELEASE);
-    ex->dirty = VK_EXEC_DIRTY_ALL;
-    vk_exec_draw_new_cb(ex);
 }
 
 // Replays from h to OP_END; 1 when it stopped at stop instead, an op at depth 0 (a chunk's end, record_chunks).
@@ -1393,7 +1396,6 @@ typedef struct {
     VkExec *by;                          // the context that recorded it
     uint64_t ns, start;                  // its recording time, and when it began after SC.t0
     int draws;                           // draws and dispatches in it
-    uint32_t hold_why;                   // retained HOLD_* reasons for the colour fence
     volatile int32_t done;
 } Chunk;
 
@@ -1431,7 +1433,8 @@ static struct {
                                          // ones after them wait until they are done
     int per, open, in_chunk;             // scan: draws for this chunk, a pass of the replay may be open, draws in it
     int scan_active, color_pending;       // chunked colour-grade transition fence
-    int sub;                             // chunks submitted
+    int color_alias_live;                 // scan: an alias reset is still needed this frame
+    int sub;                              // chunks submitted
     uint64_t t0;                         // the submission's start
     // TOTK_TRACE=perf, per chunked submission: the scan, the first and the last chunk submitted after t0, the chunks'
     // recording summed and the longest
@@ -1546,7 +1549,6 @@ static void chunks_publish(int final) {
 static void scan_hold(int why) {
     if (SC.nch <= 0 || SC.nch > 64) return;
     int k = SC.nch - 1;
-    SC.ch[k].hold_why |= 1u << why;
     if (SC.holds >> k & 1) return;
     SC.holds |= 1ull << k;
     SC.held[why]++;
@@ -1631,7 +1633,6 @@ static void chunk_record(Rec *r, int k) {
     uint64_t t0 = kern_now_ns();
     VkExec *ex = &r->ex;
     Chunk *c = &SC.ch[k];
-    if (c->hold_why & (1u << HOLD_COLOR)) chunks_wait(k);
     c->start = t0 - SC.t0;
     const Chunk *next = k + 1 < __atomic_load_n(&SC.nch, __ATOMIC_ACQUIRE) ? &SC.ch[k + 1] : NULL;
     ex->cb = rec_cb(r, RP.fence);
@@ -1759,14 +1760,13 @@ static void chunk_start(const VkExec *s, int hi, const op_hdr *h) {
     Chunk *c = &SC.ch[SC.nch];
     c->hi = hi, c->op = h, c->upd_n = SC.nupd, c->cond_i = SC.ncond, c->job_i = SC.njobs, c->drop_n = SC.drop_n, c->pos = s->pos;
     c->wpos_i = SC.nwpos;
-    c->done = 0, c->cb = VK_NULL_HANDLE, c->by = NULL, c->hold_why = 0;
+    c->done = 0, c->cb = VK_NULL_HANDLE, c->by = NULL;
     copy_state(&c->st, s);
     if (SC.nch) SC.ch[SC.nch - 1].job_end = SC.njobs, SC.ch[SC.nch - 1].wpos_end = SC.nwpos, SC.ch[SC.nch - 1].draws = SC.in_chunk;
     SC.in_chunk = 0;
     __atomic_store_n(&SC.nch, SC.nch + 1, __ATOMIC_RELEASE);
     if (SC.color_pending) scan_hold(HOLD_COLOR);
     if (SC.nch > 1) chunks_publish(0);
-    if (SC.color_pending) scan_chunks_wait(SC.nch - 1);
     if (SC.nch == 2) SC.per *= 4;   // the first chunk was a quarter
     chunks_submit(0);
 }
@@ -1779,28 +1779,27 @@ static void chunks_wait(int k) {
     plat_mutex_unlock(&RP.m);
 }
 
-static void scan_chunks_wait(int k) {
-    // Publication is prep- and hold-gated. Republish as each predecessor finishes; sleeping after one publish can
-    // strand the next chunk behind a hold while the scan waits for it.
-    while (__atomic_load_n(&RP.prep_left, __ATOMIC_ACQUIRE)) {
-        chunks_publish(0);
-        plat_yield();
-    }
-    plat_mutex_lock(&RP.m);
-    for (int i = 0; i < k; i++) {
-        while (!__atomic_load_n(&SC.ch[i].done, __ATOMIC_ACQUIRE)) {
-            plat_mutex_unlock(&RP.m);
-            chunks_publish(0);
-            plat_mutex_lock(&RP.m);
-            if (!__atomic_load_n(&SC.ch[i].done, __ATOMIC_ACQUIRE)) plat_cond_wait(&RP.done, &RP.m);
-        }
-    }
-    plat_mutex_unlock(&RP.m);
+void vk_exec_color_alias_live_set(const VkExec *ex) {
+    if (SC.scan_active && ex == &SC.s) SC.color_alias_live = 1;
 }
 
-void vk_exec_scan_alias_reset(void) {
-    if (!SC.scan_active || chunk_k >= 0 || SC.nch <= 0) return;
-    scan_chunks_wait(SC.nch - 1);
+int vk_exec_color_alias_reset_plan(const VkExec *ex) {
+    if (!ex->plan_pass_start) return 0;
+    int scanning = SC.scan_active && ex == &SC.s;
+    if (!scanning) {
+        vk_color_alias_begin_frame();   // sequential replay keeps its direct reset
+        SC.color_alias_live = 0;
+        return 0;
+    }
+    if (!SC.color_alias_live) return 0;   // nothing to reset
+    if (SC.nch == 1 && SC.in_chunk == 0) {
+        // Chunk 0 has not been published or recorded yet: no worker or barrier is needed.
+        vk_color_alias_begin_frame();
+        SC.color_alias_live = 0;
+        return 0;
+    }
+    SC.color_alias_live = 0;             // emit one reset for later G-buffer passes in this frame
+    return 1;
 }
 
 void vk_exec_color_grade_scan(const VkExec *ex) {
@@ -1808,7 +1807,6 @@ void vk_exec_color_grade_scan(const VkExec *ex) {
     if (!SC.scan_active || SC.nch <= 0) return;
     SC.color_pending = 1;
     scan_hold(HOLD_COLOR);
-    scan_chunks_wait(SC.nch - 1);
 }
 
 int vk_exec_chunk_behind(void) {
@@ -1838,21 +1836,27 @@ static void scan_job(const VkExec *s, VkExecJob *j, const op_hdr *h, int hook) {
     if (SC.njobs < MAX_JOBS) SC.jobs[SC.njobs++] = *j;
     else if (!full++) rt_log("vk_exec: more than %d planned records in a submission: the others are left out", MAX_JOBS);
     if (j->kind == VK_JOB_DLSS) scan_hold(HOLD_DLSS);   // the chunks after it read DLSS's output (vk_dlaa_swap_img)
+    if (j->kind == VK_JOB_COLOR_ALIAS_RESET) scan_hold(HOLD_COLOR);   // later chunks follow this record-side reset
 }
 
 // What vk_fx_pass_begin (pass) and vk_fx_flush do in the sequential replay, in replay order: the plans of the hooks
 // of vk_pass.c. A pass of the replay may start at any draw or clear here: the plans only look at the targets and move
 // on only at the passes that arm, end or scale the scene, so asking again changes nothing.
-static void scan_fx(const VkExec *s, int pass, const op_hdr *h) {
+static void scan_fx(VkExec *s, int pass, const op_hdr *h, int pass_start) {
     for (int i = 0; i < vk_fx_nhooks; i++) {
         VkExecJob j;
         const VkFxHook *k = &vk_fx_hooks[i];   // rows without a plan act at draws only (vk_fx_draw)
-        if (k->plan && (pass || k->at_flush) && k->plan(s, pass, &j)) scan_job(s, &j, h, i);
+        if (k->plan && (pass || k->at_flush)) {
+            s->plan_pass_start = pass_start;
+            int due = k->plan(s, pass, &j);
+            s->plan_pass_start = 0;
+            if (due) scan_job(s, &j, h, i);
+        }
     }
 }
 
 // A draw as prepare_draw sees it: its pass begins, and with it a contact shadow march or a DLSS record may be due.
-static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
+static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h, int pass_start) {
     if (s->render_disabled) return;
     if (op == OP_DRAW && ((const p_draw *)a)->count <= 0) return;
     if (op == OP_DRAW_IDX && (((const p_draw_idx *)a)->itype < 0 || ((const p_draw_idx *)a)->itype > 2 ||
@@ -1863,7 +1867,7 @@ static void scan_draw(VkExec *s, uint32_t op, const void *a, const op_hdr *h) {
         return;
     if (s->pass_noatt) s->rt_resolved = 0;   // sized by this draw's viewport
     resolve_rt_as(s, 1);
-    scan_fx(s, 1, h);
+    scan_fx(s, 1, h, pass_start);
     VkExecJob j;
     if (vk_dlaa_fg_on && vk_dlaa_hud_plan(s, &j)) scan_job(s, &j, h, VK_FX_HOOK_DLSS);
     vk_fx_scan_draw(s, vk_exec_draw_scan_fs(s));   // DLSS's camera, the HUD hide's tonemap mark: in op order
@@ -1875,6 +1879,8 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         const void *a = nvn_op_payload(h);
         if (h->op == OP_END) return;
         int ends_pass = scan_ends_pass(s, h->op, a);
+        if (SC.color_pending && ends_pass) SC.color_pending = 0;   // before a new chunk inherits the fence
+        int pass_start = !SC.open;
         if (!depth && SC.in_chunk >= SC.per && SC.nch < SC.chunks &&
             (!SC.open || ends_pass || 2 * SC.in_chunk >= 3 * SC.per))
             chunk_start(s, hi, h);
@@ -1884,7 +1890,7 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         switch (h->op) {   // the ops vk_exec_op_xfer and op_dispatch flush the contact shadows at
         case OP_DISPATCH: case OP_DISPATCH_IND: case OP_COPY_B2B: case OP_COPY_B2T: case OP_COPY_T2B: case OP_COPY_T2T:
         case OP_CLEAR_TEX: case OP_REPORT_COUNTER: case OP_RESET_COUNTER: case OP_RENDER_COND: case OP_CLEAR_BUF:
-            scan_fx(s, 0, h);
+            scan_fx(s, 0, h, 0);
             break;
         default: break;
         }
@@ -1903,11 +1909,11 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
             break;
         case OP_CLEAR_COLOR: case OP_CLEAR_DS:
             SC.open |= !s->render_disabled;
-            if (!s->render_disabled) resolve_rt_as(s, 1), scan_fx(s, 1, h);
+            if (!s->render_disabled) resolve_rt_as(s, 1), scan_fx(s, 1, h, pass_start);
             break;
         case OP_DRAW: case OP_DRAW_IDX: case OP_DRAW_IDX_IND:
             SC.in_chunk++, SC.open = 1;
-            scan_draw(s, h->op, a, h);
+            scan_draw(s, h->op, a, h, pass_start);
             break;
         case OP_DISPATCH: case OP_DISPATCH_IND: SC.in_chunk++, SC.open = 0; break;
         case OP_UPDATE_UB: {   // listed where op_update_ub notes it
@@ -1940,7 +1946,6 @@ static void scan(VkExec *s, int hi, const op_hdr *h, int depth) {
         case OP_REPORT_COUNTER: case OP_RESET_COUNTER: case OP_RENDER_ENABLE: vk_exec_xfer_scan(s, h->op, a); break;
         default: state_op(s, h->op, a);   // walk stops on an op without a handler
         }
-        if (SC.color_pending && ends_pass) SC.color_pending = 0;
         h = nvn_op_next(h);
     }
 }
@@ -1969,6 +1974,7 @@ static int state_differs(const VkExec *a, const VkExec *b) {
 
 static void record_chunks(VkExec *ex, const uint64_t *handles, int n, const OpCounts *cnt) {
     uint64_t t0 = SC.t0 = kern_now_ns();
+    SC.color_alias_live = vk_color_alias_active();   // before any recording workers can start
     SC.prep_ns += t0 - SC.rec_t0;
     vk_sync_parts_untracked();   // the chunks' writes are noted on other threads, in parts not known there
     recs_start();
@@ -1979,7 +1985,7 @@ static void record_chunks(VkExec *ex, const uint64_t *handles, int n, const OpCo
     vk_exec_oq_flush(ex);   // queries a sequential submission closed count before the chunks'
     VkExec *s = &SC.s;
     copy_state(s, ex);
-    s->fence = ex->fence, s->rt_resolved = 0, s->pos = 0;
+    s->fence = ex->fence, s->rt_resolved = 0, s->pos = 0, s->plan_pass_start = 0;
     SC.holds = 0;
     SC.color_pending = 0, SC.scan_active = 1;
     SC.nch = SC.sub = SC.pub = 0, SC.nupd = SC.ncond = SC.njobs = SC.drop_n = SC.ndr = SC.dr_done = 0, SC.open = 0;
@@ -2123,8 +2129,10 @@ int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t 
                    SC.prep_ns / k, SC.scan_ns / k, SC.start0_ns / k, SC.first_ns / k, SC.last_ns / k, SC.rec_ns / k,
                    SC.rec_max_ns / 1e6, SC.mirror_ns / k, SC.usnap_ns / k, SC.ready_ns / k);
             rt_log("perf: chunked replay: chunks held per submission: %.2f for a new texture, %.2f for DLSS, %.2f for "
-                   "unknown storage writes", SC.held[HOLD_TEX] / (double)SC.chunked, SC.held[HOLD_DLSS] / (double)SC.chunked,
-                   SC.held[HOLD_WRITES] / (double)SC.chunked);
+                   "unknown storage writes, %.2f for colour alias (total %llu)",
+                   SC.held[HOLD_TEX] / (double)SC.chunked, SC.held[HOLD_DLSS] / (double)SC.chunked,
+                   SC.held[HOLD_WRITES] / (double)SC.chunked, SC.held[HOLD_COLOR] / (double)SC.chunked,
+                   (unsigned long long)SC.held[HOLD_COLOR]);
             rt_log("perf: chunked replay: %llu chunks waited for the chunks before them to make a texture (%.3f ms in all)",
                    (unsigned long long)__atomic_exchange_n(&SC.settles, 0, __ATOMIC_RELAXED),
                    __atomic_exchange_n(&SC.settle_ns, 0, __ATOMIC_RELAXED) / 1e6);

@@ -185,7 +185,12 @@ void vk_fx_pass_begin(VkExec *ex) {
         const VkFxHook *k = &vk_fx_hooks[i];
         if (k->pass_prep) k->pass_prep(ex);
         VkExecJob j;
-        if (k->plan && !ex->chunked && k->plan(ex, 1, &j)) k->exec(ex, &j);
+        if (k->plan && !ex->chunked) {
+            ex->plan_pass_start = 1;
+            int due = k->plan(ex, 1, &j);
+            ex->plan_pass_start = 0;
+            if (due) k->exec(ex, &j);
+        }
     }
 }
 
@@ -195,7 +200,11 @@ void vk_fx_flush(VkExec *ex) {
         if (!k->at_flush || !k->plan) continue;
         if (k->flush_prep) k->flush_prep(ex);
         VkExecJob j;
-        if (!ex->chunked && k->plan(ex, 0, &j)) k->exec(ex, &j);
+        if (!ex->chunked) {
+            ex->plan_pass_start = 0;
+            int due = k->plan(ex, 0, &j);
+            if (due) k->exec(ex, &j);
+        }
     }
 }
 

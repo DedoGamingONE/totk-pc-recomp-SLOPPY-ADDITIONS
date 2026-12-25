@@ -860,8 +860,12 @@ int vk_color_lut_info(int *size, float dmin[3], float dmax[3], char *err, size_t
 
 // ---- Alias public API
 
+int vk_color_alias_active(void) {
+    return __atomic_load_n(&G.alias_read, __ATOMIC_ACQUIRE) ||
+           __atomic_load_n(&G.alias_write, __ATOMIC_ACQUIRE);
+}
+
 void vk_color_alias_begin_frame(void) {
-    vk_exec_scan_alias_reset();   // a chunked scan must not reset G while earlier chunks still record
     plat_mutex_lock(&G.lock);
     __atomic_store_n(&G.alias_read, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&G.alias_write, 0, __ATOMIC_RELEASE);
@@ -1100,16 +1104,21 @@ static void cs_mem_barrier(VkCommandBuffer cb, VkAccessFlags2 src, VkAccessFlags
 // (the pass ends and begins again with the stand-in resolved in its place), and the grade runs when that pass ends.
 void vk_color_grade_scan_draw(VkExec *s, const GfxShader *fs) {
     if (!fs || !gfx_shader_is_tonemap(fs) || s->pass_ncolor < 1 || !s->color[0].img || vk_hdr_wanted()) return;
+    vk_exec_color_alias_live_set(s);
     vk_exec_color_grade_scan(s);
 }
 
 int vk_color_grade_draw(VkExec *ex, VkFxDraw *d) {
     if (!d->has_fs || !gfx_shader_is_tonemap(d->fs) || ex->pass_ncolor < 1 || !ex->color[0].img || vk_hdr_wanted())
         return 0;
-    if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
-        vk_exec_pass_end(ex);
-        ex->rt_resolved = 0;
-        vk_exec_pass_begin(ex);
+    if (!vk_color_is_alias(ex->color[0].image)) {
+        // The global alias must not change while an earlier chunk is still recording.
+        if (ex->chunked) vk_exec_chunk_settle();
+        if (vk_color_alias_arm(ex->color[0].img)) {
+            vk_exec_pass_end(ex);
+            ex->rt_resolved = 0;
+            vk_exec_pass_begin(ex);
+        }
     }
     return vk_color_is_alias(ex->color[0].image) ? VK_FX_DRAW_PASS_END : 0;
 }

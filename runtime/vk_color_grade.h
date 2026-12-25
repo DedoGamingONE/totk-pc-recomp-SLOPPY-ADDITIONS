@@ -20,6 +20,7 @@ void vk_color_support(float out[16]);
 
 // 16F alias A lifecycle & target/sampler substitution (scoped from tonemap draw -> next frame's G-buffer).
 void vk_color_alias_begin_frame(void);
+int  vk_color_alias_active(void);       // either alias side is live
 int  vk_color_alias_arm(const VkTexImage *tm_src);
 void vk_color_alias_rt(VkExecTarget *t);
 VkImageView vk_color_alias_view(VkImage img);
