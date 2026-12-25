@@ -896,6 +896,42 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_DEBUG_DESC] = "Colours every mapped outfit and skin surface by its assigned material kind in 3D "
                                 "so you can verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, "
                                 "and so on.",
+    [UI_MENU_MATL_GRP_TYPES] = "Gloss by type of item",
+    [UI_MENU_MATL_TYPES_NOTE] = "0% leaves a type as the game has it. Higher is shinier, up to a mirror at 100%; "
+                                "below 0% is duller.",
+    [UI_MENU_MATL_TYPES_NO_SSR] = "Screen-space reflections are off (Lighting tab): glossy surfaces catch the light "
+                                  "but do not mirror their surroundings.",
+    [UI_MENU_MATL_TYPE_ARMOR] = "Armor and outfits",
+    [UI_MENU_MATL_TYPE_ARMOR_DESC] = "What Link and other characters wear from the armor sets. Works on top of each "
+                                     "outfit's own materials and on textures named in glossy.txt; skin, hair and eyes "
+                                     "stay as they are.",
+    [UI_MENU_MATL_TYPE_WEAPON] = "Weapons, bows and shields",
+    [UI_MENU_MATL_TYPE_WEAPON_DESC] = "Held, carried on the back or lying around.",
+    [UI_MENU_MATL_TYPE_ENEMY] = "Enemies",
+    [UI_MENU_MATL_TYPE_ENEMY_DESC] = "Monsters and bosses, with the armor that is part of their body.",
+    [UI_MENU_MATL_TYPE_PEOPLE] = "People and animals",
+    [UI_MENU_MATL_TYPE_PEOPLE_DESC] = "The clothes of the people you meet, and animals, horses, fish and insects.",
+    [UI_MENU_MATL_TYPE_ITEM] = "Items and materials",
+    [UI_MENU_MATL_TYPE_ITEM_DESC] = "Food, monster parts, gems and other things you pick up.",
+    [UI_MENU_MATL_TYPE_STONE] = "Environment: stone",
+    [UI_MENU_MATL_TYPE_STONE_DESC] = "Rocks, walls, stone floors, pillars, statues and ruins. The ground itself is "
+                                     "Environment: ground.",
+    [UI_MENU_MATL_TYPE_TERRAIN] = "Environment: ground",
+    [UI_MENU_MATL_TYPE_TERRAIN_DESC] = "The terrain: earth, sand, paths, cliffs and cave floors. It is one surface, "
+                                       "so all of it changes together.",
+    [UI_MENU_MATL_TYPE_WOOD] = "Environment: wood",
+    [UI_MENU_MATL_TYPE_WOOD_DESC] = "Planks, beams, tree trunks, crates and other wooden parts.",
+    [UI_MENU_MATL_TYPE_METAL] = "Environment: metal",
+    [UI_MENU_MATL_TYPE_METAL_DESC] = "Iron, gold and other metal parts of buildings and objects.",
+    [UI_MENU_MATL_TYPE_CLOTH] = "Environment: cloth",
+    [UI_MENU_MATL_TYPE_CLOTH_DESC] = "Flags, tents, carpets and curtains.",
+    [UI_MENU_MATL_TYPE_PLANT] = "Environment: plants",
+    [UI_MENU_MATL_TYPE_PLANT_DESC] = "Leaves, bushes, flowers and tree tops.",
+    [UI_MENU_MATL_TYPE_OBJECT] = "Other objects",
+    [UI_MENU_MATL_TYPE_OBJECT_DESC] = "Furniture, machines, Zonai devices and whatever fits no other type.",
+    [UI_MENU_MATL_TYPES_RESET] = "Reset gloss by type",
+    [UI_MENU_MATL_TYPES_RESET_DESC] = "Puts every type of item back to 0%, as the game has it. The materials below "
+                                      "keep their settings.",
     [UI_MENU_MATL_GRP_MATERIAL] = "Material",
     [UI_MENU_MATL_KIND] = "Edit material",
     [UI_MENU_MATL_KIND_DESC] = "Pick a material kind to tune live. Left and right step through materials; click or "
