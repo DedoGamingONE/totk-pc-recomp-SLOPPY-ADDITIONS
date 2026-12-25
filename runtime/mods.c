@@ -1221,7 +1221,7 @@ static const struct { int code; const char *id, *set; } code_patches[] = {   // 
     {MOD_PATCH_POSE_PLAY, "zgw-pose-play", "anim_player"},
     {MOD_PATCH_FACE_PLAY, "zgw-face-play", "anim_player"},
     {MOD_PATCH_IDLE_POSES, "zgw-idle-poses", "anim_player"},
-    {MOD_PATCH_AUTO_GEAR, "zgw-auto-gear", NULL},
+    {MOD_PATCH_AUTO_GEAR, "zgw-auto-gear", "anim_player"},
     {MOD_PATCH_AUTO_HOOD, "zgw-auto-hood", "armor_sets"},
 };
 

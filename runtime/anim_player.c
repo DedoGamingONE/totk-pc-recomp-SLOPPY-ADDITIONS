@@ -33,6 +33,7 @@
 #include "platform/platform.h"
 #include "ui_text.h"
 #include "ui/menu.h"
+#include "zgw_play.h"
 
 #if __has_include("patches.h")
 #include "patches.h"
@@ -288,6 +289,7 @@ static void rest(uint64_t t, uint64_t list, float dt) {
 }
 
 static void host_list(uint64_t ctl) {
+    zgw_play_gear();
     if (!__atomic_load_n(&busy, __ATOMIC_ACQUIRE) || !ctl) return;
     // Every actor's controller comes by here, on several threads; the player's is looked up a few times a second
     uint64_t now = plat_now_ms(), at = __atomic_load_n(&player_at, __ATOMIC_ACQUIRE);

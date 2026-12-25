@@ -258,8 +258,8 @@ static void poses_step(const WorldState *w, uint64_t now, int buttons) {
 //
 // ZGW has a switch for each part of the gear in its menu (battery, pouch, weapon, bow, shield, sheaths). Its drawing code
 // looks at the six bits in its memory, and a weapon in use shows whatever they say. The save has the player's own
-// choice, which ZGW copies there when a save is loaded or a switch is moved. This patch changes the copy only: all six
-// while nothing is going on, the player's own choice otherwise.
+// choice, which ZGW copies there every frame. This patch changes the copy only, after ZGW has written it: all six while
+// nothing is going on, the player's own choice otherwise.
 
 enum { GEAR_ALL = 63, GEAR_STAY_MS = 5000 };
 #define GEAR_ENEMY_M 20.0f
@@ -295,12 +295,25 @@ static int enemy_near(void) {
     return 0;
 }
 
+static _Atomic(uint32_t *) gear_mask;   // set while the gear hides, else NULL
+static _Atomic uint32_t gear_own;       // the player's own choice, as ZGW last wrote it
+
+// Between ZGW's copy from the save and its look at the bits lie the game's animation steps, so the bits are set there
+// (the sites of patch set anim_player). Set between two frames they are overwritten before ZGW looks.
+void zgw_play_gear(void) {
+    uint32_t *mask = atomic_load_explicit(&gear_mask, memory_order_relaxed);
+    if (!mask) return;
+    uint32_t is = __atomic_load_n(mask, __ATOMIC_ACQUIRE);
+    if (is >= GEAR_ALL) return;
+    atomic_store(&gear_own, is);
+    __atomic_store_n(mask, GEAR_ALL, __ATOMIC_RELEASE);
+}
+
 static void gear_step(const WorldState *w, uint64_t now) {
     static uint64_t looked, busy_at;
-    static uint32_t own, put;
-    static int holds;
+    static int hides;
     int on = mods_code_patch_on(MOD_PATCH_AUTO_GEAR);
-    if ((!on && !holds) || now - looked < 100) return;
+    if ((!on && !hides) || now - looked < 100) return;
     looked = now;
     uint32_t *mask = plugins_zgw_gear_mask();
     if (!mask) {
@@ -308,18 +321,18 @@ static void gear_step(const WorldState *w, uint64_t now) {
         if (!said) said = 1, rt_log("zgw gear: not this ZGW; nothing hides by itself");
         return;
     }
-    uint32_t is = __atomic_load_n(mask, __ATOMIC_ACQUIRE);
-    if (is > GEAR_ALL) return;
-    if (!holds || is != put) own = is;   // the player's own choice, made in ZGW's menu or loaded with a save
+    static int sites = -2;
+    if (sites == -2) sites = rt_patch_set("anim_player");
+    if (on && sites >= 0 && !rt_patch_enabled(sites)) rt_patch_switch(sites, 1);
     int why = !on || !w->ok ? 0 : gear_drawn() ? 1 : enemy_near() ? 2 : 0;
     if (why || !on || !w->ok) busy_at = now;
-    uint32_t want = now - busy_at < GEAR_STAY_MS ? own : GEAR_ALL;
-    if (!on) want = own;
-    if (want != is) {
-        __atomic_store_n(mask, want, __ATOMIC_RELEASE);
-        rt_log("zgw gear: %s (%u -> %u)", want == own ? why == 1 ? "shown, in hand" : why == 2 ? "shown, an enemy is near" : "the player's own choice" : "hidden", is, want);
-    }
-    put = want, holds = on;
+    int hide = now - busy_at >= GEAR_STAY_MS;
+    if (hide == hides) return;
+    hides = hide;
+    if (hide) atomic_store(&gear_own, __atomic_load_n(mask, __ATOMIC_ACQUIRE));
+    atomic_store(&gear_mask, hide ? mask : NULL);
+    if (!hide) __atomic_store_n(mask, atomic_load(&gear_own), __ATOMIC_RELEASE);   // ZGW writes the same from the save
+    rt_log("zgw gear: %s", hide ? "hidden" : why == 1 ? "shown, in hand" : why == 2 ? "shown, an enemy is near" : "the player's own choice");
 }
 
 // ---- the hood follows the weather
