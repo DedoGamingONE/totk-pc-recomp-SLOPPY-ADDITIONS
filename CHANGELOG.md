@@ -88,6 +88,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
+  They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
 - **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
   look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
   head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
