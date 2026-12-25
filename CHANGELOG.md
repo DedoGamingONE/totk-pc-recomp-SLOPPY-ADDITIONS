@@ -101,6 +101,9 @@ The latest setup includes the features below. Each dated entry records what chan
   (`zgw_mimics`). *More* uses plain crates and barrels, so no real chest is lost.
 - **ZGW poses on a key:** a key or controller combo steps through ZGW's poses while you play, all of them or the
   favorites you keep on *F1 › Camera › Poses* (`zgw_pose_key`, `zgw_pose_pad`; none by default).
+- **In-game updates no longer get stuck on a leftover folder:** the update stopped with "setup is in use" every time when
+  Windows would not delete what an earlier update left behind. Read-only files are now deleted, anything else that
+  is stuck is left aside while the update goes on, and `logs/update-fail.log` names the file and Windows' reason.
 
 ## 1.9.0 — 2026-12-25
 
