@@ -91,9 +91,11 @@ Every guest thread is a host thread. TotK assumes Horizon's scheduler: three app
   and the switch happens at SVC 0x36. `TOTK_ASYNC_PREEMPT=2` keeps those two without interrupting. The interruption is
   Win32 (SuspendThread, SetThreadContext); another host needs a signal handler there, as MacNativeGames has.
 - Host work gives the core back. Queue submits, presents, GPU waits, shader translation, `nn::fs` calls and NVN memory pool setup run without a core (`NVN_BLOCKING`, `kern_core_away`), as the Switch blocks those threads in IPC, so a thread blocked in the driver or on a file does not hold up guest threads.
-- Spin waits. Loops that only another thread can end (857 in 1.4.3, 864 in 1.2.1, found by `tools/spin_waits.py`, the
-  nxnative search) send their back-edges through `rt_spin_gate`, which pauses the core once per pass and hands it to a
-  waiter after 50 us of polling (`TOTK_SPIN`, `TOTK_SPIN_HANDOFF_US`).
+- Spin waits. Loops that only another thread can end (867 in 1.4.3, 864 in 1.2.1, the `spin` lines of the patch tables)
+  send their back-edges through `rt_spin_gate`, which pauses the core once per pass and hands it to a waiter after 50 us
+  of polling (`TOTK_SPIN`, `TOTK_SPIN_HANDOFF_US`). `tools/spin_waits.py` finds them in a new game version. It is
+  stricter and more thorough than the search the tables came from: it leaves out 14 of their loops, which read nothing
+  from memory, and finds about 100 to 140 more, mostly short retries on a counter that threads compete for.
 - `free_cores = 1` (`TOTK_FREE_CORES=1`) turns the gate off, for experiments only: the game crashes or hangs, usually
   at start, because its job workers all report core 0 and share per-core memory (#212).
 
