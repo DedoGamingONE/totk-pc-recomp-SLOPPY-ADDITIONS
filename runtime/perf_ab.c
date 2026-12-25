@@ -39,15 +39,14 @@ int rt_knob(const char *name, const char *def) {
 }
 
 // ---- TOTK_KWORK: less work on the game's threads for the same results. kernel.c looks at a lock's waiters instead of
-// every thread, dispatch.c finds host functions by index instead of by hash, nvn_api_cmd.c leaves a time stamp that
-// would not change unwritten.
+// every thread, and dispatch.c finds host functions by index instead of by hash.
 static int kwork;
 
 static void kwork_read(void *unused) {
     (void)unused;
     static const char *const how[] = {"off", "on", "in the B blocks (TOTK_AB)"};
     kwork = rt_knob("KWORK", "0");
-    rt_log("kwork: lock waiter list, host-function index, unchanged used_at left unwritten %s (TOTK_KWORK)", how[kwork]);
+    rt_log("kwork: lock waiter list, host-function index %s (TOTK_KWORK)", how[kwork]);
 }
 
 int rt_kwork(void) {
