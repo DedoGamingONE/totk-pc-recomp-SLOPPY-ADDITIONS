@@ -320,9 +320,8 @@ int cam_pack_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, 
                                                            // Pack/Actor/PlayerCamera.pack.zs with the camera speeds
                                                            // multiplied, malloc'd; 0 = factor 1 or cannot (logged)
 void cam_pack_served(void);                                // romfs.c serves the multiplied pack
-int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);
-                                                           // a SARC archive's member: its start and size; 0 absent
-int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // camera_speed.c
+int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // restbl.c: where an
+                                                           // unpacked SARC archive holds a member; 0 when it does not
 // The sound-link table with the sound mutes of the settings applied (sound_mutes.c); romfs.c serves it at start.
 int sound_mutes_build(const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out, size_t *out_n);
 // Dream Home shop stock in the served actor pack.
