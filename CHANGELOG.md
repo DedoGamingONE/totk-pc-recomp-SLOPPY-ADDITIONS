@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Pause with the free camera:** turn on *Pause the world with free camera* (*F1 › Camera › Free camera*,
+  `freecam_pause`, off by default) and the world stops as soon as the free camera flies, and goes on when you lock the
+  view or leave. A pause you made yourself stays.
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
   default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
   also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot

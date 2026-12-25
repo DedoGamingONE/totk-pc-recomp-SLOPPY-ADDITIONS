@@ -2549,6 +2549,10 @@ static void rows_freecam(void) {
         opt_button("##cam_pause", UI_MENU_PAUSE_NOW, UI_MENU_PAUSE_NOW_DESC,
                    menu_text(true_pause_active() ? UI_MENU_ON : UI_MENU_OFF)))
         true_pause_toggle();
+    if (true_pause_supported()) {
+        if (!freecam_available()) opt_disable_next(UI_MENU_FREECAM_OFF_NOTE);
+        opt_toggle("TOTK_FREECAM_PAUSE", UI_MENU_FREECAM_PAUSE, UI_MENU_FREECAM_PAUSE_DESC);
+    }
     int fc_supported = rt_game_version == 121 || rt_game_version == 143;
     if (!fc_supported) opt_disable_next(UI_MENU_FREECAM_PAD_V143);
     opt_toggle("TOTK_FREECAM_PATCH", UI_MENU_FREECAM, UI_MENU_FREECAM_DESC);
