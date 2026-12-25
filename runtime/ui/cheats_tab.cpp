@@ -81,7 +81,7 @@ static void native_choice_texts(int i, UiTextId *label, UiTextId *desc) {
     }
 }
 
-// The World group: three settings world_env.c applies on the game thread. The hours are named as a clock shows them.
+// The World group: the settings world_env.c applies on the game thread. The hours are named as a clock shows them.
 static void world_rows(void) {
     opt_group(UI_MENU_WORLD_GROUP);
     static char hours[24][8];
@@ -97,6 +97,11 @@ static void world_rows(void) {
     bool ok = world_env_supported();
     if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
     opt_choice_list("TOTK_WORLD_TIME", UI_MENU_WORLD_TIME, values, names, 26, UI_MENU_WORLD_TIME_DESC);
+    const char *hour = cfg_value("TOTK_WORLD_TIME");
+    if (hour && *hour >= '0' && *hour <= '9') {
+        if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+        opt_slider("TOTK_WORLD_TIME_MIN", UI_MENU_WORLD_TIME_MIN, 0, 59, UI_MENU_WORLD_TIME_MIN_DESC, 1, "%.0f");
+    }
     static const UiTextId weathers[] = {UI_MENU_WORLD_WEATHER_GAME, UI_MENU_WORLD_WEATHER_CLEAR,
                                         UI_MENU_WORLD_WEATHER_CLOUDY, UI_MENU_WORLD_WEATHER_RAIN,
                                         UI_MENU_WORLD_WEATHER_HEAVY_RAIN, UI_MENU_WORLD_WEATHER_SNOW,
@@ -104,6 +109,20 @@ static void world_rows(void) {
                                         UI_MENU_WORLD_WEATHER_THUNDER_RAIN, UI_MENU_WORLD_WEATHER_SUNSHOWER};
     if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
     opt_choice("TOTK_WORLD_WEATHER", UI_MENU_WORLD_WEATHER, weathers, 10, UI_MENU_WORLD_WEATHER_DESC);
+    static const UiTextId climates[] = {   // in cfg.c's order
+        UI_MENU_WORLD_CLIMATE_GAME, UI_MENU_WORLD_CLIMATE_HYRULE_FIELD, UI_MENU_WORLD_CLIMATE_NORTH_HYRULE, UI_MENU_WORLD_CLIMATE_HEBRA,
+        UI_MENU_WORLD_CLIMATE_TABANTA, UI_MENU_WORLD_CLIMATE_SNOWFIELD, UI_MENU_WORLD_CLIMATE_GERUDO_DESERT,
+        UI_MENU_WORLD_CLIMATE_GERUDO_HIGHLANDS, UI_MENU_WORLD_CLIMATE_GERUDO_SNOW, UI_MENU_WORLD_CLIMATE_ELDIN,
+        UI_MENU_WORLD_CLIMATE_DEATH_MOUNTAIN, UI_MENU_WORLD_CLIMATE_AKKALA, UI_MENU_WORLD_CLIMATE_LANAYRU,
+        UI_MENU_WORLD_CLIMATE_HATENO, UI_MENU_WORLD_CLIMATE_FARON, UI_MENU_WORLD_CLIMATE_SOUTH_NECLUDA,
+        UI_MENU_WORLD_CLIMATE_DARK_WOODS, UI_MENU_WORLD_CLIMATE_LOST_WOODS, UI_MENU_WORLD_CLIMATE_KOROK_FOREST,
+        UI_MENU_WORLD_CLIMATE_SKY_ISLANDS, UI_MENU_WORLD_CLIMATE_HEBRA_SKY, UI_MENU_WORLD_CLIMATE_GERUDO_SKY,
+        UI_MENU_WORLD_CLIMATE_DEPTHS};
+    if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_choice("TOTK_WORLD_CLIMATE", UI_MENU_WORLD_CLIMATE, climates, (int)(sizeof climates / sizeof *climates),
+               UI_MENU_WORLD_CLIMATE_DESC);
+    if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
+    opt_slider("TOTK_WORLD_CLOUDS", UI_MENU_WORLD_CLOUDS, 0, 20, UI_MENU_WORLD_CLOUDS_DESC, 1, "%.0f");
     if (!ok) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE);
     opt_slider("TOTK_WORLD_BLOOD_SKY", UI_MENU_WORLD_BLOOD_SKY, 0, 100, UI_MENU_WORLD_BLOOD_SKY_DESC, 10, "%.0f %%");
 }
