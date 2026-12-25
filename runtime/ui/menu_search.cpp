@@ -223,6 +223,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_WATER_TINT", "realistic water color colour tint"},
         {"TOTK_WATER_TINT_COLOR", "realistic water color colour tint"},
         {"TOTK_WATER_CAUSTICS", "realistic water caustics light patterns bed"},
+        {"TOTK_WATER_FOAM", "realistic water shore foam surf beach coast"},
+        {"TOTK_WATER_GLOW", "realistic water light through waves sun glow translucent subsurface scattering"},
         {"TOTK_WATER_RAIN", "realistic water rain ripples drops rings"},
         {"TOTK_VFOG", "volumetric fog mist god rays haze height fog"},
         {"TOTK_VFOG_LAMPS", "fog torch torches lantern lamp fire campfire glow light volumetric"},

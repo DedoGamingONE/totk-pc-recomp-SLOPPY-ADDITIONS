@@ -689,7 +689,9 @@
 # water_tint_color = turquoise       # turquoise, blue, green, brown, violet or red
 # water_caustics = 0                 # bands of sunlight on the bed of shallow water
 # water_rain = 0                     # rings around raindrops while it rains
-# water_debug = 0                    # 1 = light through the water before and now, and its depth; 2 = the caustics alone
+# water_foam = 0                     # foam along the shore and around what stands in the water
+# water_glow = 0                     # sunlight through the waves between you and the sun
+# water_debug = 0                    # 1 = light through the water before and now, and its depth; 2 = the caustics alone; 3 = foam, glow, roughness
 # Placed lights: up to four lights set down in the world with world_light_key (F3) or world_light_pad, each above the
 # character at the moment of the press (at the free camera while that is on). A press while standing at a light
 # takes it away; a fifth replaces the oldest.

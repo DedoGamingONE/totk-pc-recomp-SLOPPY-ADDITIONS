@@ -2986,6 +2986,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WATER_CAUSTICS] = "Light on the bed",
     [UI_MENU_WATER_CAUSTICS_DESC] = "Moving bands of sunlight on the bed of shallow water, as waves gather the light. "
                                     "Only where the sun reaches the water. 0 % turns them off.",
+    [UI_MENU_WATER_FOAM] = "Shore foam",
+    [UI_MENU_WATER_FOAM_DESC] = "Foam where the water meets the shore, and around rocks, posts and legs standing in it. "
+                                "0 % turns it off.",
+    [UI_MENU_WATER_GLOW] = "Light through waves",
+    [UI_MENU_WATER_GLOW_DESC] = "Waves between you and the sun glow as the light shines through them. Strongest with a "
+                                "low sun, and only where the sun reaches the water. 0 % turns it off.",
     [UI_MENU_WATER_RAIN] = "Raindrops on water",
     [UI_MENU_WATER_RAIN_DESC] = "Rings around raindrops on the water near you while it rains, not under bridges and "
                                 "roofs. 0 % turns them off.",

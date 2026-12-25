@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Shore foam and light through waves (new):** two more strengths in the Water group (*F1 › Graphics › Sky and weather*,
+  `water_foam`, `water_glow`), both off by default. Foam gathers where the water meets the shore and around rocks, posts and
+  legs, and waves glow when the sun stands behind them. With *Finer waves* on, water far away also sparkles less.
+  ([details](docs/graphics-suite.md#realistic-water))
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
   default) and each tap goes one step on: fly, lock the view, back to the game's camera. *Leave free camera combo* now
   also offers the Home button, Capture and the stick clicks. A button the free camera uses no longer takes a screenshot

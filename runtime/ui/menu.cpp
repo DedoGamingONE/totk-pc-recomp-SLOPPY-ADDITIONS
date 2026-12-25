@@ -1826,6 +1826,8 @@ static void tab_lighting(float scale) {
         opt_choice("TOTK_WATER_TINT_COLOR", UI_MENU_WATER_TINT_COLOR, wt_col, 6, UI_MENU_WATER_TINT_COLOR_DESC);
     }
     opt_slider("TOTK_WATER_CAUSTICS", UI_MENU_WATER_CAUSTICS, 0, 100, UI_MENU_WATER_CAUSTICS_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_WATER_FOAM", UI_MENU_WATER_FOAM, 0, 100, UI_MENU_WATER_FOAM_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_WATER_GLOW", UI_MENU_WATER_GLOW, 0, 100, UI_MENU_WATER_GLOW_DESC, 10, "%.0f %%");
     opt_slider("TOTK_WATER_RAIN", UI_MENU_WATER_RAIN, 0, 100, UI_MENU_WATER_RAIN_DESC, 10, "%.0f %%");
 
     // vk_wlight.c: the lights the player sets down. The "new light" rows are what the next one placed gets
