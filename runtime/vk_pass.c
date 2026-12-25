@@ -235,6 +235,26 @@ void vk_fx_flush(VkExec *ex) {
     }
 }
 
+// A whole-target clear outside a pass (vk_exec.c clear_color, clear_ds) clears the image directly without calling
+// vk_exec_pass_begin, so the effects waiting for the pass after the composite did not run first. The cleared target can
+// share pool memory with an image they read: right after the lighting composite the game clears a half-size RGBA16F
+// target that lies over the full-size RGBA8 shading normal, and the clear zeroed its first 384 rows (issue #376: no
+// contact shadows above a line at scene row 384, with the camera turned down toward the sun). The flush-time rows plan
+// here as at a pass start, as a chunked replay's scan does at every clear (vk_exec.c scan); a plan that sees the
+// composite's own targets still waits.
+void vk_fx_before_clear(VkExec *ex) {
+    if (ex->chunked) return;
+    for (int i = 0; i < vk_fx_nhooks; i++) {
+        const VkFxHook *k = &vk_fx_hooks[i];
+        if (!k->at_flush || !k->plan) continue;
+        VkExecJob j;
+        if (k->plan(ex, 1, &j)) {
+            if (k->flush_prep) k->flush_prep(ex);
+            k->exec(ex, &j);
+        }
+    }
+}
+
 int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
     for (int i = 0; i < vk_fx_nhooks; i++) {
         int r = vk_fx_hooks[i].draw ? vk_fx_hooks[i].draw(ex, d) : 0;
