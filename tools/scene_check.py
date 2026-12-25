@@ -50,6 +50,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
+NO_TIMES = 'no frame times in the time window'
 MAX_ODD = 25       # a baseline whose unchanged runs differ by more lasting odd blocks than this could not show a missing object
 RUN_EXTRA = 35     # seconds a run needs besides its own: the start, the save load, the reports; beside other games 65
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
@@ -180,7 +181,7 @@ def parse_log(text, scene, mods):
     if 'world clock starts' not in text:
         bad.append('the world was not reached')
     elif not windows:
-        bad.append('no frame times in the time window')
+        bad.append(NO_TIMES)
     if m := END.search(text):
         for name, v in zip(('validation errors', 'shader failures', 'draws skipped'), m.groups()):
             if int(v):
@@ -311,6 +312,8 @@ def launch(cfg, build, key, version, mod, name, out):
             ini.write_bytes(old)
     text = (out / 'game.log').read_text(encoding='utf-8', errors='replace')
     r = parse_log(text, s, mods)
+    if cfg.get('shared') and NO_TIMES in r['bad']:   # beside other games a frame may take seconds, and no time counts
+        r['bad'].remove(NO_TIMES)
     r.update(key=key, fingerprint=fingerprint(cfg, build, mod, name), wall=round(time.time() - started), cpu_before=round(load, 3),
              cpu_others=round(during, 3), quiet=not cfg.get('shared') and load < limit and during < limit, shots=len(picture_paths(out / 'shots')))
     want = int((s['shots'][1] - s['shots'][0]) / s['shots'][2] + 1e-6) + 1

@@ -149,6 +149,9 @@ class SceneCheckTest(unittest.TestCase):
         code, text = self.command('check', *args, '--build', f'v1={t / "bad"}')
         self.assertEqual(code, 1)
         self.assertIn('pictures differ', text)
+        slow = '\n'.join(x for x in log().splitlines() if not sc.PERF.search(x))
+        (t / 'game.txt').write_text(slow, encoding='utf-8')   # beside other games no full window may fit: no failure
+        self.assertEqual(self.command('check', *args, '--build', f'v1={t / "good"}')[0], 2)
         self.assertEqual((t / 'turns.txt').read_text().split('\n')[:2], ['take scene-check 5m 1h share', 'give scene-check None'])
 
 
