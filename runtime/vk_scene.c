@@ -27,6 +27,8 @@
 #include "vk_beams.h"
 #include "vk_mblur.h"
 #include "vk_shafts.h"
+#include "vk_water.h"
+#include "vk_wet.h"
 #include "vk_skycolor.h"
 #include "vk_vfog.h"
 #include "vk_wlight.h"
@@ -325,7 +327,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
         const p_bind_buf *l = &ex->ubo[1][6];
         if (l->addr && l->size == VK_C9_BYTES) S.c9 = l->addr;
         const p_bind_buf *e = &ex->ubo[1][10];
-        if (e->addr && e->size == VK_C13_BYTES) S.c13 = e->addr;
+        if (e->addr && e->size == vk_frame_env_bytes()) S.c13 = e->addr;
         if (vk_pass_is_sky_cube(ex)) {
             // The environment cube: each frame the game filters two faces of a 64x64 cube with a mip chain from its
             // probe of the surroundings (terrain, walls and sky around the camera; all six faces are new every three
@@ -633,6 +635,7 @@ static const struct {
     {"placed lights", vk_wlight_exec, vk_wlight_wanted, 0},            // the player's point lights
     {"eye light", vk_eyelight_exec, vk_eyelight_wanted, 0},            // characters' catchlights and iris floor
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
+    {"wet surfaces", vk_wet_exec, vk_wet_wanted, 0},                   // rain on ground, stone and grass, puddles
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
 
@@ -752,6 +755,8 @@ void vk_scene_release(void) {
     vk_shafts_release();
     vk_mblur_release();
     vk_beams_release();
+    vk_water_release();
+    vk_wet_release();
     vk_vfog_release();
     vk_skycolor_release();
     vk_particles_release();

@@ -66,6 +66,8 @@ typedef enum {
     PROF_SHAFTS,   // sun shafts (vk_shafts.c): the sky, the march and the apply
     PROF_MBLUR,    // camera motion blur (vk_mblur.c): the blur and the copy back
     PROF_BEAMS,    // light beams (vk_beams.c): the march through the shadow maps and the apply
+    PROF_WET,      // wet surfaces (vk_wet.c): the open sky, the reflections and the apply
+    PROF_WATER,    // realistic water (vk_water.c): the water in the G-buffer, changed before it is lit
     PROF_SKYCOLOR, // sky and environment colour (vk_skycolor.c): one span per image recoloured
     PROF_VFOG,     // volumetric fog (vk_vfog.c): the march and the apply
     PROF_PARTICLES,   // particles (vk_particles.c): the search for drips and the draws into the scene

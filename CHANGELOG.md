@@ -163,6 +163,13 @@ The latest setup includes the features below. Each dated entry records what chan
   another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
   It replaces the old menu. ([guide](docs/menu.md))
+- **Wet surfaces:** in the rain, ground, stone and grass turn darker and glossier, and puddles spread on level ground
+  that mirror what stands around them. It builds up and dries slowly, and places under roofs and in caves stay dry. A
+  second strength keeps the world wet in any weather, for photos. Off by default, under *F1 › Graphics › Sky and
+  weather*. ([details](docs/graphics-suite.md#wet-surfaces))
+- **Realistic water:** finer waves, clearer water, a tint in six colors, sunlight dancing on the bed of shallow water
+  and rings around raindrops, each with its own strength. All off by default, on the same page.
+  ([details](docs/graphics-suite.md#realistic-water))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
   mouse camera) and *Ray-traced shadow distance* (`hwrt_shadow_dist`), which were only in totk.ini.
 - **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
@@ -272,6 +279,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Fixed: ray-traced lighting on 1.4.3** now follows the game's own curve for dark corners where the place has one of
+  its own, as it already did on 1.2.1.
 - **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
   **Add to inventory**. Spawned armor used to hang in the air where Link could not pick it up.
 - **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
