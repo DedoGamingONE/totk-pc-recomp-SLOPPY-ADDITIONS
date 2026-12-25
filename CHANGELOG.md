@@ -155,6 +155,15 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Animals ignore Link (cheat, new):** birds, deer, boar, fish, blupees and other wildlife no longer notice you, for
   hunting and photos. Farm animals and dogs ignore you too; hits, fire and blasts still scare them, and bears, wolves,
   horses and cuccos act as usual. On the Cheats tab, off by default (`cheat_animals`); game 1.2.1 and 1.4.3.
+- **Look presets:** save your picture settings (color, light, fog, depth of field, effects) as a small text file, share it
+  and load one somebody shared, under *F1 › Graphics › Look presets*. Presets can also switch by themselves: one for the
+  day and one for the night with a fade between them, and one each for the sky, the Depths, caves and shrines. The page
+  shows where the game says Link is and which presets are in the picture. Your own settings stay as they are and come back
+  when you turn it off. Off by default (`look_auto`). ([guide](docs/menu.md#look-presets))
+- **Shader manager:** take groups of the game's own shaders out of the picture while you play, such as grass, water, gloom,
+  rain, far lights, lens flare or cel shading, under *F1 › Graphics › Shader manager*. Each row shows how
+  many of these shaders the game has and how many are drawing now. Everything is on again at the next start.
+  ([guide](docs/menu.md#shader-manager))
 - **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
@@ -258,6 +267,19 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Problem reports hide more:** the Ctrl+F8 report now also takes out the game folder, your home folder, key files,
   32-digit hex values and e-mail addresses, as the Companion's report does. The Companion's report now also takes out the
   computer name.
+- **Exact time, faster days, climate and clouds** (*F1 › Game › Cheats*, World): pick the minute as well as the hour,
+  let a day last a half to a thirtieth of its length, give all of Hyrule one region's climate (*Dark woods* turns the
+  sky black), and swap the pattern of the clouds (`world_time_min`, `cheat_day_length`, `world_climate`,
+  `world_clouds`). *Day length* 2x to 4x now lengthens days by that much at any frame rate; at 60 fps they used to last
+  half as long as shown.
+- **Camera speed per direction:** left/right and up/down each have a slider under *F1 › Camera*, for the stick and the
+  mouse (`cam_speed_x`, `cam_speed_y`).
+- **Map cursor speed:** a slider under *F1 › Controls* for how fast the stick moves over the map (`map_cursor_speed`).
+- **Lens flare strength:** 0 to 300 % of the game's own, under *F1 › Graphics › Effects* (`lens_flare`).
+- **Frame limits for menus and cutscenes:** a lower limit while the inventory or map is open, and one for cutscenes, for
+  example 30 fps as on the Switch (*F1 › Graphics › Frame rate*, `menu_fps`, `cutscene_fps`).
+- **Benchmark flight:** the camera flies the same path over Kakariko Village, Lookout Landing and a Faron forest at
+  10:00 under a clear sky and writes a benchmark report for each, once or over and over (*F1 › Graphics › Frame rate*).
 - **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
   keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
   default (`fuse_hide_weapon`, `fuse_hide_shield`).
@@ -322,6 +344,25 @@ The latest setup includes the features below. Each dated entry records what chan
   the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
 - **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
   land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Compare without effects:** one key or gamepad button turns every picture effect of the port off, so you see the
+  game's own picture, and the next press brings them all back with your settings as they were. Set it under *Keybinds*
+  (`effects_bypass_key`, `effects_bypass_pad`, none by default), or use the switch at the top of *F1 › Graphics ›
+  Effects*. ([guide](docs/graphics-suite.md#compare-without-effects))
+- **Sharpening for every resolution (off by default):** Graphics → Image quality → *Sharpening* (`scene_sharpen`, 0 to
+  100 %) sharpens the 3D picture before the HUD, at native resolution and with DLSS, FSR or TAA, in SDR and HDR.
+- **Watercolor look (off by default):** Graphics → Effects → *Watercolor* (`watercolor`, the brush size, and
+  `watercolor_edges`, how hard the strokes' edges are) paints the 3D picture and leaves the HUD as it is.
+- **Depth effects (off by default):** Graphics → Effects → Depth. *Color only in focus* (`depth_color`) greys and darkens
+  everything outside a range around the focus. *Distance fog* (`depth_fog`) lays a colour over the far picture; with
+  *Hard cutoff* it is a green screen, and *Set up a green screen* sets it all with one press. *Depth view* shows the
+  distances while you tune. The focus is the one the depth of field uses: the middle of the picture, a distance or Link.
+- **Adaptive exposure (off by default):** Graphics → Effects → *Adaptive exposure* (`auto_exposure`) darkens glaring scenes
+  and brightens dark ones over a time you set, within limits you set, in SDR and HDR.
+- **Motion blur for moving objects (off by default):** *Blur moving objects* under Motion blur (`motion_blur_objects`)
+  blurs enemies, Link's limbs and anything else along its own path, not only the world along the camera's.
+- **TAA without DLSS or FSR (off by default):** Graphics → Image quality → Upscaler → *TAA (built in)*
+  (`scene_upscaler = taa`) smooths edges and shimmer over several frames on any graphics card. It also takes the smaller
+  scene sizes of the Quality to Ultra performance modes. After a restart.
 - **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
   read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
