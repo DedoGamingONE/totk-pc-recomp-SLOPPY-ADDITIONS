@@ -233,7 +233,7 @@ menu stays visible. *Framing guides* draw thirds, golden ratio or a centre cross
 size while you zoom, and *Hand-held sway* lets the camera drift a little.
 
 **Photos.** *Photo buttons* (A takes a photo, Y the next colour look, X the next guide, in flight), size (window or game
-resolution), shape, self-timer, *Clean photos*, *Hide HUD for the photo* and *Open the photo folder*. See
+resolution), shape, self-timer, *Clean photos*, *Hide HUD for the photo*, *Full-size Purah Pad photos* and *Open the photo folder*. See
 [controls.md](controls.md#screenshots).
 
 **Flight and feel.** Orbit mode (circle Link instead of flying) with *Turntable speed*, *Travel with Link*, *Keep aiming

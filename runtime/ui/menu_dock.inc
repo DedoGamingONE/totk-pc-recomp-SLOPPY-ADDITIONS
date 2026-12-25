@@ -170,7 +170,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_PATH_FILES, "##cam_path_save ##cam_path_load", false},
         {UI_MENU_GRP_ACTOR_PATHS, "##act_who ##act_ground ##act_give ##act_play ##act_forget", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
-        {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN FREECAM_PHOTO_BUTTONS ##shots_open", false},
+        {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN PAD_PHOTO_FULL FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_POSES, {
         {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite", false},
