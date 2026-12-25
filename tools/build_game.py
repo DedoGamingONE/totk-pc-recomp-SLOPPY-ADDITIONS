@@ -1329,6 +1329,8 @@ def main():
                     help='compile the generated code with RT_FPNATIVE: skip FP result checks for IEEE add/sub/mul/div/'
                          'sqrt/madd/abd (runtime/simd_fp.h); on by default, --no-fpnative keeps the exact checks for '
                          'A/B builds')
+    ap.add_argument('--online', action='store_true',
+                    help='a build for testing online co-op (runtime/cfg.h RT_ONLINE); without it no setting turns it on')
     ap.add_argument('--expected', type=Path,
                     help='expected hashes (default tools/data/expected-<display version>.json)')
     ap.add_argument('--portable', action='store_true',
@@ -1337,6 +1339,8 @@ def main():
     args = ap.parse_args()
     set_cpu(args.cpu)
     set_lifted_abi(args.lifted_abi)
+    if args.online:
+        RT_FLAGS.append('-DRT_ONLINE=1')
     if args.portable:
         global PORTABLE
         PORTABLE = True

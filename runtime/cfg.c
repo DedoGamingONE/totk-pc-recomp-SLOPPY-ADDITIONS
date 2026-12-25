@@ -3116,6 +3116,7 @@ static const char *overlay_get(const char *name);
 const char *cfg_get(const char *name) {
     const char *v = raw_get(name);
     if (strncmp(name, PREFIX, PREFIX_LEN)) return v;
+    if (!RT_ONLINE && !strcasecmp(name + PREFIX_LEN, "COOP")) return NULL;   // no session in a build without online co-op
     if ((!v || !*v) && !strcasecmp(name + PREFIX_LEN, "COOP")) {
         // Synthesize TOTK_COOP from the Online tab's settings when TOTK_COOP is not explicitly set.
         const char *mode = cfg_online() ? raw_get("TOTK_COOP_MODE") : NULL;
@@ -3422,7 +3423,7 @@ int cfg_own_bool(const char *name) { return strcmp(cfg_own_value(name), "0") != 
 int cfg_stored_int(const char *name) { return to_int(name, cfg_stored(name)); }
 int cfg_stored_bool(const char *name) { return strcmp(cfg_stored(name), "0") != 0; }
 
-int cfg_online(void) { return RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
+int cfg_online(void) { return RT_ONLINE && RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
 
 // ---- cfg_save: the file as lines, each with its line ending
 typedef struct { const char *s; size_t n, body; } Line;   // n includes the line ending, body excludes it

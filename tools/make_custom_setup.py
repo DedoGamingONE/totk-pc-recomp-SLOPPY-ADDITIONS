@@ -43,7 +43,7 @@ TOOLS_FILES = [
     'shader_list.py', 'ultrawide_layout.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'txtg.py',
     'imgops.py', 'ground_bands.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'matl_index.py',
 ]
-TOOLS_DIRS = ['vendor/macnativegames', 'data', 'coop']
+TOOLS_DIRS = ['vendor/macnativegames', 'data']   # --online adds coop
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
 PROBES = ['--probe-kernel', '--probe-vkexec', '--probe-nvn-tex', '--probe-shader']
 
@@ -184,7 +184,8 @@ def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
         bdir.mkdir(parents=True, exist_ok=True)
         run([py, '-B', ROOT / 'tools' / 'build_game.py', '--make-runtime-lib',
              '--toolchain', llvm, '--cpu', cpu, '--version', version_tag,
-             '--deps', deps, '--ninja', ninja, '--gen', gen, '--out', bdir, *pgo_arg],
+             '--deps', deps, '--ninja', ninja, '--gen', gen, '--out', bdir, *pgo_arg,
+             *(['--online'] if online else [])],
             env=env)
         shutil.copy2(bdir / 'libtotkrt.a', rt / lib_name)
 
@@ -211,14 +212,14 @@ def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
          '-lws2_32', '-lbcrypt', '-o', out / 'bin' / 'totk-coop-server.exe'], env=env)
 
 
-def sync_sources(out):
+def sync_sources(out, online=False):
     """Copy recomp/, tools/, installer/, totk.ini.example, and stamp custom VERSION."""
     copy_tree(ROOT / 'recomp', out / 'recomp',
               lambda r: not r.endswith(('.py', '.txt', '.pchtxt')) or '__pycache__' in r)
     (out / 'tools').mkdir(exist_ok=True)
     for f in TOOLS_FILES:
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)
-    for d in TOOLS_DIRS:
+    for d in TOOLS_DIRS + (['coop'] if online else []):
         copy_tree(ROOT / 'tools' / d, out / 'tools' / d,
                   lambda r: '__pycache__' in r or r.endswith('.md'))
     copy_tree(ROOT / 'installer', out / 'installer',
@@ -384,7 +385,7 @@ def main():
     ap.add_argument('--update-zip', type=Path,
                     help='optional small update download path (unpacked over an existing setup folder)')
     ap.add_argument('--online', action='store_true',
-                    help='a setup for testing online co-op: it shows the Online tab, makes the CoopPeer mod and has the server')
+                    help='a setup for testing online co-op: its game can use online co-op (runtime/cfg.h RT_ONLINE), it shows the Online tab, makes the CoopPeer mod and has the server')
     ap.add_argument('--prove-only', action='store_true', help='skip assembly and run --prove on existing --out')
     ap.add_argument('--prove', choices=('none', 'v3', 'v2', 'both'), default='none',
                     help='run clean-env compile+link+4-probe verification for v3, v2, or both')
@@ -404,7 +405,7 @@ def main():
         out.mkdir(parents=True)
         clone_base(args.base, out)
         check_pgo_headers(out)
-        sync_sources(out)
+        sync_sources(out, args.online)
         add_skin_tools(out)
         build_launcher(out)
         write_recomplauncher(out)
