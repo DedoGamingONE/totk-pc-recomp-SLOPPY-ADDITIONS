@@ -600,6 +600,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
 @<ms> ANIM stop|pause|resume|key           # key: as anim_key
 @<ms> ANIM frame <n>                       # go to this frame and pause
+@<ms> ANIM pose [<animation>]              # hold it while the player stands still with empty hands; no name: let go
+@<ms> ANIM log <seconds>                   # log the clips of the player's list twice a second
 @<ms> FLIGHT                               # starts the benchmark flight, or stops it
 @<ms> SET <key>=<value>                    # changes a live setting, for tests; totk.ini is not written
 ```
