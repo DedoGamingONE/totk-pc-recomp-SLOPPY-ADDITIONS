@@ -948,7 +948,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GLOSS_PICK_UNNAMED] = "this surface",   // stands in the four notes below while its name is not known
     [UI_MENU_GLOSS_PICK_KEY] = "Gloss key",
     [UI_MENU_GLOSS_PICK_KEY_DESC] = "A key or mouse button that makes the surface in the middle of the screen glossy. Each "
-                                    "press goes one step on: satin, polished, wet, back to normal. The Materials page "
+                                    "press goes one step on: satin, polished, wet, back to normal. The Cel shading page "
                                     "lists what you picked.",
     [UI_MENU_GLOSS_PICK_PAD] = "Gloss button",
     [UI_MENU_GLOSS_PICK_PAD_DESC] = "Gamepad button or combo that makes the surface in the middle of the screen glossy, like "
@@ -959,7 +959,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GLOSS_PICK_WET_ON] = "Wet: %s",
     [UI_MENU_GLOSS_PICK_OFF] = "Back to normal: %s",
     [UI_MENU_GLOSS_PICK_NOTHING] = "This surface can't be made glossy",
-    [UI_MENU_GLOSS_PICK_BODY] = "Skin, hair and eyes have their own settings on the Materials page",
+    [UI_MENU_GLOSS_PICK_BODY] = "Skin, hair and eyes have their own settings on the Cel shading page",
     [UI_MENU_GLOSS_PICK_FULL] = "The list of glossy surfaces is full",
     [UI_MENU_MATL_GRP_MATERIAL] = "Material",
     [UI_MENU_MATL_KIND] = "Edit material",

@@ -1304,7 +1304,7 @@
 # dof_measure_key = f5
 # dof_measure_pad = none
 # Make the surface in the middle of the picture glossy: each press goes from satin to polished to wet and back to the
-# game's look (the Materials page lists the picked surfaces, glossy-surfaces.txt keeps them): a key and a gamepad combo, as
+# game's look (the Cel shading page lists the picked surfaces, glossy-surfaces.txt keeps them): a key and a gamepad combo, as
 # above. Live.
 # gloss_pick_key = none
 # gloss_pick_pad = none

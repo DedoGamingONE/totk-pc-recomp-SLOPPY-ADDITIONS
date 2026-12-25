@@ -107,6 +107,9 @@ The latest setup includes the features below. Each dated entry records what chan
   (`zgw_mimics`). *More* uses plain crates and barrels, so no real chest is lost.
 - **ZGW poses on a key:** a key or controller combo steps through ZGW's poses while you play, all of them or the
   favorites you keep on *F1 › Camera › Poses* (`zgw_pose_key`, `zgw_pose_pad`; none by default).
+- **Poses with a weapon out:** an animation picked on *F1 › Camera › Poses* now moves the whole body. With a weapon, bow or
+  shield in hand only the legs followed it and the upper body stood still; the same went for Link walking a camera path. A
+  held ZGW pose now ends when you draw a weapon.
 - **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
 - **Time stop always stops the clock:** the cheat left out the length of the clock's step instead of making it zero, which
   relied on a leftover number being zero. It is now always zero.
@@ -127,13 +130,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Pause with the free camera:** turn on *Pause the world with free camera* (*F1 › Camera › Free camera*,
   `freecam_pause`, off by default) and the world stops as soon as the free camera flies, and goes on when you lock the
   view or leave. A pause you made yourself stays.
-- **Gloss by type of item:** the Materials page has a gloss slider for each kind of thing: armor and outfits, weapons,
+- **Gloss by type of item:** *F1 › Graphics › Cel shading* has a gloss slider for each kind of thing: armor and outfits, weapons,
   enemies, people and animals, items, and the environment's stone, ground, wood, metal, cloth and plants, with one more for
   other objects. 0 % leaves a type as the game has it, which is where all of them start. Higher makes it shinier, lower
   duller, and it changes while you look. With screen-space reflections on, glossy stone also mirrors its surroundings.
 - **Make the surface you look at glossy:** set a *Gloss key* or *Gloss button* (*Controls › Keybinds*, none by default), point
   the middle of the screen at a floor, a wall or a piece of an outfit and press it: satin, polished, wet, then back to
-  normal. The Materials page lists what you picked, and `glossy-surfaces.txt` keeps it.
+  normal. The Cel shading page lists what you picked, and `glossy-surfaces.txt` keeps it.
 
 ## 1.9.1 — 2026-12-25
 
