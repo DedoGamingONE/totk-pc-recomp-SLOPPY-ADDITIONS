@@ -25,6 +25,7 @@
 #include "movement.h"
 #include "native_cheats.h"
 #include "player_cheats.h"
+#include "world_tune.h"
 
 typedef struct {
     const char *name;      // the switch as the log names it
@@ -103,9 +104,13 @@ static const char *const g_amiibo_drop_sets[] = {NULL, "native_amiibo_rare_1", "
 static const char *const g_attack_values[] = {"0", "1.5", "2"};
 static const char *const g_attack_names[] = {"Off", "1.5x", "2x"};
 static const char *const g_attack_sets[] = {NULL, "native_attack_speed_1_5", "native_attack_speed_2"};
-static const char *const g_day_values[] = {"0", "2", "3", "4"};
-static const char *const g_day_names[] = {"Normal", "2x", "3x", "4x"};
-static const char *const g_day_sets[] = {NULL, "native_day_length_2", "native_day_length_3", "native_day_length_4"};
+// A day's length against the game's own; the clock's step is multiplied by the inverse (world_tune.h TUNE_CLOCK)
+static const char *const g_day_values[] = {"0", "2", "3", "4", "1/2", "1/5", "1/10", "1/30"};
+static const char *const g_day_names[] = {"Normal", "2x", "3x", "4x", "1/2", "1/5", "1/10", "1/30"};
+#define DAY "native_day_length"
+static const char *const g_day_sets[] = {NULL, DAY, DAY, DAY, DAY, DAY, DAY, DAY};
+#undef DAY
+static const float g_day_speed[] = {1, 1 / 2.f, 1 / 3.f, 1 / 4.f, 2, 5, 10, 30};
 
 typedef struct {
     const char *name;        // the effect as the log names it
@@ -119,6 +124,7 @@ typedef struct {
     int index[8];            // rt_patch_set of each set; index[0] is not used
     int on;                  // the selected value's index
     const char *where143;    // the 1.4.3 offsets, when its table has the sets
+    const float *factors;    // one per value: what the set multiplies by, when the values share one set
 } NativeCheatChoice;
 
 static NativeCheatChoice g_choices[] = {
@@ -130,8 +136,8 @@ static NativeCheatChoice g_choices[] = {
      .where = "main+0x194DA64, 0x194E17C and 0x1950B60", .where143 = "main+0x1F88F14, 0x1F898B4 and 0x1F8B954"},
     {"attack speed", "TOTK_CHEAT_ATTACK_SPEED", g_attack_values, g_attack_names, g_attack_sets, 3,
      "main+0x62E868", "attack speed*", .where143 = "main+0x41CA28"},
-    {"day length", "TOTK_CHEAT_DAY_LENGTH", g_day_values, g_day_names, g_day_sets, 4,
-     "main+0xB3920C", "*longer days", .where143 = "main+0x68C15C"},
+    {"day length", "TOTK_CHEAT_DAY_LENGTH", g_day_values, g_day_names, g_day_sets, 8,
+     "main+0xB3920C", "*longer days", .where143 = "main+0x68C15C", .factors = g_day_speed},
 };
 enum { NCHOICES = (int)(sizeof g_choices / sizeof *g_choices) };
 
@@ -145,8 +151,13 @@ static int choice_index(const NativeCheatChoice *c, const char *v) {
 
 static void choice_switch_to(NativeCheatChoice *c, int idx, int loud) {
     if (idx < 0 || idx >= c->n || idx == c->on) return;
+    int want = c->index[idx];   // values may share a set, which reads its factor from the patch page
     for (int j = 1; j < c->n; j++)
-        if (c->index[j] >= 0) rt_patch_switch(c->index[j], j == idx);
+        if (c->index[j] >= 0 && c->index[j] != want) rt_patch_switch(c->index[j], 0);
+    if (want >= 0) {
+        if (c->factors) world_tune_store(TUNE_CLOCK, c->factors[idx]);
+        rt_patch_switch(want, 1);
+    }
     c->on = idx;
     if (loud) {
         if (idx == 0)

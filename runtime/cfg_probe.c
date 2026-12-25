@@ -10,11 +10,107 @@
 #include "host.h"
 #include "input.h"
 #include "input_map.h"
+#include "look_presets.h"
 #include "platform/platform.h"
 
 static int fails;
 #define CHECK(c, what) do { if (!(c)) { fails++; fprintf(stderr, "FAIL cfg: %s\n", what); } } while (0)
 #define EQ(a, b) ((a) && !strcmp((a), (b)))
+
+// Runs the switching for ms, a step every few milliseconds as the presents do.
+static void look_run(int ms) {
+    uint64_t end = plat_now_ns() + (uint64_t)ms * 1000000;
+    while (plat_now_ns() < end) look_auto_tick(), plat_sleep_ms(5);
+}
+
+// Look presets (look_presets.c): what a file keeps and refuses, and that switching covers the settings without changing
+// one. Files go to look-presets/ in the working directory under names of the probe's own and are deleted again.
+static int look_probe(void) {
+    static const char *const names[] = {"probe look a", "probe look b", "probe look c"};
+    static const char a[] = "# comment\n[section]\nfog = 200\nTOTK_COLOR_CURVE = agx\r\ncolor_split_shadow_hue = 350\n"
+                            "color_lut = ../secret.cube\nsun_shafts = 9999\ngtao_quality = low|medium\nvolume = 5\nnonsense\n"
+                            "world_weather = rain\ncolor_contrast = 130\n";
+    static const char b[] = "\xEF\xBB\xBF" "fog = 100.5\ncolor_split_shadow_hue = 20\ngtao_quality = high";
+    int before = fails;
+    char path[256];
+    look_preset_folder(path, sizeof path);
+    snprintf(path, sizeof path, "look-presets/%s.txt", names[0]);
+    CHECK(plat_file_write(path, a, sizeof a - 1), "look: write a");
+    snprintf(path, sizeof path, "look-presets/%s.txt", names[1]);
+    CHECK(plat_file_write(path, b, sizeof b - 1), "look: write b");
+    CHECK(look_preset_name_ok("evening 2") && !look_preset_name_ok("../x") && !look_preset_name_ok("a:b") &&
+          !look_preset_name_ok("") && !look_preset_name_ok("none"), "look: names that can be files");
+
+    cfg_set("TOTK_FOG", "50");
+    cfg_set("TOTK_COLOR_VIGNETTE", "30");
+    cfg_set("TOTK_COLOR_SATURATION", "160");   // the former name of color_sdr_saturation
+    cfg_set("TOTK_LOOK_AREA_FADE", "0.4");
+    cfg_set("TOTK_LOOK_DAY", names[0]);
+    cfg_set("TOTK_LOOK_NIGHT", names[1]);
+    cfg_set("TOTK_LOOK_WEATHER", "0");
+    look_run(20);
+    CHECK(cfg_int("TOTK_FOG") == 50 && !cfg_overlaid("TOTK_FOG"), "look: nothing happens while it is off");
+    cfg_set("TOTK_LOOK_AUTO", "1");
+    look_run(20);
+    CHECK(cfg_int("TOTK_FOG") == 50, "look: the player's settings on the title screen");
+    look_preview_set(2 + LOOK_DAY);
+    look_run(700);
+    unsigned set_version = cfg_set_version();
+    CHECK(cfg_int("TOTK_FOG") == 200 && EQ(cfg_value("TOTK_COLOR_CURVE"), "agx"), "look: preset a is in effect");
+    CHECK(cfg_int("TOTK_COLOR_VIGNETTE") == 0, "look: a setting the file leaves out is at its default");
+    CHECK(cfg_int("TOTK_COLOR_SDR_CONTRAST") == 130, "look: a former name in a file");
+    CHECK(cfg_overlaid("TOTK_COLOR_SDR_SATURATION") && cfg_int("TOTK_COLOR_SDR_SATURATION") == 100,
+          "look: a default covers a value under the former name");
+    CHECK(cfg_int("TOTK_SUN_SHAFTS") == 100, "look: a number past the range is held to it");
+    CHECK(EQ(cfg_value("TOTK_COLOR_LUT"), "none") && EQ(cfg_value("TOTK_GTAO_QUALITY"), "off"),
+          "look: a path and a value outside the list are refused");
+    CHECK(EQ(cfg_value("TOTK_WORLD_WEATHER"), "game"), "look: weather only when asked for");
+    CHECK(EQ(cfg_get("TOTK_FOG"), "50") && EQ(cfg_stored("TOTK_COLOR_VIGNETTE"), "30"), "look: the settings stay");
+
+    look_preview_set(2 + LOOK_NIGHT);
+    int mid = 0, steps = 0, switches = 0, hue_ok = 1, last = 200;
+    char quality[16] = "off";
+    for (uint64_t end = plat_now_ns() + 700000000ull; plat_now_ns() < end; plat_sleep_ms(5)) {
+        look_auto_tick();
+        int fog = cfg_int("TOTK_FOG");
+        double hue = cfg_double("TOTK_COLOR_SPLIT_SHADOW_HUE");
+        if (fog != last) steps++;
+        CHECK(fog <= last, "look: the fade goes one way");
+        if (fog > 105 && fog < 195) mid = 1;
+        hue_ok &= hue >= 349.9 || hue <= 20.1;
+        if (strcmp(quality, cfg_value("TOTK_GTAO_QUALITY"))) switches++, snprintf(quality, sizeof quality, "%s", cfg_value("TOTK_GTAO_QUALITY"));
+        last = fog;
+    }
+    CHECK(mid && steps >= 4, "look: numbers pass through the middle");
+    CHECK(switches == 1 && !strcmp(quality, "high"), "look: a choice switches once");
+    CHECK(hue_ok, "look: a hue takes the short way round");
+    CHECK(cfg_double("TOTK_FOG") == 100.5, "look: preset b's own number at the end");
+    CHECK(cfg_set_version() == set_version, "look: no setting was written");
+
+    CHECK(look_preset_save(names[2]), "look: save while a preset covers the settings");
+    snprintf(path, sizeof path, "look-presets/%s.txt", names[2]);
+    uint64_t n = 0;
+    char *text = (char *)plat_file_read(path, &n);
+    CHECK(text && strstr(text, "\nfog = 50\n") && strstr(text, "\ncolor_vignette = 30\n") &&
+          strstr(text, "\ncolor_sdr_saturation = 160\n") && !strstr(text, "gtao") &&
+          !strstr(text, "world_"), "look: a saved preset holds the player's own settings");
+    free(text);
+
+    cfg_set("TOTK_LOOK_AUTO", "0");
+    look_run(20);
+    int left = 0;
+    for (int i = 0; cfg_meta_at(i); i++) {
+        char name[96];
+        snprintf(name, sizeof name, "TOTK_%s", cfg_meta_at(i)->key);
+        left += cfg_overlaid(name);
+    }
+    CHECK(!left && cfg_int("TOTK_FOG") == 50 && cfg_int("TOTK_COLOR_VIGNETTE") == 30, "look: off hands every setting back");
+    look_preview_set(0);
+    for (int i = 0; i < 3; i++) CHECK(look_preset_delete(names[i]), "look: delete");
+    int added = fails - before;
+    fails = before;   // the caller adds them
+    return added;
+}
 
 int probe_cfg(void) {
     char path[1024];
@@ -554,8 +650,25 @@ int probe_cfg(void) {
               EQ(cfg_meta("TOTK_SCREENSHOT_PAD")->def, "guide") &&
               EQ(cfg_meta("TOTK_SCREENSHOT_KEY")->def, "none") &&
               EQ(cfg_meta("TOTK_COLOR_BYPASS_KEY")->def, "none") &&
-              EQ(cfg_meta("TOTK_COLOR_BYPASS_PAD")->def, "none"),
-          "defaults: freecam_pad=capture, screenshot_pad=guide, screenshot_key/color_bypass_*=none");
+              EQ(cfg_meta("TOTK_COLOR_BYPASS_PAD")->def, "none") &&
+              EQ(cfg_meta("TOTK_EFFECTS_BYPASS_KEY")->def, "none") &&
+              EQ(cfg_meta("TOTK_EFFECTS_BYPASS_PAD")->def, "none"),
+          "defaults: freecam_pad=capture, screenshot_pad=guide, screenshot_key/color_bypass_*/effects_bypass_*=none");
+    // The effects bypass: the renderer reads "off", the player's own value stays and comes back
+    {
+        cfg_set("TOTK_MOTION_BLUR", "40");
+        unsigned before = cfg_version();
+        cfg_effects_bypass_set(1);
+        CHECK(cfg_version() != before && cfg_int("TOTK_MOTION_BLUR") == 0 && cfg_bool("TOTK_COLOR_BYPASS") &&
+                  cfg_own_int("TOTK_MOTION_BLUR") == 40 && EQ(cfg_get("TOTK_MOTION_BLUR"), "40") &&
+                  !cfg_own_bool("TOTK_COLOR_BYPASS"),
+              "effects bypass: effects read as off, the stored values stay");
+        cfg_effects_bypass_set(0);
+        CHECK(cfg_int("TOTK_MOTION_BLUR") == 40 && !cfg_bool("TOTK_COLOR_BYPASS"),
+              "effects bypass: off brings the own values back");
+        static const char *const k[] = {"MOTION_BLUR"};
+        cfg_reset(k, 1);
+    }
     input_map_reset();
     // Bind lines for stick directions and default parts; the remapping rows' edits (input_map.c)
     memset(dn, 0, sizeof dn);
@@ -850,6 +963,7 @@ int probe_cfg(void) {
         for (int j = i + 1; cfg_meta_at(j); j++)
             if (!strcmp(cfg_meta_at(i)->key, cfg_meta_at(j)->key))
                 fprintf(stderr, "FAIL cfg: %s has two rows in the defaults table\n", cfg_meta_at(i)->key), fails++;
+    fails += look_probe();
     printf("probe-cfg: %s\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

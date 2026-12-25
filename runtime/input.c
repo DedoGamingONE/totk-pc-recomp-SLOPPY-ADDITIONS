@@ -12,6 +12,7 @@
 // lock, which every other SDL gamepad call takes too. The game polls nn::hid on its own threads every frame, so it
 // reads the state the gamepad thread last published (pad_now) under `lock`, which nothing holds across an SDL call. The
 // rumble writes run on their own thread (rumble_main).
+#include <ctype.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -19,6 +20,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 
+#include "bench_flight.h"
 #include "cfg.h"
 #include "coop_core.h"
 #include "coop_chat.h"
@@ -47,6 +49,7 @@
 #include "player_cheats.h"
 #include "spawner.h"
 #include "ui_text.h"
+#include "zgw_wheel.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -143,7 +146,7 @@ static int pad_now_on;               // a gamepad is open and connected; under l
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
 // stick: 0 a button, 1 and 2 the sticks, 3 MOUSE, 4 WHEEL, 5 and 6 QUICKSAVE and QUICKLOAD, 7 TELEPORT, 8 CAMERA, 9 SPAWN and ACTOR,
-// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH, 13 ANIM, 14 CHEAT
+// 10 PAUSE, 11 GOTO (east, north, height), 12 PATH, 13 ANIM, 14 CHEAT, 15 FLIGHT, 16 SET
 // (v: the position, then the camera's target).
 typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; double v[6]; char text[400]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
@@ -209,6 +212,19 @@ static void script_load(void) {
             e.stick = 14, e.hold = 1;
             snprintf(e.text, sizeof e.text, "CHEAT%s", line + off);
             e.text[strcspn(e.text, "\r\n")] = 0;
+        } else if (!strcmp(name, "FLIGHT")) {   // the benchmark flight's start or stop (bench_flight.c)
+            e.stick = 15, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "%s", name);
+        } else if (!strcmp(name, "SET")) {   // SET key=value or SET <setting> <value>: a live setting
+            char key[64], value[96];
+            if (sscanf(line + off, " %63[^= \t]=%95s", key, value) != 2 &&
+                sscanf(line + off, " %63s %95s", key, value) != 2) {
+                rt_log("input: script line %d: SET needs key=value or <setting> <value>", ln);
+                continue;
+            }
+            for (char *k = key; *k; k++) *k = (char)toupper((unsigned char)*k);
+            e.stick = 16, e.hold = 1;
+            snprintf(e.text, sizeof e.text, "SET %s=%s", strncmp(key, "TOTK_", 5) ? key : key + 5, value);
         } else if (!strcmp(name, "QUICKSAVE") || !strcmp(name, "QUICKLOAD")) {
             e.stick = name[5] == 'S' ? 5 : 6, e.hold = 1;   // once, as quicksave's keys
             snprintf(e.text, sizeof e.text, "%s", name);
@@ -276,6 +292,13 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         if (e->stick == 7) freecam_teleport(e->v);
         else if (e->stick == 8) freecam_place(e->v, e->v + 3);
         else if (e->stick == 13) anim_command(e->text + 5);
+        else if (e->stick == 15) bench_flight_toggle();
+        else if (e->stick == 16) {
+            char key[80];
+            const char *eq = strchr(e->text, '=');
+            snprintf(key, sizeof key, "TOTK_%.*s", (int)(eq - e->text - 4), e->text + 4);
+            cfg_set(key, eq + 1);
+        }
         else if (e->stick == 9) {
             int ok = e->text[0] == 'A' ? actor_tools_command(e->text + 6) : spawner_command(e->text + 6);
             if (!ok) rt_log("input: script: refused %s", e->text);
@@ -1277,6 +1300,33 @@ static int color_bypass_key(void) {
     return key;
 }
 
+// TOTK_EFFECTS_BYPASS_PAD (live): gamepad combo that switches every picture effect off and back, none by default. Under lock.
+static uint32_t effects_bypass_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EFFECTS_BYPASS_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_EFFECTS_BYPASS_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_EFFECTS_BYPASS_KEY (live): the key or mouse button for the same, none by default. Under lock.
+static int effects_bypass_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_EFFECTS_BYPASS_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_EFFECTS_BYPASS_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_HUD_TOGGLE_PAD (live): gamepad combo that flips the manual HUD hide, none by default. Under lock.
 static uint32_t hud_toggle_pad_mask(void) {
     static unsigned seen;
@@ -1390,6 +1440,33 @@ static uint32_t chat_pad_mask(int which) {
         mask[i] = *s && strcasecmp(s, "none") ? input_pad_combo(names[i], s) : 0;
     }
     return mask[which];
+}
+
+// TOTK_HOOD_PAD (live): gamepad combo that puts the hood up or down, none by default. Under lock.
+static uint32_t hood_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_HOOD_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_HOOD_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_HOOD_KEY (live): key that puts the hood up or down, none by default. Under lock.
+static int hood_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_HOOD_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_HOOD_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
 }
 
 // TOTK_PAUSE_PAD (live): gamepad combo that pauses the world (true_pause.c), none by default. Under lock.
@@ -1809,6 +1886,7 @@ static void input_screenshot_gate(int key_down, int act) {
 // TOTK_COLOR_BYPASS_PAD while act is set (no menu or text entry open). Called under lock; caller invokes
 // vk_color_bypass_toggle() after unlocking.
 void vk_color_bypass_toggle(void);
+void fx_bypass_toggle(void);
 static int input_color_bypass_gate(int key_down, int act) {
     static int key_held, combo_held;
     int fire = 0;
@@ -1951,6 +2029,34 @@ static void input_chat_gate(uint8_t down[CHAT_KEYS], int act, uint64_t *b) {
     }
 }
 
+// The hood button (armor_sets.c armor_hood_request): a fresh press of TOTK_HOOD_KEY or TOTK_HOOD_PAD, in play, not
+// while the menu or a text entry is open. The combo's buttons stay from the game as in input_first_person_gate. Under
+// lock; the caller acts after unlocking.
+static int input_hood_gate(int key_down, int act, uint64_t *b) {
+    static int key_held, combo_held, latched;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = hood_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    uint64_t mask_buttons = 0;
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    if (combo) latched = 1;
+    else if (!raw) latched = 0;
+    if (latched) *b &= ~mask_buttons;
+    return fire;
+}
+
 // The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
 // TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
 // own Measure row). Under lock; the caller acts after unlocking.
@@ -1988,6 +2094,12 @@ static int input_world_light_gate(int key_down, int act) {
 static int input_emitter_gate(int key_down, int act) {
     static int key_held, combo_held;
     return input_press_gate(key_down, act, emitter_pad_mask(), &key_held, &combo_held);
+}
+
+// The effects bypass (fx_bypass.c fx_bypass_toggle): as the placed lights' key.
+static int input_effects_bypass_gate(int key_down, int act) {
+    static int key_held, combo_held;
+    return input_press_gate(key_down, act, effects_bypass_pad_mask(), &key_held, &combo_held);
 }
 
 // The spawn-again key (spawner.c spawner_again): a fresh press of TOTK_SPAWN_AGAIN_KEY or TOTK_SPAWN_AGAIN_PAD, as the
@@ -2080,7 +2192,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int keyboard_items = 0;
     uint64_t b = 0;
     int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
-    int color_bypass = 0;
+    int color_bypass = 0, fx_bypass = 0, fx_key_down = 0;
     int hud_toggle = 0, dof_measure = 0, dof_key_down = 0, world_light = 0, wl_key_down = 0;
     int emitter = 0, em_key_down = 0;
     int armor_fire[2] = {0, 0}, armor_down[2] = {0, 0};
@@ -2088,6 +2200,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int ragdoll = 0, rag_key_down = 0;
     int anim = 0, anim_key_down = 0;
     uint8_t chat_down[CHAT_KEYS] = {0};
+    int hood = 0, hood_key_down = 0;
     int spawn_again = 0, sa_key_down = 0;
     int pause = 0, pa_key_down = 0;
     plat_mutex_lock(&lock);
@@ -2178,6 +2291,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
             // The color bypass key reaches no binding while it is set; checked with the gamepad combo below
             int bypass_key = color_bypass_key();
             if (bypass_key != KEY_NONE) { bypass_key_down = down[bypass_key]; down[bypass_key] = 0; }
+            // The effects bypass key reaches no binding while it is set; checked with its combo below
+            int fx_key = effects_bypass_key();
+            if (fx_key != KEY_NONE) { fx_key_down = down[fx_key]; down[fx_key] = 0; }
             // The HUD toggle key reaches no binding while it is set; checked with the gamepad combo below
             int hud_key = hud_toggle_key();
             if (hud_key != KEY_NONE) { hud_key_down = down[hud_key]; down[hud_key] = 0; }
@@ -2195,6 +2311,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
                 int ck = chat_key(k);
                 if (ck != KEY_NONE) { chat_down[k] = down[ck]; down[ck] = 0; }
             }
+            // The hood key reaches no binding while it is set; checked with its combo below
+            int hd_key = hood_key();
+            if (hd_key != KEY_NONE) { hood_key_down = down[hd_key]; down[hd_key] = 0; }
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
@@ -2311,6 +2430,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     // The depth of field focus lock, beside the free camera's gate so the input script reaches its combo with the
     // keyboard and pad off (TOTK_INPUT=none) too; not while the menu or a text entry is open
     dof_measure = input_dof_measure_gate(dof_key_down, !toggle && !g_menu && !g_block);
+    fx_bypass = input_effects_bypass_gate(fx_key_down, !toggle && !g_menu && !g_block);
     world_light = input_world_light_gate(wl_key_down, !toggle && !g_menu && !g_block);
     emitter = input_emitter_gate(em_key_down, !toggle && !g_menu && !g_block);
     for (int k = 0; k < 2; k++) armor_fire[k] = input_armor_gate(k, armor_down[k], !toggle && !g_menu && !g_block, &b);
@@ -2318,12 +2438,14 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
     anim = input_anim_gate(anim_key_down, !toggle && !g_menu && !g_block, &b);
+    hood = input_hood_gate(hood_key_down, !toggle && !g_menu && !g_block, &b);
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     pause = input_pause_gate(pa_key_down, !toggle && !g_menu && !g_block, &b, sl);
     int may_chat = !toggle && !g_menu && !g_block;
     input_chat_gate(chat_down, may_chat && coop_chat_ready(), &b);
     int quick = (b >> B_UP & 1 || sl[1] > 20000 ? QUICK_UP : 0) | (b >> B_DOWN & 1 || sl[1] < -20000 ? QUICK_DOWN : 0) |
                 (b >> B_A & 1 ? QUICK_SEND : 0) | (b >> B_B & 1 ? QUICK_LEAVE : 0);
+    zgw_wheel_input(&b, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     unsigned fch_press = g_fch_press;
@@ -2335,6 +2457,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (toggle) menu_toggle();
     if (overlay) menu_perf_cycle();
     if (color_bypass) vk_color_bypass_toggle();
+    if (fx_bypass) fx_bypass_toggle();
     if (hud_toggle) freecam_hud_toggle();
     if (dof_measure) vk_dof_measure_hotkey();
     if (world_light) vk_wlight_hotkey();
@@ -2343,6 +2466,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (ragdoll) ragdoll_request();
     coop_chat_quick_keys(quick);   // before the keys: what opens the list does not also act in it
     coop_chat_keys(chat_down, may_chat);
+    if (hood) armor_hood_request();
     if (pause) true_pause_toggle();
     if (anim) anim_hotkey();
     anim_live();
@@ -2459,7 +2583,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     const int32_t axes[4] = {*lx, *ly, *rx, *ry};
     int text = blocked(&g_block, &g_block_closed, "text entry", *buttons, axes),
         menu = blocked(&g_menu, &g_menu_closed, "menu", *buttons, axes);
-    if (!text && !menu) return;
+    if (!text && !menu && !bench_flight_active()) return;   // a benchmark flight takes no input
     *buttons = 0; *lx = *ly = *rx = *ry = 0;
 }
 

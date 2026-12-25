@@ -298,7 +298,7 @@ static void host_recover(Cpu *c) {
 
 HOST_FN(700, host_enter)
 HOST_FN(720, host_swim)
-HOST_FN(770, host_swim_dash)
+HOST_FN(7b0, host_swim_dash)
 HOST_FN(730, host_glider)
 HOST_FN(760, host_glider_cap)
 HOST_FN(740, host_cost)

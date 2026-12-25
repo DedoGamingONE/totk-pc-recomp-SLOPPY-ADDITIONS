@@ -1174,6 +1174,12 @@ class Generator(unittest.TestCase):
         with self.assertRaises(patches.PatchError):
             gen.open_module('plugin0', self.plugin_file, self.bases['plugin0'], t)
 
+    def test_stand_ins_pass_the_cpu_as_lifted_functions_take_it(self):
+        tab = gen.table_text('plugin0', [0x7005204200], stand_ins=[0x7005204100])
+        body = tab[tab.index('f_7005204100(CpuB *cb) {'):]
+        self.assertIn('rt_dispatch(CPUB(c));', body)
+        self.assertNotIn('rt_dispatch(c)', body)
+
     def test_chunk_key_takes_the_unpatched_copy(self):
         # the lift cache (recomp/gen.py chunk_key): a chunk whose function gets an unpatched copy is keyed apart, and a
         # chunk without one keeps the key it had before plugins

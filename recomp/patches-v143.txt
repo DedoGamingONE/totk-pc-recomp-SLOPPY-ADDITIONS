@@ -1394,7 +1394,7 @@ set move_speed TOTK_MOVE_SPEED_SITES 0
 site move_speed main 47f4c0 d10183ff @call:main+3adf700 d10183ff   # the animation speed function's first instruction: what is Link doing
 site move_speed main 47f57c 1e204100 94d98065   # fmov s0, s8 -> bl page+0x710: its result
 site move_speed main 1cfcfe0 f9400929 @call:main+3adf720 f9400929   # the swimming speed's factor, s8
-site move_speed main 2412b90 aa1403e0 @call:main+3adf770 aa1403e0   # the swim dash's motion of this step, at sp+0x18
+site move_speed main 2412b90 aa1403e0 @call:main+3adf7b0 aa1403e0   # the swim dash's motion of this step, at sp+0x18
 site move_speed main 23f9f94 1e204161 @call:main+3adf730 1e204161   # the glider's target speed and its two rates, s0 to s2
 site move_speed main 23f9fbc 1e212000 @call:main+3adf760 1e212000   # the cap of the glider's speed, s1
 set stamina_cost TOTK_STAMINA_COST_SITES 0
@@ -1404,14 +1404,17 @@ site stamina_cost main 31d2c8 bd407662 @call:main+3adf750 bd407662   # what this
 
 # ---- Native cheats for 1.4.3 (runtime/native_cheats.c, docs/cheats-native.md): the same eight switches as
 # patches-v121.txt, with the 1.4.3 addresses the 1.4.3 cheat file names. Every original word below was read from the
-# 1.4.3 main (build 277178B7DBA1B6D4) and matches; the lift stops on the first mismatch. The health site inserts three
-# words (the 1.2.1 inline, the same code around it); the stamina site is 1.4.3's own fmadd, replaced by fmov s0, s2 (the
-# 1.4.3 cheat file's replacement). All eight are off by default and live: rt_patch_switch moves the one byte the lifted
-# site reads, so a switch takes effect at the next execution of the site and needs no restart.
+# 1.4.3 main (build 277178B7DBA1B6D4) and matches; the lift stops on the first mismatch. The durability and health sites
+# take the maximum from the life component and not from behind the current value, as on 1.2.1; the stamina site
+# is 1.4.3's own fmadd, replaced by fmov s0, s2 (the 1.4.3 cheat file's replacement). All eight are off by default and
+# live: rt_patch_switch moves the one byte the lifted site reads, so a switch takes effect at the next execution of the
+# site and needs no restart.
+# Infinite durability, as in patches-v121.txt: the shot cost of a rod that shoots gems, then the uses of what is fused to an
+# equipped item (x19 the fused actor) and of the item itself (x19 the life component), both set to their maximum.
 set native_durability TOTK_CHEAT_DURABILITY 0
-site native_durability main 21eca9c 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: no wear
-site native_durability main 282e58 b9400901 b9401901 b9000901   # ldr w1, [x8, #8] -> the same; keep the stored durability
-site native_durability main 2829f4 b9400901 b9401901 b9000901   # the same, its other caller
+site native_durability main 21eca9c 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: a shot costs 0
+site native_durability main 282e58 b9400901 f9411669 f9417d29 f94c1d29 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901
+site native_durability main 2829f4 b9400901 f94c1e69 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901
 
 # Weapon durability multiplier (TOTK_DURABILITY_MULT; runtime/durability_mult.c), as on 1.2.1: the same add with the
 # same registers.
@@ -1428,7 +1431,7 @@ site native_food main 20b3b98 54fffe2c 17fffff2   # b.gt -> b: always take the b
 set native_shopping TOTK_CHEAT_FREE_SHOPPING 0
 site native_shopping main 250767c 5a980715 1a9813f5   # cneg w21, w24, ne -> csel w21, wzr, w24, ne: the price is 0
 set native_health TOTK_CHEAT_HEALTH 0
-site native_health main 4407d0 f9400008 b9401808 b9000808 f9400008   # max health into current, then the game's own load
+site native_health main 4407d0 f9400008 f94c1e68 dac01109 d346fd29 cb0903e9 8a000129 aa090108 b9400908 b9000808 f9400008   # as on 1.2.1
 set native_stamina TOTK_CHEAT_STAMINA 0
 site native_stamina main 31d398 1f080800 1e204040   # fmadd s0, s0, s8, s2 -> fmov s0, s2: the drain is not added
 set native_battery TOTK_CHEAT_BATTERY 0
@@ -1510,12 +1513,10 @@ set native_attack_speed_1_5 TOTK_CHEAT_ATTACK_SPEED_1_5 0
 site native_attack_speed_1_5 main 41ca28 1e210800 1e2f1000 # attack time step -> 1.5
 set native_attack_speed_2 TOTK_CHEAT_ATTACK_SPEED_2 0
 site native_attack_speed_2 main 41ca28 1e210800 1e201000   # -> 2.0
-set native_day_length_2 TOTK_CHEAT_DAY_LENGTH_2 0
-site native_day_length_2 main 68c15c bd403e69 1e2e1009     # clock scale -> 1.0 (2x longer days)
-set native_day_length_3 TOTK_CHEAT_DAY_LENGTH_3 0
-site native_day_length_3 main 68c15c bd403e69 1e2c1009     # clock scale -> 0.5 (3x longer days)
-set native_day_length_4 TOTK_CHEAT_DAY_LENGTH_4 0
-site native_day_length_4 main 68c15c bd403e69 1e2a1009     # clock scale -> 0.25 (4x longer days)
+# The step is [x19, #0x3c], twice the 30 Hz frame ratio: 2 a frame at 30 fps, 1 at 60 fps. It is multiplied by the
+# float at +0x100 of the patch page (native_cheats.c choice_switch_to: 1/4 for days 4x as long, 30 for 1/30).
+set native_day_length TOTK_CHEAT_DAY_LENGTH_SET 0
+site native_day_length main 68c15c bd403e69 bd403e69 @page:x9 bd410120 1e200929   # ldr s9, [x19, #0x3c]; ldr s0, [page, #0x100]; fmul s9, s9, s0
 
 # Ultrahand's five part gates, as in patches-v121.txt. The 1.4.3 attach gate reads w8.
 set ultrahand TOTK_ULTRAHAND_PARTS 1
@@ -1588,7 +1589,7 @@ site inv_cam main 89e980 f80b4268 94c904e4   # stur x8, [x19, #0xb4] -> bl page+
 # World time hold (runtime/world_env.c, the Cheats tab's World group "Time of day"): the clock step's load at the Time
 # stop cheat's site becomes `fmov s9, wzr`, so the world clock advances by exactly zero while an hour is held. The
 # cheat's `nop` leaves s9 as the caller had it. The runtime switches the set; it is off by default and sits at the end
-# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length sets
+# of the table, so the sets before it keep their numbers. While it is on, world_env.c switches the Day length set
 # (earlier in the file, so they would win the site) off and back afterwards.
 set world_time_hold TOTK_WORLD_TIME_HOLD 0
 site world_time_hold main 68c15c bd403e69 1e2703e9   # ldr s9, [x19, #0x3c] -> fmov s9, wzr: the clock steps by zero
@@ -2049,3 +2050,24 @@ site player_drop main 8998dc 9460079e @call:main+3adf2a0 d503201f   # bl removeI
 site player_drop main 20a57f4 97a1f818 @call:main+3adf2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
 site player_drop main 20a6190 97a1f5b1 @call:main+3adf2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
 site player_drop main 20a69bc 97a1f3a6 @call:main+3adf2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# ZGW's pose menu in the ability wheel's Map slot (runtime/zgw_wheel.c). In the wheel's screen: the picture's path in x8
+# before its load, the lookup of the Map slot's name and the write of the name (x2 the message), and the choice (w8 the
+# slot's index, x19 the screen). The runtime switches the set with the patch's row in the Mods tab. Appended last so
+# every set above keeps its number.
+set zgw_wheel TOTK_ZGW_WHEEL_SITES 0
+site zgw_wheel main 2181658 f81f83a8 @call:main+3adf770 f81f83a8   # stur x8, [x29, #-8]: the picture
+site zgw_wheel main 21810ec a900a7e8 @call:main+3adf780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 2181f64 a90027e8 @call:main+3adf780 a90027e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 2181130 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 2181fa8 aa1f03e4 @call:main+3adf790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 2182160 3100051f @call:main+3adf7a0 3100051f   # cmn w8, #1: the choice
+
+# Map cursor speed on 1.4.3 (see patches-v121.txt): s0 is the smoothed stick speed times the frame ratio s1 here, used
+# by both axes after it. x8 and x9 are still read later, x10 is free.
+set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
+site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800   # fmul s0, s0, s1; ldr s1, [page, #0x104]; fmul s0, s0, s1
+
+# Lens flare strength on 1.4.3 (see patches-v121.txt): the same start value of an element's brightness.
+set lens_flare TOTK_LENS_FLARE_SET 0
+site lens_flare main 13bdf0 52a7f008 @page:x8 b9410908   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]
