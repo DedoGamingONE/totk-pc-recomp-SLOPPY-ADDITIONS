@@ -97,6 +97,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
   empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
   conversations through.
+- **Fixed: ambient occlusion showed black through fog.** With XeGTAO on, creases and corners in a foggy cave, or in the
+  haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
+  the surface and leaves the fog in front of it alone.
+  ([#393](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/393))
 - **Full-size Purah Pad photos:** with *Full-size Purah Pad photos* on (*Camera*, *Photos*; `pad_photo_full`), each photo you
   keep in the album is also saved in the screenshots folder at the game's resolution. Off by default; a 4K picture takes
   about 33 MB. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
@@ -347,6 +351,9 @@ The latest setup includes the features below. Each dated entry records what chan
   (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
 - **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
   stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
+- **Mods with bigger models load:** a model or outfit no longer goes missing when a mod's version of it is much larger
+  than the game's and the mod brings no size table of its own. The memory set aside for it now follows the size the
+  model file states, not a guess from its compressed size.
 - **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
   through a cave's mouth, and torches, lanterns, campfires and your placed lights glow. Set its strength, height, clear
   distance, sunlight, lamps and tint under
