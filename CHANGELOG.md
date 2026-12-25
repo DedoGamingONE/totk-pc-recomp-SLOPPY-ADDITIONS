@@ -89,6 +89,21 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-25
+
+In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.
+
+Highlights:
+
+- **A new settings menu** with tabs along the top, one page per subject and the game in view beside it.
+- **Weather, water and air:** volumetric fog, sky color, wet ground, puddles, clearer water, fireflies and falling leaves.
+- **Look presets** you can save and share, which can switch by day, night and place, and every color preset in one list.
+- **Free camera:** pause the world, lock on to a character, record flights, stop at walls, pose Link and take sharper photos.
+- **Actor randomizer** and a bigger spawner, a live actor list, enemy health and damage numbers.
+- **Your Link:** walking, running and gliding speeds, stamina, gravity, size, dyed outfits and saved places to teleport to.
+- **No-cel-shading changes for ZGW's Zelda,** by courtesy of the ZGW team: no line across the forehead, metal and gems that look it.
+- **Faster game code and a Setup that recovers from crashes.** The first update builds the game's code again, so allow time for it.
+
 - **Every color preset in one list, and a new one:** *Color profile* (*F1 › Graphics › Color*) now holds the built-in presets, the
   eight looks from Setup and your own files from `color-presets`, where the files had a row of their own further down. A file
   you put in the folder shows up without a restart, and the row keeps the name of the preset you picked. New among them is

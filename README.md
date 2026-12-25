@@ -128,7 +128,7 @@ Back up `profile/save` first. Both platforms keep your saves, settings and mods 
 
 | Platform | How to update |
 |---|---|
-| Windows | Use **F1 → System → General** or run the setup from the latest `-windows.zip`. |
+| Windows | Use **F1 → System → General** (**F1 → General → Updates** in 1.8.0 and earlier) or run the setup from the latest `-windows.zip`. |
 | [Linux (experimental)](#linux-experimental) | Download the new `-linux-x86_64.AppImage`, make it executable and run it on the same folder. |
 
 The following steps apply to Windows.
