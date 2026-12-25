@@ -86,6 +86,15 @@ def planted(args, top, objects, i, name, fault):
     return False, f'{name}: "{what}" in {file} was NOT noticed'
 
 
+def no_core_dumps():
+    """Planted faults crash on purpose. A dump handler behind a pipe (WSL has one) ignores a limit of 0; at a limit of 1
+    byte Linux writes no dump at all, to a file or to a pipe."""
+    if not WIN:
+        import resource
+        hard = resource.getrlimit(resource.RLIMIT_CORE)[1]
+        resource.setrlimit(resource.RLIMIT_CORE, (min(1, hard) if hard >= 0 else 1, hard))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--cc', default=os.environ.get('CC', 'clang'))
@@ -95,6 +104,7 @@ def main():
     ap.add_argument('--no-faults', action='store_true')
     ap.add_argument('--jobs', type=int, default=6)
     args = ap.parse_args()
+    no_core_dumps()
     names = [n for n in platform_faults.FAULTS if not args.only or n in args.only.split(',')]
     bad = 0
     with tempfile.TemporaryDirectory(prefix='totk-platform-', ignore_cleanup_errors=True) as tmp:
