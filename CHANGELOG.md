@@ -108,6 +108,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Zelda's navel sits in its hollow with Cel shading off:** ZGW draws it as a grey dot over a pale patch, a little below
   the hollow in her body's shape, so smooth lighting showed two marks. The recomp no-cel-shading changes for ZGW's Zelda now
   shade the hollow itself, on all 18 skin tones. Run Setup again to rebuild her skin. Her original model is the ZGW team's work.
+- **In-game updates no longer get stuck on a leftover folder:** the update stopped with "setup is in use" every time when
+  Windows would not delete what an earlier update left behind. Read-only files are now deleted, anything else that
+  is stuck is left aside while the update goes on, and `logs/update-fail.log` names the file and Windows' reason.
+- **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
+- **Time stop adds exactly nothing to the clock:** the cheat left out the step's length instead of making it zero, so a
+  leftover number could be added to the world's time while it should stand still.
 
 ## 1.9.0 — 2026-12-25
 

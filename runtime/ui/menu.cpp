@@ -1785,6 +1785,7 @@ static void tab_lighting(float scale) {
         opt_slider("TOTK_GTAO_STRENGTH", UI_MENU_GTAO_STR, 0, 200, UI_MENU_GTAO_STR_DESC, 10, "%.0f %%");
         opt_slider("TOTK_GTAO_RADIUS", UI_MENU_GTAO_RAD, 0.2f, 4.0f, UI_MENU_GTAO_RAD_DESC, 0.1f, "%.1f m");
     }
+    opt_slider("TOTK_GAME_AO", UI_MENU_GAME_AO, 0, 100, UI_MENU_GAME_AO_DESC, 10, "%.0f %%");
 
     opt_group(UI_MENU_GRP_SSR);
     static const UiTextId rt_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH};
