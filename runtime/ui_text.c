@@ -487,6 +487,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GTAO_RAD] = "GTAO world radius",
     [UI_MENU_GTAO_RAD_DESC] = "How far around each point, in meters, the ambient occlusion looks for surfaces that "
                               "block light: 0.2 to 4.0 m. Larger darkens wider areas.",
+    [UI_MENU_GAME_AO] = "Game's own ambient occlusion",
+    [UI_MENU_GAME_AO_DESC] = "How much of the game's own ambient occlusion stays. Worked out at quarter size, it can "
+                             "leave dark edges and flicker on far buildings at high resolutions. 0 % turns it off; XeGTAO "
+                             "or ray-traced ambient occlusion can take its place. Applies at once.",
     [UI_MENU_SMAA] = "Anti-aliasing (SMAA)",
     [UI_MENU_SMAA_DESC] = "Smooths jagged edges of the 3D scene with SMAA before the HUD is drawn, so text and icons "
                           "stay sharp. High and Ultra also find diagonal edges. Applies at once.",
