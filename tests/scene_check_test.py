@@ -149,7 +149,7 @@ class SceneCheckTest(unittest.TestCase):
         code, text = self.command('check', *args, '--build', f'v1={t / "bad"}')
         self.assertEqual(code, 1)
         self.assertIn('pictures differ', text)
-        self.assertEqual((t / 'turns.txt').read_text().split('\n')[:2], ['take scene-check 3m 1h share', 'give scene-check None'])
+        self.assertEqual((t / 'turns.txt').read_text().split('\n')[:2], ['take scene-check 5m 1h share', 'give scene-check None'])
 
 
 if __name__ == '__main__':

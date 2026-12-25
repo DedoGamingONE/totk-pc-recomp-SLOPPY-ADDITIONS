@@ -51,7 +51,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 CELL = 10          # picture blocks of 10x10 pixels: averages out grass, particles and other fine motion
 MAX_ODD = 25       # a baseline whose unchanged runs differ by more lasting odd blocks than this could not show a missing object
-RUN_EXTRA = 35     # seconds a run needs besides its own: the start, the save load, the reports
+RUN_EXTRA = 35     # seconds a run needs besides its own: the start, the save load, the reports; beside other games 65
 ODD = 25           # a block this many levels (of 255) away from every reference is odd
 PERF = re.compile(r'perf: frame (\d+): interval avg ([\d.]+) ms max ([\d.]+) ms.*?replay avg ([\d.]+) ms; ab \d+/(\d+); '
                   r'world (-?[\d.]+) s; main avg ([\d.]+) ms; workers avg ([\d.]+) ms')
@@ -437,7 +437,7 @@ def main():
             mark = fingerprint(cfg, builds[v], m, name)
             todo = [out / key / f'r{i + 1}' for i in range(a.repeat)]
             missing = [f for f in todo if not kept_run(f, mark)]
-            with turn(cfg, len(missing) * (cfg['scenes'][name]['seconds'] + RUN_EXTRA)) if missing else contextlib.nullcontext():
+            with turn(cfg, len(missing) * (cfg['scenes'][name]['seconds'] + RUN_EXTRA + 30 * cfg.get('shared', False))) if missing else contextlib.nullcontext():
                 for f in missing:
                     r = launch(cfg, builds[v], key, v, m, name, f)
                     print(f'{key} {f.name}: {line(r)}' + ''.join(f'\n    FAIL {b}' for b in r['bad']), flush=True)
@@ -471,7 +471,7 @@ def main():
             base = json.loads((store / 'baseline.json').read_text(encoding='utf-8'))
             refs = [[blocks(p) for p in picture_paths(d)] for d in sorted(store.glob('ref*'))]
             f = out / key / 'check'
-            with turn(cfg, cfg['scenes'][name]['seconds'] + RUN_EXTRA):
+            with turn(cfg, cfg['scenes'][name]['seconds'] + RUN_EXTRA + 30 * cfg.get('shared', False)):
                 r = launch(cfg, builds[v], key, v, m, name, f)
             fails, notes = judge(r, f / 'shots', base, refs)
             (f / 'result.json').write_text(json.dumps(dict(r, fails=fails, notes=notes), indent=1), encoding='utf-8')
