@@ -494,6 +494,43 @@ Tested on 1.2.1 and 1.4.3 at the Blue Bokoblin camp in I-7 (`TOTK_MAP_TRAVEL_TES
 mask worn, a Bokoblin walks up beside Link and does not attack, as with the real Majora's Mask; when Link swings at it,
 it is alerted and fights back.
 
+## Animals ignore Link (`cheat_animals`)
+
+From a player's request (hunting, photos, blupee farming). Stealth is not enough for it: that cheat only silences Link,
+and a deer also sees him from 50 m. This is the one switch on the tab that is no patch set; `runtime/animals_calm.c`
+changes a table the game has loaded, and the animals' own copies of it.
+
+Every creature has a perception receiver. It asks the physics world what is near it, adds whatever makes a noise in
+earshot, and lets its senses judge what it collected. The question carries a filter, a row of `SubLayerHitMaskSensorCollection` in `Phive/Config/PhiveConfig.byml`
+with one bit for each kind of thing (`PerceptionPlayer` is bit 1, `PerceptionSage` bit 15). The switch takes those two
+bits out of the rows wildlife uses, and puts them back when it goes off:
+
+| row | game | switch on | used for |
+|---|---|---|---|
+| `PerceptionFilterPrey` | `0xe41f` | `0x641d` | everything the animal can notice |
+| `PerceptionFilterPreySight` | `0x8403` | `0x0401` | its sight, on top of that |
+| `PerceptionFilterPreyInAlerted` | `0x1e41f` | `0x1641d` | the first row's stand-in once it is alarmed |
+
+The game reads the row at every question (1.2.1 main+0x67E01C, 1.4.3 near main+0x27A6B3C). That alone hides only a
+silent Link: noises are added without the question. Each sense has a mask of its own too, checked against everything
+collected (1.2.1 main+0x64DC30, 1.4.3 main+0x451FFC) and copied from its row when the animal is made. Hearing and
+intuition use `PerceptionFilterNone`, which monsters share, so that row stays, and the two bits come out of the masks in
+the sight, hearing and intuition of the animals themselves (receiver: component +0x380, row at +0x38, senses from +0x40,
+mask at +0x18 of a sense), ten times a second for animals that are new. The switch therefore works at once and for
+animals already there. The sense for terrors is left alone.
+
+The table is reached from main+0x462E038 on 1.2.1 and main+0x3AD27C8 on 1.4.3; the rows
+are found by their names, and a table that does not look like this one is left alone (the log says so).
+
+The rows belong to deer, boar, foxes, squirrels, blupees, birds, fish, sand seals and wild cattle, and also to cows,
+goats, sheep and dogs, which then ignore Link too. No monster uses them. Bears and wolves (`PerceptionFilterPredator`),
+horses (`PerceptionFilterHorse`) and cuccos (`PerceptionFilterKokko`) have rows of their own and act as usual. Fire,
+blasts and other scares go through `TerrorFilterTable`, which stays as it is.
+
+To test it, use animals the game places itself. Those made with the actor spawner walk off by themselves, with the
+switch on or off. Does near 2416 -425 (minimap numbers): with the switch off the two nearest ran from 10 m to 50 m
+(1.2.1) and from 10 m to 30 m (1.4.3); with it on they stayed where they were while Link walked past.
+
 ## Verifying a switch in one run
 
 The switch row can be clicked, and a scripted run can do the same without input through the menu's test hook

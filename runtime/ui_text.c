@@ -2578,6 +2578,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_PATCH] = "Patch: %s",
     [UI_MENU_MODS_PATCH_DESC] = "A fix the setup made from your own copy of the mod above. It loads directly above that "
                                 "mod, whatever the order. Applies at the next start.",
+    [UI_MENU_MODS_POSE_WHEEL] = "ZGW poses on the ability wheel",
+    [UI_MENU_MODS_POSE_WHEEL_DESC] = "The Map slot of the ability wheel (hold L) becomes ZGW and opens ZGW's pose menu. "
+                                     "There, A picks and B leaves. The map still opens with Minus. Applies at once.",
+    [UI_MENU_MODS_POSE_PLAY] = "ZGW poses in normal play",
+    [UI_MENU_MODS_POSE_PLAY_DESC] = "Your character holds the body pose you picked in ZGW's pose menu whenever you stand still, "
+                                    "not only in the selfie camera. Pick the pose again to stop. Applies at once.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
@@ -2641,6 +2647,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
     [UI_MENU_NATIVE_MASK] = "Majora's Mask everywhere", [UI_MENU_NATIVE_MASK_DESC] = "Monsters that would fall for Majora's Mask see you and leave you alone, as if you wore it. Hit one and it fights back. Bosses still attack.",
+    [UI_MENU_CHEAT_ANIMALS] = "Animals ignore Link", [UI_MENU_CHEAT_ANIMALS_DESC] = "Birds, deer, boar, fish, blupees and other wildlife do not notice you, so they do not run away. Farm animals and dogs ignore you too. Hits, fire and blasts still scare them; bears, wolves, horses and cuccos act as usual.",
     [UI_MENU_NATIVE_FAIRIES] = "Infinite fairies", [UI_MENU_NATIVE_FAIRIES_DESC] = "A fairy that saves Link stays in your pouch.",
     [UI_MENU_NATIVE_NO_FAIRY] = "Fairies do not save Link", [UI_MENU_NATIVE_NO_FAIRY_DESC] = "Link is defeated when his hearts run out, even with fairies in your pouch. The fairies stay there.",
     [UI_MENU_NATIVE_ARROW_MATERIALS] = "Infinite arrow materials", [UI_MENU_NATIVE_ARROW_MATERIALS_DESC] = "A material you put on an arrow is not taken from your pouch. You need at least one of it. Works with Auto-attach to arrows.",

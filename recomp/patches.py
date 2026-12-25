@@ -85,6 +85,7 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +0x280..0x2df   host calls of the cheats for Link and enemies (runtime/player_cheats.c, sets player_life, player_stamina,
 #                   player_drop and damage_dealt), and their two floats at +0x2f0..0x2f7
 #   +0x400..0x64f   host calls of the larger Dream Home (runtime/dream_home.c, set dream_home)
+#   +0x770..0x7af   the pose menu's host calls on the ability wheel (runtime/zgw_wheel.c, set zgw_wheel)
 #   +0xc00..0xcff   host calls of Descend (runtime/descend.c, set descend_own), also +0xd20..0xd3f
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)

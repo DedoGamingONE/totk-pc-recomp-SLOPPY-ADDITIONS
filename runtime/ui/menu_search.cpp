@@ -302,6 +302,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},
         {"TOTK_AUTOBUILD_NORMAL_LOOK", "autobuild green colour color texture zonaite ultrahand original look tint"},
         {"TOTK_FAST_QUICK_MENU", "quick menu shortcut d-pad dpad weapon wheel fast"},
+        {"TOTK_CHEAT_ANIMALS", "animal animals wildlife hunt hunting bird deer boar fox fish blupee run away flee scared photo phantom"},
         {"TOTK_DREAM_HOME", "house home housing rooms"},
         {"TOTK_CHEAT_DAMAGE", "damage multiplier attack power strength stronger one hit kill"},
         {"TOTK_DAMAGE_TAKEN", "damage multiplier defense defence armor armour god mode invincible hard mode difficulty"},
