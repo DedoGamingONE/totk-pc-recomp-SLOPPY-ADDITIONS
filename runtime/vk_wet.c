@@ -277,6 +277,7 @@ void vk_wet_keep(VkExec *ex, const VkExecJob *j) {
             const VkImageLayout GEN = VK_IMAGE_LAYOUT_GENERAL;
             VkImageCopy r = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                              .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .extent = {w, h, 1}};
+            vk_exec_barrier(ex);   // a target in the feedback layout goes back to GENERAL, which the copy names
             VkProfSpan span = vk_prof_begin(ex->cb, PROF_WET);
             img_barrier(ex->cb, j->normal.image, 1, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CP, VK_ACCESS_2_TRANSFER_READ_BIT, GEN);
             img_barrier(ex->cb, G.normal.img, 1, ALL, 0, CP, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
