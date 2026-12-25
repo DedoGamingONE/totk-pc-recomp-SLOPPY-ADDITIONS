@@ -16,3 +16,6 @@ void plat_linux_signal_stack(void);
 size_t plat_linux_stack_extra(void);
 // The first number in a small file of /proc or /sys; 0 when there is none.
 int plat_linux_read_number(const char *path, uint64_t *value);
+// Starts a program (a path, or a name to look for) in a session of its own, with no descriptor of ours; folder may be NULL.
+// 1 when it runs. Nobody has to wait for it (plat_process_linux.c).
+int plat_linux_start_apart(const char *program, char *const *argv, const char *folder);

@@ -9,7 +9,7 @@
 
 const int plat_os_folds_case = 1;
 
-// ---- paths and errors
+// ---- errors and paths
 static __thread DWORD last_error;   // of this thread's last failed plat_fs_* call
 int plat_fs_os_error(void) { return (int)last_error; }
 
@@ -26,31 +26,17 @@ static int failed_with(DWORD e) {
 }
 static int done(BOOL ok) { return ok ? PLAT_FS_OK : failed_with(GetLastError()); }
 
-enum { PATH_ROOM = 2048 };
-typedef struct { wchar_t s[PATH_ROOM]; } Wide;
-static int widen(const char *path, Wide *w) {
-    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w->s, PATH_ROOM)) return 1;
-    w->s[0] = 0;
-    SetLastError(ERROR_FILENAME_EXCED_RANGE);
-    return 0;
-}
-static int narrow(const wchar_t *s, int n, char *out, size_t room) {   // n characters, or -1 up to the end
-    int k = room ? WideCharToMultiByte(CP_UTF8, 0, s, n, out, (int)room - 1, NULL, NULL) : 0;
-    if (k) out[k] = 0;
-    return k != 0;
-}
-
 int plat_full_path(const char *path, char *out, size_t cap) {
     Wide given, full;
     if (!widen(path, &given)) return 0;
-    DWORD n = GetFullPathNameW(given.s, PATH_ROOM, full.s, NULL);
-    return n && n < PATH_ROOM && narrow(full.s, -1, out, cap);
+    DWORD n = GetFullPathNameW(given.s, WIDE_ROOM, full.s, NULL);
+    return n && n < WIDE_ROOM && narrow(full.s, -1, out, cap);
 }
 
 int plat_temp_dir(char *out, size_t cap) {
     Wide w;
-    DWORD n = GetTempPathW(PATH_ROOM, w.s);   // ends in a separator
-    if (!n || n >= PATH_ROOM) return 0;
+    DWORD n = GetTempPathW(WIDE_ROOM, w.s);   // ends in a separator
+    if (!n || n >= WIDE_ROOM) return 0;
     while (n > 1 && (w.s[n - 1] == L'\\' || w.s[n - 1] == L'/')) w.s[--n] = 0;
     return narrow(w.s, -1, out, cap);
 }
@@ -216,10 +202,10 @@ int plat_file_set_readonly(const char *path, int on) {
 // Gives a file the name of another in one step, also while programs that allow its deletion have the other one open:
 // they keep the old content. That is newer than MoveFileEx (Windows 10 1709, NTFS), which waits for them all to close it.
 static int take_name(const Wide *from, const Wide *to, int durable) {
-    struct { FILE_RENAME_INFO i; wchar_t more[PATH_ROOM]; } r = {.i.Flags = 1 | 2};   // replace, POSIX semantics
+    struct { FILE_RENAME_INFO i; wchar_t more[WIDE_ROOM]; } r = {.i.Flags = 1 | 2};   // replace, POSIX semantics
     enum { RENAME_INFO_EX = 22 };
-    DWORD n = GetFullPathNameW(to->s, PATH_ROOM, r.i.FileName, NULL);
-    if (!n || n >= PATH_ROOM) return 0;
+    DWORD n = GetFullPathNameW(to->s, WIDE_ROOM, r.i.FileName, NULL);
+    if (!n || n >= WIDE_ROOM) return 0;
     r.i.FileNameLength = n * sizeof(wchar_t);
     HANDLE h = CreateFileW(from->s, DELETE | SYNCHRONIZE, SHARE_ALL, NULL, OPEN_EXISTING,
                            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS | (durable ? FILE_FLAG_WRITE_THROUGH : 0), NULL);
@@ -320,7 +306,7 @@ static int hand_over(Listing *l, const wchar_t *name, size_t n, int kind, uint64
 static int list_plain(Wide *dir, Listing *l) {
     WIN32_FIND_DATAW e;
     size_t n = wcslen(dir->s);
-    if (n + 3 > PATH_ROOM) return failed_with(ERROR_FILENAME_EXCED_RANGE);
+    if (n + 3 > WIDE_ROOM) return failed_with(ERROR_FILENAME_EXCED_RANGE);
     wcscpy(dir->s + n, L"\\*");
     HANDLE h = FindFirstFileW(dir->s, &e);
     if (h == INVALID_HANDLE_VALUE) return failed_with(GetLastError());
@@ -339,7 +325,7 @@ static int list_plain(Wide *dir, Listing *l) {
 static int same_when_open(const Wide *dir, const FILE_ID_BOTH_DIR_INFO *e, const PlatFileId *listed) {
     Wide path = *dir;
     size_t n = wcslen(path.s), k = e->FileNameLength / sizeof *path.s;
-    if (n + 1 + k + 1 > PATH_ROOM) return 0;
+    if (n + 1 + k + 1 > WIDE_ROOM) return 0;
     path.s[n] = L'\\';
     memcpy(path.s + n + 1, e->FileName, k * sizeof *path.s);
     path.s[n + 1 + k] = 0;

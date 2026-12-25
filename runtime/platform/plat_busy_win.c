@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { PATH_ROOM = 2048, FILES = 256, NAMED = 8 };
+enum { FILES = 256, NAMED = 8 };
 typedef struct {
     const char *dir;
     UINT n;
@@ -73,10 +73,10 @@ static void name_holders(const Files *f, char *out, size_t cap) {
 void plat_fs_busy_reason(const char *dir, char *out, size_t cap) {
     if (!cap) return;
     *out = 0;
-    wchar_t wide[PATH_ROOM];
-    if (!MultiByteToWideChar(CP_UTF8, 0, dir, -1, wide, PATH_ROOM)) return;
+    Wide wide;
+    if (!widen(dir, &wide)) return;
     // A rename needs the right to delete the folder, which one made by a run as administrator can refuse.
-    HANDLE h = CreateFileW(wide, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    HANDLE h = CreateFileW(wide.s, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h == INVALID_HANDLE_VALUE) {
         if (GetLastError() == ERROR_ACCESS_DENIED) snprintf(out, cap, "no permission to rename it");
         return;
