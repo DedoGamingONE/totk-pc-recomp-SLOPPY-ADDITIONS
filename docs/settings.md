@@ -327,11 +327,11 @@ The built-in Descend, on game versions 1.2.1 and 1.4.3 (QOL tab). While aiming A
 
 ## Online co-op
 
-Not finished, so the game does not show it: `online_tab = 1` adds the Online tab and the chat keys to the menu on 1.4.3. Without it none of the settings below do anything. How it works and how to test it: [online.md](online.md).
+Not finished, so the released game does not have it: nothing in `totk.ini` turns it on, and none of the settings below do anything. They work only in a build made for testing it, on 1.4.3: [online.md](online.md).
 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
-| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, in a build made for testing it. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
 | `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts up to 3 guests on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_port` (default `5578`) | TCP port for hosting or joining a co-op session (1 to 65535). Takes effect at the next start. | Online co-op only. | Caution |
