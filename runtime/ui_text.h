@@ -475,6 +475,10 @@ typedef enum {
     UI_MENU_MODS_PATCH_DESC,
     UI_MENU_MODS_PATCH_STALE,        // why that switch cannot be changed: the mod's files changed since the setup
     UI_MENU_MODS_PATCH_CEL_OFF,      // the description of a patch made for cel shading off (patch.txt when=cel_off)
+    UI_MENU_MODS_POSE_WHEEL,         // the label of the port's patch for ZGW's pose menu (zgw_wheel.c)
+    UI_MENU_MODS_POSE_WHEEL_DESC,
+    UI_MENU_MODS_POSE_PLAY,          // the same for the picked pose in normal play
+    UI_MENU_MODS_POSE_PLAY_DESC,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason
     // The conflict table (mods.h ModConflict), printf: the count, the other mod's name
@@ -615,6 +619,7 @@ typedef enum {
     UI_MENU_FIRST_PERSON_PAD, UI_MENU_FIRST_PERSON_PAD_DESC,
     UI_MENU_RAGDOLL_KEY, UI_MENU_RAGDOLL_KEY_DESC,
     UI_MENU_RAGDOLL_PAD, UI_MENU_RAGDOLL_PAD_DESC,
+    UI_MENU_HOOD_KEY, UI_MENU_HOOD_KEY_DESC, UI_MENU_HOOD_PAD, UI_MENU_HOOD_PAD_DESC, UI_MENU_HOOD_NONE,
     UI_MENU_PAUSE_KEY, UI_MENU_PAUSE_KEY_DESC, UI_MENU_PAUSE_PAD, UI_MENU_PAUSE_PAD_DESC,
     UI_MENU_PAUSE_NOW, UI_MENU_PAUSE_NOW_DESC, UI_PAUSE_ON, UI_PAUSE_OFF, UI_PAUSE_NOT_NOW,
     UI_MENU_GRP_MENU_CAM, UI_MENU_MENU_CAM, UI_MENU_MENU_CAM_DESC, UI_MENU_MENU_CAM_SIDE, UI_MENU_MENU_CAM_SIDE_DESC,

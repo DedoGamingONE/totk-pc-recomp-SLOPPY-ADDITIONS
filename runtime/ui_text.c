@@ -1955,6 +1955,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
     [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
         "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_KEY] = "Hood up / down key",
+    [UI_MENU_HOOD_KEY_DESC] = "A key or mouse button that lowers or raises the Hylian Hood, in play, as Cece in Hateno Village "
+        "does. None by default. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_PAD] = "Hood up / down button",
+    [UI_MENU_HOOD_PAD_DESC] = "Gamepad combo that lowers or raises the Hylian Hood, as the key does. The game does not see "
+        "the combo's buttons while they are held together. Off by default.",
+    [UI_MENU_HOOD_NONE] = "Only the Hylian Hood can be lowered",
     [UI_MENU_PAUSE_KEY] = "Pause the world key",
     [UI_MENU_PAUSE_KEY_DESC] = "A key or mouse button that freezes the world: Link, enemies, physics, weather, effects and "
         "sound. The free camera and this menu keep working. Press it again to go on. Off by default.",
@@ -2571,6 +2578,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_PATCH] = "Patch: %s",
     [UI_MENU_MODS_PATCH_DESC] = "A fix the setup made from your own copy of the mod above. It loads directly above that "
                                 "mod, whatever the order. Applies at the next start.",
+    [UI_MENU_MODS_POSE_WHEEL] = "ZGW poses on the ability wheel",
+    [UI_MENU_MODS_POSE_WHEEL_DESC] = "The Map slot of the ability wheel (hold L) becomes ZGW and opens ZGW's pose menu. "
+                                     "There, A picks and B leaves. The map still opens with Minus. Applies at once.",
+    [UI_MENU_MODS_POSE_PLAY] = "ZGW poses in normal play",
+    [UI_MENU_MODS_POSE_PLAY_DESC] = "Your character holds the body pose you picked in ZGW's pose menu whenever you stand still, "
+                                    "not only in the selfie camera. Pick the pose again to stop. Applies at once.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "

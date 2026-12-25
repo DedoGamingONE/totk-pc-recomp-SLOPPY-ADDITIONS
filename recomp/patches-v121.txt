@@ -1318,12 +1318,21 @@ site freecam main cb42ac f9400e68 94e9df29   # ldr x8, [x19, #0x18] -> bl page+0
 # off by default. Each site replaces the instruction at the main offset for as long as its switch is on, so every one of
 # these switches is live; the game needs no restart and no rebuild to change one. The words are the replacements
 # tools/cheats.py derives for the same offsets from the 1.2.1 cheat file, so a native switch and the mod cheat of the same
-# name run identical code at the same address (docs/cheats-native.md maps them). Site addresses are main offsets in
+# name run identical code at the same address (docs/cheats-native.md maps them), except where a set says otherwise
+# (native_durability and native_health). Site addresses are main offsets in
 # 1.2.1; the 1.1.0 and 1.4.3 tables have no such sets yet, and the runtime says so on the switch.
+# Infinite durability: the first two sites are where the game copies the uses left on an equipped weapon, bow or shield
+# (the first) and on what is fused to it (the second) into the save data. They set the uses to the item's maximum and copy
+# that. x8 is the object that holds the uses, its number at +8; the maximum is an object of its own, which the item's
+# life component points to at +0x1838. The cheat file reads the maximum at x8+0x18 instead, past the end of the object: the
+# right number only while the maximum's object happens to lie directly behind it in memory.
+#   ldr x9, <the maximum's object>; clz x10, x9; lsr x10, x10, #6; neg x10, x10; and x10, x10, x8; orr x9, x9, x10 (x8 when
+#   there is none, so the uses stay as they are; no flags change and no branch); ldr w1, [x9, #8]; str w1, [x8, #8]
+# The third site is no wear: it takes the cost of a shot from the energy left in a rod that shoots gems.
 set native_durability TOTK_CHEAT_DURABILITY 0
-site native_durability main 835f58 b9400901 b9401901 b9000901   # ldr w1, [x8, #8] -> ldr w1, [x8, #0x18]; str w1, [x8, #8]
-site native_durability main 836440 b9400901 b9401901 b9000901   # the same, its other caller
-site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: no wear is taken
+site native_durability main 835f58 b9400901 f94c1ee9 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901   # x23 the life component
+site native_durability main 836440 b9400901 f94116a9 f9417d29 f94c1d29 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901   # x21 the fused actor: its component is [[x21, #0x228], #0x2f8]
+site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: a shot costs 0
 
 # Weapon durability multiplier (TOTK_DURABILITY_MULT, the Gameplay row "Weapon durability"; runtime/durability_mult.c):
 # the life component's update adds up the damage it is about to take (x19 the component, w8 and w9 the two parts). Gear
@@ -1360,7 +1369,9 @@ site native_food main 1a6d3d0 54fffccc 17ffffe6   # b.gt -> b: always take the b
 set native_shopping TOTK_CHEAT_FREE_SHOPPING 0
 site native_shopping main 1e8b2a0 5a980716 1a9813f6   # cneg w22, w24, ne -> csel w22, wzr, w24, ne: the price is 0
 set native_health TOTK_CHEAT_HEALTH 0
-site native_health main 64c008 f9400008 b9401808 b9000808 f9400008   # ldr x8, [x0] -> ldr w8, [x0, #0x18]; str w8, [x0, #8]; ldr x8, [x0]
+# x0 holds the health and x19 is the life component, with the maximum's object at +0x1838: as in native_durability, with x0
+# standing in when there is none, and not at x0+0x18 as in the cheat file. Then the game's own ldr x8, [x0].
+site native_health main 64c008 f9400008 f94c1e68 dac01109 d346fd29 cb0903e9 8a000129 aa090108 b9400908 b9000808 f9400008
 set native_stamina TOTK_CHEAT_STAMINA 0
 site native_stamina main 9f1dc4 1e212841 1e204041   # fadd s1, s2, s1 -> fmov s1, s2: the drain is not added
 set native_battery TOTK_CHEAT_BATTERY 0
@@ -1902,6 +1913,18 @@ site player_drop main cd74e8 94001904 @call:main+472b2a0 d503201f   # bl removeI
 site player_drop main 1a66454 97cdc978 @call:main+472b2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
 site player_drop main 1a66d4c 97cdc73a @call:main+472b2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
 site player_drop main 1a674e0 97cdc555 @call:main+472b2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# ZGW's pose menu in the ability wheel's Map slot (runtime/zgw_wheel.c). In the wheel's screen: the picture's path in x8
+# before its load, the lookup of the Map slot's name and the write of the name (x2 the message), and the choice (w8 the
+# slot's index, x19 the screen). The runtime switches the set with the patch's row in the Mods tab. Appended last so
+# every set above keeps its number.
+set zgw_wheel TOTK_ZGW_WHEEL_SITES 0
+site zgw_wheel main 1b1e198 f81f83a8 @call:main+472b770 f81f83a8   # stur x8, [x29, #-8]: the picture
+site zgw_wheel main 1b1e3d0 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1edd8 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1e414 aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ee1c aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ef1c 3100051f @call:main+472b7a0 3100051f   # cmn w8, #1: the choice
 
 # No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
 hook none

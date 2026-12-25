@@ -47,6 +47,7 @@
 #include "player_cheats.h"
 #include "spawner.h"
 #include "ui_text.h"
+#include "zgw_wheel.h"
 
 enum { STICK_MAX = 32767, STICK_DIR = 16384, TRIGGER_ON = 16384, RESCAN_MS = 1000 };
 
@@ -1392,6 +1393,33 @@ static uint32_t chat_pad_mask(int which) {
     return mask[which];
 }
 
+// TOTK_HOOD_PAD (live): gamepad combo that puts the hood up or down, none by default. Under lock.
+static uint32_t hood_pad_mask(void) {
+    static unsigned seen;
+    static int read;
+    static uint32_t mask;
+    unsigned v = cfg_version();
+    if (read && v == seen) return mask;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_HOOD_PAD");
+    mask = *s && strcasecmp(s, "none") ? input_pad_combo("TOTK_HOOD_PAD", s) : 0;
+    return mask;
+}
+
+// TOTK_HOOD_KEY (live): key that puts the hood up or down, none by default. Under lock.
+static int hood_key(void) {
+    static unsigned seen;
+    static int read, key;
+    unsigned v = cfg_version();
+    if (read && v == seen) return key;
+    read = 1, seen = v;
+    const char *s = cfg_value("TOTK_HOOD_KEY");
+    key = !*s || !strcasecmp(s, "none") ? KEY_NONE : input_key_id(s);
+    if (key == KEY_NONE && *s && strcasecmp(s, "none"))
+        rt_log("input: TOTK_HOOD_KEY=%s is not a key name (docs/controls.md)", s);
+    return key;
+}
+
 // TOTK_PAUSE_PAD (live): gamepad combo that pauses the world (true_pause.c), none by default. Under lock.
 static uint32_t pause_pad_mask(void) {
     static unsigned seen;
@@ -1951,6 +1979,34 @@ static void input_chat_gate(uint8_t down[CHAT_KEYS], int act, uint64_t *b) {
     }
 }
 
+// The hood button (armor_sets.c armor_hood_request): a fresh press of TOTK_HOOD_KEY or TOTK_HOOD_PAD, in play, not
+// while the menu or a text entry is open. The combo's buttons stay from the game as in input_first_person_gate. Under
+// lock; the caller acts after unlocking.
+static int input_hood_gate(int key_down, int act, uint64_t *b) {
+    static int key_held, combo_held, latched;
+    int fire = 0;
+    key_down = act && key_down;
+    if (key_down && !key_held) fire = 1;
+    key_held = key_down;
+    uint32_t mask = hood_pad_mask(), raw = 0;
+    int layout = pad_layout_get();
+    uint64_t mask_buttons = 0;
+    for (int p = PAD_SOUTH; mask && p <= PAD_GUIDE; p++) {
+        if (!(mask >> p & 1)) continue;
+        // as freecam_gate: the input script presses a position through the Switch buttons it stands for
+        uint8_t one[PAD_COUNT] = {0};
+        if (p < PAD_COUNT) one[p] = 1, mask_buttons |= input_map_pad_buttons(one, layout);
+        if (pad_seen[p] || (p < PAD_COUNT && script_seen & input_map_pad_buttons(one, layout))) raw |= 1u << p;
+    }
+    int combo = act && mask && raw == mask;
+    if (combo && !combo_held) fire = 1;
+    combo_held = combo;
+    if (combo) latched = 1;
+    else if (!raw) latched = 0;
+    if (latched) *b &= ~mask_buttons;
+    return fire;
+}
+
 // The depth of field focus lock (vk_dof.c vk_dof_measure_hotkey): a fresh press of TOTK_DOF_MEASURE_KEY or
 // TOTK_DOF_MEASURE_PAD, in play and in the free camera, not while the menu or a text entry is open (the menu has its
 // own Measure row). Under lock; the caller acts after unlocking.
@@ -2088,6 +2144,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     int ragdoll = 0, rag_key_down = 0;
     int anim = 0, anim_key_down = 0;
     uint8_t chat_down[CHAT_KEYS] = {0};
+    int hood = 0, hood_key_down = 0;
     int spawn_again = 0, sa_key_down = 0;
     int pause = 0, pa_key_down = 0;
     plat_mutex_lock(&lock);
@@ -2195,6 +2252,9 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
                 int ck = chat_key(k);
                 if (ck != KEY_NONE) { chat_down[k] = down[ck]; down[ck] = 0; }
             }
+            // The hood key reaches no binding while it is set; checked with its combo below
+            int hd_key = hood_key();
+            if (hd_key != KEY_NONE) { hood_key_down = down[hd_key]; down[hd_key] = 0; }
             // The depth of field focus lock key reaches no binding while it is set; checked with its combo below
             int dof_key = dof_measure_key();
             if (dof_key != KEY_NONE) { dof_key_down = down[dof_key]; down[dof_key] = 0; }
@@ -2318,12 +2378,14 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     fp_toggle = input_first_person_gate(fp_key_down, !toggle && !g_menu && !g_block, &b);
     ragdoll = input_ragdoll_gate(rag_key_down, !toggle && !g_menu && !g_block, &b);
     anim = input_anim_gate(anim_key_down, !toggle && !g_menu && !g_block, &b);
+    hood = input_hood_gate(hood_key_down, !toggle && !g_menu && !g_block, &b);
     spawn_again = input_spawn_again_gate(sa_key_down, !toggle && !g_menu && !g_block);
     pause = input_pause_gate(pa_key_down, !toggle && !g_menu && !g_block, &b, sl);
     int may_chat = !toggle && !g_menu && !g_block;
     input_chat_gate(chat_down, may_chat && coop_chat_ready(), &b);
     int quick = (b >> B_UP & 1 || sl[1] > 20000 ? QUICK_UP : 0) | (b >> B_DOWN & 1 || sl[1] < -20000 ? QUICK_DOWN : 0) |
                 (b >> B_A & 1 ? QUICK_SEND : 0) | (b >> B_B & 1 ? QUICK_LEAVE : 0);
+    zgw_wheel_input(&b, !toggle && !g_menu && !g_block);
     uint64_t photo = g_photo_press;
     g_photo_press = 0;
     unsigned fch_press = g_fch_press;
@@ -2343,6 +2405,7 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     if (ragdoll) ragdoll_request();
     coop_chat_quick_keys(quick);   // before the keys: what opens the list does not also act in it
     coop_chat_keys(chat_down, may_chat);
+    if (hood) armor_hood_request();
     if (pause) true_pause_toggle();
     if (anim) anim_hotkey();
     anim_live();

@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
   haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
   the surface and leaves the fog in front of it alone.
   ([#393](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/393))
+- **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
+  `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
   a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
   work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
@@ -125,9 +127,18 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
   textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
   and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
 - **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
   messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
   inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
+- **ZGW poses on the ability wheel (ZGW patch, new):** a switch under ZGW on the Mods tab turns the wheel's Map slot into
+  *ZGW*, with the logo from your own ZGW files, and opens ZGW's pose menu from there. In it, `A` picks the pose and `B`
+  leaves. The map still opens with Minus. Off by default, works at once; game 1.2.1 and 1.4.3.
+- **ZGW poses in normal play (ZGW patch, new):** with this switch under ZGW on the Mods tab, your character holds the pose you
+  picked in ZGW's pose menu whenever you stand still, not only in the selfie camera. Walk and the game's own animations
+  return; pick the pose again to stop. Off by default, works at once; game 1.2.1 and 1.4.3.
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.
@@ -146,7 +157,8 @@ The latest setup includes the features below. Each dated entry records what chan
   change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
   fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
   the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
-  Type an exact value on any slider or number row; it shows the range it takes. *Restart* and *Quit game* stand at the
+  Type an exact value on any slider or number row; it shows the range it takes. Enter, a click elsewhere or moving to
+  another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
   bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
   It replaces the old menu. ([guide](docs/menu.md))
 - **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
@@ -299,6 +311,8 @@ The latest setup includes the features below. Each dated entry records what chan
   the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
 - **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
   land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
 
 ## 1.8.0 — 2026-12-23
 
