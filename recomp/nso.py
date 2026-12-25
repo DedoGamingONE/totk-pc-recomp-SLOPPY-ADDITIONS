@@ -1,4 +1,3 @@
-# Adapted from LAS Recomp tools/nso.py @ da35b83 (MIT, Copyright (c) 2026 Peiikai).
 """NSO files: the executables of a Switch ExeFS (main, rtld, sdk, subsdk0-9) and of mods.
 
 An NSO is a 0x100-byte header and three segments, .text, .rodata and .data, each stored plain or as an LZ4 block. Loaded,
@@ -16,6 +15,7 @@ from functools import cached_property
 import lz4.block
 
 # ELF dynamic section tags (System V gABI, "Dynamic Section") and the GNU hash table's
+SHN_UNDEF = 0   # the section number of a symbol another module defines
 DT_NULL = 0
 DT_NEEDED = 1
 DT_PLTRELSZ = 2
@@ -170,27 +170,33 @@ class Nso:
         return [(self.cstr(self.strtab + name), info, shndx, value, size)
                 for name, info, _, shndx, value, size in ELF_SYM.iter_unpack(entries)]
 
+    def _named(self, defined):
+        """The symbols with a name that this module defines, or those it wants from others (st_shndx is SHN_UNDEF)."""
+        return [sym for sym in self.syms if sym[0] and (sym[2] != SHN_UNDEF) == defined]
+
     def imports(self):
-        """The named symbols other modules define (st_shndx is SHN_UNDEF)."""
-        return [s for s in self.syms if s[0] and not s[2]]
+        return self._named(defined=False)
 
     def exports(self):
-        """The named symbols this module defines."""
-        return [s for s in self.syms if s[0] and s[2]]
+        return self._named(defined=True)
 
     # ---- relocations
 
     @cached_property
     def relocs(self):
-        out = []
-        for table, size in ((DT_RELA, DT_RELASZ), (DT_JMPREL, DT_PLTRELSZ)):
-            if table in self.dyn:
-                start = self.dyn[table]
-                entries = memoryview(self.image)[start:start + self.dyn[size] // ELF_RELA.size * ELF_RELA.size]
-                out += [(off, info & 0xFFFFFFFF, info >> 32, addend)
-                        for off, info, addend in ELF_RELA.iter_unpack(entries)]
-        out += [(at, R_AARCH64_RELATIVE, 0, self.u64(at)) for at in self._relr_offsets()]
-        return out
+        """(offset, type, symbol, addend) of each: those for data, those of the PLT, then the packed ones."""
+        return [*self._rela(DT_RELA, DT_RELASZ), *self._rela(DT_JMPREL, DT_PLTRELSZ),
+                *((at, R_AARCH64_RELATIVE, 0, self.u64(at)) for at in self._relr_offsets())]
+
+    def _rela(self, address_tag, size_tag):
+        """The Elf64_Rela records of one table. r_info has the symbol in its upper half and the type in its lower."""
+        at = self.dyn.get(address_tag)
+        if at is None:
+            return
+        whole = self.dyn[size_tag] - self.dyn[size_tag] % ELF_RELA.size
+        for place, info, addend in ELF_RELA.iter_unpack(memoryview(self.image)[at:at + whole]):
+            symbol, kind = divmod(info, 1 << 32)
+            yield place, kind, symbol, addend
 
     def _relr_offsets(self):
         """The words DT_RELR relocates (1.4.3), all RELATIVE with the addend in the word itself. An even entry is the
@@ -221,8 +227,8 @@ def main(paths):
                                zip(SEGMENTS, (n.text, n.rodata, n.data))) + f', .bss {n.bss_size:#x}')
         print(f'  needs {", ".join(n.needed) or "nothing"}')
         print(f'  {len(n.syms)} symbols ({len(n.imports())} imported, {len(n.exports())} exported)')
-        print('  relocations: ' + (', '.join(f'{count} of type {kind}' for kind, count in
-                                             sorted(Counter(r[1] for r in n.relocs).items())) or 'none'))
+        kinds = Counter(kind for _, kind, _, _ in n.relocs)
+        print('  relocations: ' + (', '.join(f'{kinds[kind]} of type {kind}' for kind in sorted(kinds)) or 'none'))
 
 
 if __name__ == '__main__':

@@ -1,4 +1,3 @@
-# Adapted from LAS Recomp tools/lifter.py @ da35b83 (MIT, Copyright (c) 2026 Peiikai).
 """One A64 instruction as C: lift(w, pc).
 
 ROWS follows the encoding tables of the Arm Architecture Reference Manual, with a function per row that writes the
@@ -98,7 +97,7 @@ def bitfield(w, pc):
     field, above = number(ones(count) << at), number(ones(size) ^ ones(at + count))
     if opc == 2:
         return _set(w, f'{value} & {field}')
-    if opc == 0:   # copies of the top bit above the field
+    if opc == 0:   # SBFM: bit imms of Rn fills what is above the field
         top = f'(uint{size}_t)(-(int{size}_t)(({n} >> {imms}) & 1))'
         return _set(w, f'({top} & {above}) | ({value} & {field})')
     old, moved = general(w >> 31, w & 31), rotated(ones(imms + 1), immr, size)

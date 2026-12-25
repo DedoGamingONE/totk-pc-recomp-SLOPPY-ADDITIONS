@@ -1,4 +1,3 @@
-# Adapted from LAS Recomp tools/gen.py @ da35b83 (MIT, Copyright (c) 2026 Peiikai).
 """The translator: C for the code modules of the game and of mods.
 
   gen.py --exefs build/extracted/v121/exefs --out generated/v121 --patches recomp/patches-v121.txt

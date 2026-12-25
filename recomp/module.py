@@ -2,9 +2,6 @@
 starts the file names, and its instructions in C.
 
 Addresses here are guest addresses (base + image offset) unless a name or a comment says offset.
-
-The function seeds and the .eh_frame_hdr reader are adapted from LAS Recomp tools/analyze.py and tools/gen.py @ da35b83
-(MIT, Copyright (c) 2026 Peiikai).
 """
 import struct
 from functools import lru_cache
@@ -132,16 +129,16 @@ class Module:
         """The functions with unwind information, from the search table in .eh_frame_hdr (LSB Core, "Exception Frames"):
         a version byte, the encodings of three things, and those: the address of .eh_frame, the number of table entries,
         and the table, a pair of function and unwind record each."""
-        img, hdr = self.image, self.nso.eh_start
-        if not 0 < hdr < min(len(img), self.nso.eh_end):   # exlaunch's MOD0 gives an empty range
+        section, end = self.nso.eh_start, min(self.nso.eh_end, len(self.image))
+        if not 0 < section < end:   # exlaunch's MOD0 gives an empty range
             return []
-        _, frame_enc, count_enc, table_enc = img[hdr:hdr + 4]
-        r = Reader(img, hdr + 4, hdr)
+        frame_enc, count_enc, table_enc = self.image[section + 1:section + 4]
+        r = Reader(self.image, section + 4, section)
         r.pointer(frame_enc)
         count = r.number(count_enc)
         if table_enc == DATA_RELATIVE | SDATA4:   # what linkers write
-            starts = np.frombuffer(img, dtype='<i4', count=2 * count, offset=r.pos)[::2].astype(np.int64)
-            return (starts + self.base + hdr).tolist()
+            starts = np.frombuffer(self.image, dtype='<i4', count=2 * count, offset=r.pos)[::2].astype(np.int64)
+            return (starts + self.base + section).tolist()
         return [self.base + r.pointer(table_enc) for _ in range(2 * count)][::2]
 
     def init_functions(self):

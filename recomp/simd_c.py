@@ -1,4 +1,3 @@
-# Adapted from LAS Recomp tools/simd_c.py @ da35b83 (MIT, Copyright (c) 2026 Peiikai).
 """FP, Advanced SIMD, crypto and CRC32 instructions as C (part of recomp/lifter.py).
 
 The tables follow the encoding tables of the Arm Architecture Reference Manual (A64, "Scalar Floating-Point and Advanced
@@ -79,7 +78,7 @@ def _shuffle(vector, size, a, b, elements, fill=0):
     and then those of b; the C shuffle counts through whole registers. fill: the element for the lanes left over."""
     count, whole = len(elements), 16 >> size
     picked = [e if e < count else e - count + whole for e in elements] + [fill] * (whole - count)
-    return f'SHUF({a}, {b}, {", ".join(map(str, picked))})'
+    return f'SHUF({a}, {b}, {", ".join(f"{e}" for e in picked)})'
 
 
 NONE = -1, 0, 0   # no operand
@@ -155,7 +154,7 @@ def copy(i):
             return _write(vector, i.q, i.d, f'({vector}){{}} + ({ELEMENT[size]}){x(i.n)}')
         a = _vreg(vector, i.n)
         return _write(vector, i.q, i.d, _shuffle(vector, size, a, a, [index] * (16 >> size)))
-    if imm4 == 3:   # INS (general)
+    if imm4 == 3:   # INS from a general register
         _need(i.q)
         return set_v_lane(size, i.d, index, f'({ELEMENT[size]}){x(i.n)}')
     if imm4 == 5:   # SMOV, to a longer register than the element
@@ -395,7 +394,8 @@ ACROSS = {(0, 0b00011): 1, (1, 0b00011): 1,    # SADDLV, UADDLV
           (0, 0b11010): 3, (1, 0b11010): 3,    # SMINV, UMINV
           (0, 0b11011): 0}                     # ADDV
 # (opcode, bit 23), with U set: the operation of FMAXNMV and the like, and of the pairwise scalar instructions
-FP_REDUCE = {(0b01100, 0): 'FOP_MAXNM', (0b01100, 1): 'FOP_MINNM', (0b01111, 0): 'FOP_MAX', (0b01111, 1): 'FOP_MIN'}
+FP_REDUCE = {(opcode, minimum): f'FOP_{"MIN" if minimum else "MAX"}{number_wins}'
+             for opcode, number_wins in ((0b01100, 'NM'), (0b01111, '')) for minimum in (0, 1)}
 
 
 def across_lanes(i):
@@ -505,16 +505,28 @@ def by_element(i):
 
 # ---------------------------------------------------------------- FP vectors, and FP on one element of a vector
 
-# (U, bit 23, opcode). The comparisons are numbers in runtime/simd.h: 0 equal, 1 greater or equal, 2 greater, and 3 and 4
-# those two for absolute values.
-FP_COMPARE = {(0, 0, 0b11100): 0, (1, 0, 0b11100): 1, (1, 1, 0b11100): 2, (1, 0, 0b11101): 3, (1, 1, 0b11101): 4}
-FP_THREE_SAME = {
-    (0, 0, 0b11000): 'FOP_MAXNM', (0, 1, 0b11000): 'FOP_MINNM', (0, 0, 0b11010): 'FOP_ADD', (0, 1, 0b11010): 'FOP_SUB',
-    (1, 1, 0b11010): 'FOP_ABD', (0, 0, 0b11011): 'FOP_MULX', (1, 0, 0b11011): 'FOP_MUL', (0, 0, 0b11110): 'FOP_MAX',
-    (0, 1, 0b11110): 'FOP_MIN', (1, 0, 0b11111): 'FOP_DIV', (0, 0, 0b11111): 'FOP_RECPS', (0, 1, 0b11111): 'FOP_RSQRTS',
+# The three-same instructions by opcode: what each combination of U and bit 23 computes, in the order 00, 01, 10, 11. A name
+# is an operation (FOP_*) of runtime/simd_fp.h, with P. in front one on pairs. A number is a comparison of runtime/simd.h:
+# 0 equal, 1 greater or equal, 2 greater, and 3 and 4 those two for absolute values. '-': FMLA, FMLS or unallocated.
+FP_OPCODES = {
+    0b11000: 'MAXNM  MINNM   P.MAXNM  P.MINNM',
+    0b11010: 'ADD    SUB     P.ADD    ABD',
+    0b11011: 'MULX   -       MUL      -',
+    0b11100: '0      -       1        2',
+    0b11101: '-      -       3        4',
+    0b11110: 'MAX    MIN     P.MAX    P.MIN',
+    0b11111: 'RECPS  RSQRTS  DIV      -',
 }
-FP_PAIRWISE = {(1, 0, 0b11000): 'FOP_MAXNM', (1, 1, 0b11000): 'FOP_MINNM', (1, 0, 0b11010): 'FOP_ADD',
-               (1, 0, 0b11110): 'FOP_MAX', (1, 1, 0b11110): 'FOP_MIN'}
+FP_COMPARE, FP_THREE_SAME, FP_PAIRWISE = {}, {}, {}   # each by (U, bit 23, opcode)
+for _opcode, _row_text in FP_OPCODES.items():
+    for _column, _what in enumerate(_row_text.split()):
+        _key = _column >> 1, _column & 1, _opcode
+        if _what.isdigit():
+            FP_COMPARE[_key] = int(_what)
+        elif _what.startswith('P.'):
+            FP_PAIRWISE[_key] = 'FOP_' + _what[2:]
+        elif _what != '-':
+            FP_THREE_SAME[_key] = 'FOP_' + _what
 STEPS = 'FOP_RECPS', 'FOP_RSQRTS'   # these negate the first operand: 2 - a * b, (3 - a * b) / 2
 FP_SCALAR = {'FOP_MULX', 'FOP_ABD', *STEPS}
 
