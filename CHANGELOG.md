@@ -317,6 +317,18 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
   objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
   mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Movement speeds as sliders:** set how fast Link sprints, walks, climbs, swims and glides, each from a quarter to five
+  times the game's speed (the glider to ten), under *F1 › Cheats › Movement*. They change while you play. The old climbing, swimming and
+  glider speed cheats are now these sliders; what you had switched on carries over (`speed_run`, `speed_walk`,
+  `speed_climb`, `speed_swim`, `speed_glider`).
+- **Stamina, your way:** two sliders under *F1 › Cheats › Stamina* set what actions cost and how fast the wheel fills up
+  again, and four switches make only sprinting, gliding, climbing or swimming free (`stamina_drain`,
+  `stamina_recovery`, `stamina_free_*`).
+- **Moon jump:** choose a button under *F1 › Cheats › Movement* and Link rises for as long as you hold it, as fast as you
+  set (`moon_jump`, `moon_jump_speed`).
+- **Gravity:** make Link lighter or heavier, or the whole world with everything in it, from none at all to five times the
+  game's; a switch keeps the paraglider at its height (`gravity_link`, `gravity_world`, `glider_float`).
+- **Link's size:** from a fifth to five times his own, while you play (`link_size`).
 - **Fixed: ray-traced lighting on 1.4.3** now follows the game's own curve for dark corners where the place has one of
   its own, as it already did on 1.2.1.
 - **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
