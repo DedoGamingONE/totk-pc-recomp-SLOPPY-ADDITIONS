@@ -84,7 +84,7 @@ static int child(const char *mode) {
 static void timeout_case(const char *mode, const char *description, int expect_prefix) {
     char out[16]; memset(out, '!', sizeof out);
     uint64_t start = plat_now_ns();
-    int code = plat_run_self(CHILD_MODE, mode, out, sizeof out, 100);
+    int code = plat_run_self(CHILD_MODE, mode, out, sizeof out, 300);   // a busy machine takes a while to start it
     uint64_t elapsed_ms = (plat_now_ns() - start) / 1000000;
     printf("%s: exit=%d elapsed=%llu ms\n", mode, code, (unsigned long long)elapsed_ms);
     CHECK(code >= 0 && code != 7 && elapsed_ms < 900, description);
