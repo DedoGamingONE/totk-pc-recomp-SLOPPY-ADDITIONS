@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Shore foam and light through waves (new):** two more strengths in the Water group (*F1 › Graphics › Sky and weather*,
+  `water_foam`, `water_glow`), both off by default. Foam gathers where the water meets the shore and around rocks, posts and
+  legs, and waves glow when the sun stands behind them. With *Finer waves* on, water far away also sparkles less.
+  ([details](docs/graphics-suite.md#realistic-water))
 - **Smoother slanted edges with SMAA:** *High* and *Ultra* now draw one straight line through the small stairs of an edge near
   45 degrees, such as roofs, ropes and fences. Until now they made such edges a little rougher than *Medium* did.
 - **Free camera with one button:** turn on *Free camera button also leaves* (Keybinds tab, `freecam_cycle`, off by
