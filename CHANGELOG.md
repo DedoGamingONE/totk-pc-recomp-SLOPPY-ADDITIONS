@@ -89,6 +89,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+<<<<<<< HEAD
 - **A new look for the TotK Companion:** it wears the colours of your F1 menu theme, your own colours included. The Play
   page and the save slots show the picture of where you left Link, and the pages lost their clutter.
 - **Start settings before the game starts:** the companion's new page sets the resolution, upscaler, ray tracing, HDR,
@@ -99,6 +100,17 @@ The latest setup includes the features below. Each dated entry records what chan
   setting stops the game from starting.
 - **A rebuild keeps your language:** when mods made the game rebuild, the setup put the language back to the one chosen
   at the first install.
+||||||| 1b3f4646
+=======
+- **Free camera: one button to fly and to lock:** once the free camera is on, each tap of its button switches between
+  flying and a locked view with Link free to move, and the position, angle, roll and zoom stay, so you can correct the
+  framing as often as you like. Hold the button for half a second to go back to the game's camera, or set a button of
+  its own for that (*Leave the free camera*, `freecam_exit_pad` and `freecam_exit_key`). Until now the second press
+  locked the view and the third left it.
+- **Menus and conversations with the view locked:** ZGW's D-pad down wheel did not show, with the world behind it half
+  empty, and conversations had no text. Both came from the free camera hiding the game's HUD, which now lets menus and
+  conversations through.
+>>>>>>> origin/main
 - **Fixed: ambient occlusion showed black through fog.** With XeGTAO on, creases and corners in a foggy cave, or in the
   haze over distant land, stayed dark while the surfaces around them faded into the fog. The occlusion now darkens only
   the surface and leaves the fog in front of it alone.

@@ -145,7 +145,18 @@ bind_Y = pad:north, key:mouse_l
 
 ## Free camera
 
-On game 1.4.3, a chosen gamepad combo or a key steps the free camera through three stages: move, lock, and off again.
+On game 1.2.1 and 1.4.3, one gamepad button or combo, or one key, runs the free camera:
+
+| Press | Free camera off | Flying | Locked |
+|---|---|---|---|
+| tap | starts flying from the game camera's view | locks the view; Link gets the controls | flies on from the same view |
+| hold half a second | starts flying | back to the game's camera | back to the game's camera |
+
+So you can go back and forth to correct the framing or change Link's clothes: position, angle, roll and zoom stay. A
+note at the top of the picture says so when a flight starts and at its first lock. *Leave the free camera* on the Free
+camera page, or the optional `freecam_exit_pad` and `freecam_exit_key` (both `none` by default), leave as well, for a
+pad whose button sends no long press.
+
 It is off by default: turn on *Free camera* on Camera & photo (`freecam_patch = 1`) and restart. `freecam_pad`
 defaults to `capture` (a Switch Pro Controller's Capture button, Share on an Xbox Series pad, or the DualSense's mute
 button — unbound in the game, so toggling the camera never triggers a Switch action), and `freecam_key` defaults to
@@ -221,6 +232,10 @@ leaves (`hud_toggle_auto = 1`, the default; the *Hide HUD with free camera* row 
 rebindable toggle hides or shows it at any time, for a clean screenshot with the free camera off: `hud_toggle_key`
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
+
+The game's menus always show, also with the HUD hidden: the inventory, the map, the ability wheel and the D-pad menus,
+ZGW's among them. The text of a conversation shows while the free camera hides the HUD, so you can talk to people with
+the view locked; it stays hidden if you hid the HUD yourself, with the toggle or with `freecam_hide_hud = always`.
 
 `first_person_key` (none by default) or `first_person_pad` (`none`, `l+r+lstick` or `zl+zr+lstick`) turns the
 first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *First-person camera* row on Camera &
