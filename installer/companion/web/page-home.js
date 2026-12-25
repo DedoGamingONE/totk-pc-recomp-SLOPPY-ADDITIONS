@@ -89,7 +89,7 @@
     const box = h('div', null);
     const before = readyBox({ ...c, changed: () => refresh(true) });
     const note = h('p', { class: 'bad', role: 'alert', hidden: true });
-    let shown = '', checked = '', creating = false, renaming = null, busy = false;
+    let shown = '', checked = '', creating = false, renaming = null, busy = false, loading = null, playing = false, said = '';
 
     async function act(path, body) {
       if (busy) return;
@@ -139,11 +139,24 @@
         h('div', { class: 'what' }, h('div', null, p.name),
           h('div', { class: 'dim' }, p.current ? 'In use' : p.exists ? facts(p) : 'Its folder is missing: ' + p.path)),
         p.current ? null : h('button', { disabled: off || !p.exists, onclick: () => act('/api/play/select', { id: p.id }) }, 'Use'),
+        p.mods.on ? h('button', { class: 'plain', title: 'Save a file that lists the mods of this profile', onclick: () => shareList(p) }, 'Share mods') : null,
         h('button', { class: 'plain', disabled: busy, onclick: () => { renaming = p.id; refresh(true); } }, 'Rename'),
         p.main || p.current ? null : h('button', { class: 'plain', disabled: busy, onclick: () => {
           if (window.confirm(`Remove ${p.name}? Its saves move to the profiles-removed folder of the install.`)) act('/api/play/remove', { id: p.id });
         } }, 'Remove'));
     }
+
+    async function shareList(p) {
+      said = '';
+      note.hidden = true;
+      try { said = await ModList.share(c, p); } catch (e) { note.textContent = e.message; note.hidden = false; }
+      refresh(true);
+    }
+    const loadList = () => {
+      said = '';
+      loading = ModList.form(c, () => { loading = null; refresh(true); }, { busy: () => playing });
+      refresh(true);
+    };
 
     function draw(v) {
       const here = v.profiles.find(p => p.current);
@@ -165,13 +178,16 @@
         v.override && h('p', { class: 'warn' }, 'TOTK_PROFILE_DIR is set in the environment, so the save folder cannot be changed here.'),
         !here && !v.override && h('p', { class: 'warn' }, 'totk.ini names a save folder that is not one of these profiles (profile_dir). Remove that line to use profiles.'),
         h('div', { class: 'head' }, h('h2', null, 'Profiles'),
-          h('button', { disabled: busy || v.override || !here || creating, onclick: () => { creating = true; refresh(true); } }, 'New profile')),
+          h('div', { class: 'row' }, h('button', { disabled: busy || v.override || !here || loading, onclick: loadList }, 'Load a mod list'),
+            h('button', { disabled: busy || v.override || !here || creating, onclick: () => { creating = true; refresh(true); } }, 'New profile'))),
         h('p', { class: 'dim' }, 'Each has its own saves, mods and start settings. '
           + (v.building ? 'The setup is building the game for your mods.' : v.running ? 'Close the game to change profiles.' : '')),
+        said && h('p', { class: 'ok', role: 'status' }, said),
         creating && createForm(),
+        loading,
         h('div', { class: 'list' }, v.profiles.map(p => row(p, v)))].filter(Boolean));
       const field = box.querySelector('form input');
-      if (field) field.focus();
+      if (field && !loading) field.focus();
     }
 
     // Redrawn only when something changed, so an open form keeps its text and the focus stays.
@@ -179,6 +195,7 @@
       if (busy) return;
       const v = await get('/api/play');
       const key = JSON.stringify(v);
+      playing = v.running || v.building;
       if (!force && (key === shown || creating || renaming)) return;
       shown = key;
       before.setBusy(v.running || v.building);
