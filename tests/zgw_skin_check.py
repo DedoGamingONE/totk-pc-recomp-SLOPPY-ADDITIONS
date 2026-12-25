@@ -542,7 +542,7 @@ class MaterialMaps(unittest.TestCase):
             # Metal fittings and adjacent fabric or leather on the same UV sheet.
             'Armor_1152_Mant_Alb': (1, [(267, 25), (300, 85), (480, 40), (480, 95)], [(400, 180)]),
             'Armor_001_Belt_A_Alb': (2, [(201, 140), (400, 240)], [(140, 180), (245, 280)]),
-            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66), (268, 180), (300, 228)], [(85, 250), (460, 250)]),
+            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66), (384, 60), (403, 100)], [(85, 250), (460, 250), (268, 180), (300, 228)]),
             'Armor_001_Belt_C_Alb': (2, [(248, 145), (264, 320), (435, 460), (430, 490)], [(180, 268)]),
             'Armor_001_Upper_Alb': (2, [(103, 375), (141, 369), (125, 342)], [(120, 375), (183, 395), (388, 461)]),
         }
@@ -594,7 +594,7 @@ class MaterialMaps(unittest.TestCase):
         alb[90:111, 90:111] = [121, 92, 22]       # gold frame
         alb[95:106, 95:101] = [111, 51, 62]       # lit facet
         alb[95:106, 101:106] = [47, 15, 18]       # shaded facet
-        alb[300:310, 300:310] = [170, 90, 100]    # pink fabric
+        alb[400:410, 400:410] = [170, 90, 100]    # pink fabric
         px = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
         self.assertTrue((px[95:106, 95:106, 0] == gem).all())
         self.assertTrue((px[95:106, 95:106, 3] == 255).all())
@@ -602,7 +602,22 @@ class MaterialMaps(unittest.TestCase):
         self.assertEqual(px[93, 100, 0], gem)
         self.assertEqual(px[93, 100, 3], 0)
         self.assertEqual(px[90, 100, 0], round(1 * 255 / 31))
-        self.assertEqual(px[305, 305, 0], round(1 * 255 / 31))
+        self.assertEqual(px[405, 405, 0], round(1 * 255 / 31))
+
+    def test_gerudo_inlays_are_polished_stone_and_insole_is_leather(self):
+        import zgw_outfit_maps as outfits
+        code = lambda name: round(outfits.KIND_ID[name] * 255 / 31)
+        alb = np.full((512, 512, 3), [121, 92, 22], dtype=np.float32)
+        alb[260:380, 5:45] = [32, 45, 80]
+        px = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        self.assertEqual(px[300, 20].tolist(), [code('stone'), round(6 * 255 / 7), 0, 255])
+        self.assertEqual(px[300, 46].tolist(), [code('stone'), round(6 * 255 / 7), 0, 0])  # under the gold rim
+        self.assertEqual(px[300, 49, 3], 0)
+        alb[14:74, 256:319] = [84, 26, 22]
+        px = outfits.gerudo_map('Armor_115_Cloth_Alb', alb)
+        self.assertTrue((px[21:32, 286:291, 0] == code('leather')).all())
+        self.assertEqual(px[40, 300, 0], code('gem'))
+        self.assertEqual(px[116, 218].tolist(), [code('stone'), round(6 * 255 / 7), 0, 255])  # painted highlight
 
     def test_hylian_hood_chain_is_metal(self):
         import zgw_outfit_maps as outfits

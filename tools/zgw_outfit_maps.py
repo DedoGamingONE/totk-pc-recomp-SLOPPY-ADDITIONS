@@ -406,9 +406,9 @@ HYLIAN_HARDWARE = {
     'Armor_1152_Mant_Alb': [(248, 0, 353, 100), (449, 16, 509, 122)],
     # Waist buckle and tongue. BeltC shares the sheet below the buckle.
     'Armor_001_Belt_A_Alb': [(180, 0, 225, 170), (230, 0, 506, 250)],
-    # Chest harness buckle, rivets and pin, and the T-shaped back of the buckle (the same part in 3D, painted darker).
-    'Armor_001_Belt_B_Alb': [(251, 0, 379, 165), (386, 0, 500, 101), (392, 118, 418, 158),
-                             (252, 154, 286, 213), (222, 213, 320, 243)],
+    # Chest harness buckle with its right side edge (up to x 389), rivets and the whole pin. The T-shaped piece
+    # below the buckle is the strap's leather loop.
+    'Armor_001_Belt_B_Alb': [(251, 0, 391, 165), (386, 0, 500, 101), (391, 88, 416, 158)],
     # Lower belt buckle, twin pins and side fittings, down to the fitting's thin end strip.
     'Armor_001_Belt_C_Alb': [(242, 0, 512, 377), (351, 381, 512, 505)],
     # Cuff rims and fasteners. The glove and the straps crossing each cuff are leather.
@@ -444,6 +444,15 @@ def hylian_map(base: str) -> np.ndarray:
 # Reuse that mask across dyes, so yellow dye cannot turn a skirt into metal.
 GERUDO_TRIM = {'Armor_115_Cloth_Alb', 'Armor_115_Accs_Alb'}
 
+# Polished natural stone set in the gold, as x0, y0, x1, y1 in the 512-square layout: whatever is not gold inside.
+GERUDO_STONES = {
+    # The peacock inlay shared by the sash pendants and the shoes, the earring's inlays and its blue drop.
+    'Armor_115_Accs_Alb': [(0, 244, 52, 390), (186, 262, 276, 388), (304, 285, 336, 332)],
+    # The blue drop on the crown.
+    'Armor_115_Cloth_Alb': [(376, 484, 398, 512)],
+}
+STONE_GLOSS = 6  # the plain stone kind is dry rock; this gloss gives a polished one
+
 
 def gerudo_map(base: str, alb: np.ndarray) -> np.ndarray:
     r, g, b = alb.transpose(2, 0, 1)
@@ -470,21 +479,38 @@ def gerudo_map(base: str, alb: np.ndarray) -> np.ndarray:
             a, b = ix + left + 0.5 - u, iy + top + 0.5 - v
             t = np.clip((a * dx + b * dy) / (dx * dx + dy * dy), 0, 1)
             patch |= (a - t * dx)**2 + (b - t * dy)**2 <= 4
-    # Rubies and red enamel (the chest stone, the hip emblem, the drops) are gem. The pink flag stays cloth. The gem
-    # mark also runs two texels under the surrounding gold, where alpha shows metal, so filtering at the gold rim never
-    # blends cloth into the stone.
+    # Red stones (the chest stone, the hip and crown emblems) are gem. The pink flag stays cloth.
     red = (r > 40) & (g < r * 0.5) & (alb[..., 2] < r * 0.75)   # b is reused by the rim loop above
-    near = red.copy()
-    for _ in range(2):
-        grow = near.copy()
-        grow[1:] |= near[:-1]; grow[:-1] |= near[1:]; grow[:, 1:] |= near[:, :-1]; grow[:, :-1] |= near[:, 1:]
-        near = grow
-    kind[red | (near & gold)] = KIND_ID['gem']
-    gold &= ~red
+    stone = np.zeros(r.shape, bool)
+    for x0, y0, x1, y1 in GERUDO_STONES.get(base, []):
+        stone[y0:y1, x0:x1] = ~gold[y0:y1, x0:x1]
+    if base == 'Armor_115_Cloth_Alb':
+        # The skirt pendant's red cabochon, with the highlight painted on it in gold.
+        y, x = np.indices(r.shape)
+        stone |= ((x + 0.5 - 218.4) / 5.2)**2 + ((y + 0.5 - 118.6) / 6.4)**2 <= 1
+        # The shoes' insole takes its colour from a few texels inside the crown's emblem.
+        insole = np.zeros(r.shape, bool)
+        insole[20:33, 285:292] = True
+        kind[insole] = KIND_ID['leather']
+        gold[insole] = red[insole] = False
+    red &= ~stone
+    gold &= ~(red | stone)
+    gloss = np.zeros(r.shape, np.uint8)
+    for mask, name, shine in ((red, 'gem', 0), (stone, 'stone', STONE_GLOSS)):
+        # The mark also runs two texels under the surrounding gold, where alpha shows metal, so filtering at the
+        # gold rim never blends cloth into the stone.
+        near = mask.copy()
+        for _ in range(2):
+            grow = near.copy()
+            grow[1:] |= near[:-1]; grow[:-1] |= near[1:]; grow[:, 1:] |= near[:, :-1]; grow[:, :-1] |= near[:, 1:]
+            near = grow
+        near = mask | (near & gold)
+        kind[near], gloss[near] = KIND_ID[name], shine
     # The game filters the map. A red transition from cloth (1) to metal (4) would
     # decode as leather (2) and silk (3). Alpha selects the flat metal mark instead.
     px = np.zeros((*r.shape, 4), np.uint8)
     px[..., 0] = np.rint(kind.astype(np.float32) * (255.0 / 31.0)).astype(np.uint8)
+    px[..., 1] = np.rint(gloss.astype(np.float32) * (255.0 / 7.0)).astype(np.uint8)
     px[..., 3] = np.where(gold, 0, 255)
     return px
 
