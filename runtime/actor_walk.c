@@ -18,7 +18,6 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "actor_walk.h"
@@ -201,8 +200,8 @@ static int find_clips(Walker *w, uint64_t t) {
         at_all = 1;
     }
     if (!w->told)
-        rt_log("actor path: %s %s%s%s%s (%.2f and %.2f m/s, %u clips)", w->name, at_all ? "has" : "has no walking animation and glides",
-               w->clip[WALK] >= 0 ? " " : "", w->clip[WALK] >= 0 ? clips[WALK][rank[WALK]] : "",
+        rt_log("actor path: %s %s%s%s%s%s (%.2f and %.2f m/s, %u clips)", w->name, at_all ? "has" : "has no walking animation and glides",
+               w->clip[WALK] >= 0 ? " " : "", w->clip[WALK] >= 0 ? clips[WALK][rank[WALK]] : "", w->clip[RUN] >= 0 ? " " : "",
                w->clip[RUN] >= 0 ? clips[RUN][rank[RUN]] : "", w->clip[WALK] >= 0 ? (double)(w->round[WALK] * FPS / w->frames[WALK]) : 0,
                w->clip[RUN] >= 0 ? (double)(w->round[RUN] * FPS / w->frames[RUN]) : 0, n);
     w->told = 1;
@@ -248,7 +247,6 @@ static void walk(Walker *w, uint64_t ctl) {
         const Entry *e = (const Entry *)(uintptr_t)at[i];
         if (e->slot == 0 && !(e->flags & F_ADDED) && (!like || e->weight > like->weight)) like = e;
     }
-    /*TRY*/ { static __thread int64_t dbg; if (us - dbg > 1500000 || us < dbg) { dbg = us; char b[900]; int o = 0; for (uint32_t i = 0; i < n && o < 800; i++) { const Entry *e = (const Entry *)(uintptr_t)at[i]; o += snprintf(b + o, sizeof b - o, " %d:%s w%.2f f%.0f fl%x k%d b%d", e->slot, text(RD(uint64_t, clip_data(t, e->clip) + 8)), (double)e->weight, (double)e->frame, e->flags, e->kind, e->bone); } rt_log("TRY %s v%.2f w%.2f run%.2f ph%.2f |%s", w->name, w->speed, (double)w->weight, (double)w->run, (double)w->phase, b); } }
     if (!like) return;
     const Entry as = *like;
     for (uint32_t i = 0; i < n; i++) {

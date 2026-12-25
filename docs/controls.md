@@ -116,6 +116,7 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 | F6, F7 | | with `quicksave = 1`: quick save and quick load, as in Half-Life, with no menu; `quicksave_key` and `quickload_key` choose other keys ([Quick save](#quick-save)) |
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |
 | `color_bypass_key` (`none` by default) | `color_bypass_pad` (`none` by default) | toggle **Bypass grade (A/B)** live without opening the menu (configured on the **Keybinds** tab) |
+| `effects_bypass_key` (`none` by default) | `effects_bypass_pad` (`none` by default) | switch every picture effect of the port off for a before/after look, and back on with all settings as they were ([Compare without effects](graphics-suite.md#compare-without-effects)) |
 
 The Minus+Plus combo never reaches the game. In the menu the arrow keys, the D-pad or the left stick move, Enter or A selects, Q and E or L and R switch tabs, Esc or B goes back (Switch button names, as in the table above).
 
@@ -144,7 +145,18 @@ bind_Y = pad:north, key:mouse_l
 
 ## Free camera
 
-On game 1.4.3, a chosen gamepad combo or a key steps the free camera through three stages: move, lock, and off again.
+On game 1.2.1 and 1.4.3, one gamepad button or combo, or one key, runs the free camera:
+
+| Press | Free camera off | Flying | Locked |
+|---|---|---|---|
+| tap | starts flying from the game camera's view | locks the view; Link gets the controls | flies on from the same view |
+| hold half a second | starts flying | back to the game's camera | back to the game's camera |
+
+So you can go back and forth to correct the framing or change Link's clothes: position, angle, roll and zoom stay. A
+note at the top of the picture says so when a flight starts and at its first lock. *Leave the free camera* on the Free
+camera page, or the optional `freecam_exit_pad` and `freecam_exit_key` (both `none` by default), leave as well, for a
+pad whose button sends no long press.
+
 It is off by default: turn on *Free camera* on Camera & photo (`freecam_patch = 1`) and restart. `freecam_pad`
 defaults to `capture` (a Switch Pro Controller's Capture button, Share on an Xbox Series pad, or the DualSense's mute
 button — unbound in the game, so toggling the camera never triggers a Switch action), and `freecam_key` defaults to
@@ -225,6 +237,10 @@ rebindable toggle hides or shows it at any time, for a clean screenshot with the
 (F12 by default) or `hud_toggle_pad` (a gamepad button or combo, Home included; `none` by default), both on the
 Keybinds tab and live. The F1 settings menu stays visible either way.
 
+The game's menus always show, also with the HUD hidden: the inventory, the map, the ability wheel and the D-pad menus,
+ZGW's among them. The text of a conversation shows while the free camera hides the HUD, so you can talk to people with
+the view locked; it stays hidden if you hid the HUD yourself, with the toggle or with `freecam_hide_hud = always`.
+
 `first_person_key` (none by default) or `first_person_pad` (`none`, `l+r+lstick` or `zl+zr+lstick`) turns the
 first-person camera on or off in play on game 1.2.1 and 1.4.3, the same as the *First-person camera* row on Camera &
 photo, and the change is saved. Both are on the Keybinds tab and live. The game's own first-person view (right stick
@@ -238,6 +254,10 @@ tab and live.
 `anim_key` or `anim_pad` (`none`, `l+r+north` or `zl+zr+north`), both `none` by default, plays the animation saved as
 favorite on the Poses page (Camera tab), or stops the one that plays ([poses.md](poses.md)). Both are on the Keybinds
 tab and live.
+
+`hood_key` or `hood_pad` (`none`, `l+r+east` or `zl+zr+east`), both `none` by default, lowers or raises
+the Hylian Hood in play, on game 1.2.1 and 1.4.3, at every upgrade level and without a visit to Cece in Hateno Village.
+Other headgear gets a short message. The change is part of your save, as when Cece does it. Both are on the Keybinds tab and live.
 
 With depth of field on (Camera & photo), `dof_measure_key` (F5 by default) or `dof_measure_pad` (`none` by default)
 measures the distance to whatever is in the centre of the frame and locks the focus there: it sets *Focus distance*
@@ -433,6 +453,7 @@ The **Photos** rows on *Camera & photo* change what is saved, live:
 |---|---|
 | `screenshot_clean = 1` | leaves the port's overlays (FPS counter, messages, the mods list) out, except the Inventory+ screens, which take the place of the game's own inventory; `0` keeps them all |
 | `screenshot_hide_hud = 1` | hides the game's HUD for the moment of the photo |
+| `pad_photo_full = 1` | also saves each photo you keep in the Purah Pad's album at the game's resolution, as `<date>_<time>_pad.png`; the album's own photo stays 1280x720. Nothing is added at a game resolution of 1280x720 |
 | `screenshot_timer` | self-timer of up to 10 seconds with a countdown |
 | `screenshot_size = game` | saves the game's picture before it is fitted to the window: with a game resolution above the window's the photo is larger than the screen. The port's overlays are never on it. A photo with an Inventory+ screen is the window's size |
 | `screenshot_crop` | `square`, `4x5`, `9x16`, `4x3` or `21x9`, cut from the middle; the free camera darkens what is cut off |
@@ -558,6 +579,7 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> TELEPORT <x> <y> <z>
 <frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
 @<ms> CAMERA <x> <y> <z> <tx> <ty> <tz>
+@<ms> SET <setting> <value>                 # a live setting, once: two states of one view in one run
 @<ms> SPAWN <actor> [weapon=<actor>] [shield=..] [bow=..] [fuse=..] [count=<n>]
 @<ms> SPAWN remove                         # the actor spawner (docs/spawner.md); remove takes its actors away
 @<ms> PAUSE                                # as the pause key: the world stops, or goes on
@@ -570,6 +592,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> ANIM play|face <animation>           # the animation player (docs/poses.md): the body's animation, the expression
 @<ms> ANIM stop|pause|resume|key           # key: as anim_key
 @<ms> ANIM frame <n>                       # go to this frame and pause
+@<ms> FLIGHT                               # starts the benchmark flight, or stops it
+@<ms> SET <key>=<value>                    # changes a live setting, for tests; totk.ini is not written
 ```
 
 `TELEPORT` and `CAMERA` are for tests that need one exact view. `TELEPORT` moves Link as the free camera's
