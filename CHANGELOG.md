@@ -141,6 +141,14 @@ The latest setup includes the features below. Each dated entry records what chan
 - **ZGW poses in normal play (ZGW patch, new):** with this switch under ZGW on the Mods tab, your character holds the pose you
   picked in ZGW's pose menu whenever you stand still, not only in the selfie camera. Walk and the game's own animations
   return; pick the pose again to stop. Off by default, works at once; game 1.2.1 and 1.4.3.
+- **More ZGW patches (new):** four more switches under ZGW on the Mods tab, all off by default. Your character keeps the
+  *expression* you picked in ZGW's menu in normal play; takes a *pose when left alone*; her *gear hides by itself* while you
+  explore and returns when you draw something or an enemy is near; and the Hylian *hood follows the weather*, up in rain,
+  snow and cold.
+- **Chest mimics (ZGW):** a choice under ZGW on the Mods tab for fewer, more or no treasure chests that turn out to be monsters
+  (`zgw_mimics`). *More* uses plain crates and barrels, so no real chest is lost.
+- **ZGW poses on a key:** a key or controller combo steps through ZGW's poses while you play, all of them or the
+  favorites you keep on *F1 › Camera › Poses* (`zgw_pose_key`, `zgw_pose_pad`; none by default).
 - **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
   mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
   description. When two patches change the same file, the one shown first is used and the log says so.

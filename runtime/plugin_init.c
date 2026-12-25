@@ -745,6 +745,9 @@ unsigned plugins_pose_options(void) {
     if (!pose_options || !plat_mem_read(pose_options, v, sizeof v) || v[0] > 1 || v[1] > 63) return 0;
     return v[1] | (v[0] << 6);
 }
+// The mask of hidden gear itself (ZGW stores it with a release store when the player switches a part in its menu, and its
+// drawing code loads it): NULL without a known ZGW.
+uint32_t *plugins_zgw_gear_mask(void) { return pose_options ? (uint32_t *)(uintptr_t)(pose_options + 4) : NULL; }
 // ZGW's weapon placement table (plugin image +0xc5550, 116 entries of 0x38 bytes: weapon name pointer,
 // default/vanilla position and rotation). 0 when ZGW did not load.
 uint64_t plugins_zgw_placement_table(void) {

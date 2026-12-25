@@ -489,6 +489,11 @@ typedef enum {
     UI_MENU_MODS_POSE_WHEEL_DESC,
     UI_MENU_MODS_POSE_PLAY,          // the same for the picked pose in normal play
     UI_MENU_MODS_POSE_PLAY_DESC,
+    UI_MENU_MODS_FACE_PLAY, UI_MENU_MODS_FACE_PLAY_DESC,     // the other patches of zgw_play.c
+    UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC,
+    UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC,
+    UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC,
+    UI_MENU_ZGW_MIMICS, UI_MENU_ZGW_MIMICS_DESC, UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason
     // The conflict table (mods.h ModConflict), printf: the count, the other mod's name
@@ -667,6 +672,10 @@ typedef enum {
     UI_MENU_ANIM_FAVORITE_DESC, UI_MENU_ANIM_NO_IDLE, UI_MENU_ANIM_NO_IDLE_DESC, UI_MENU_ANIM_KEY, UI_MENU_ANIM_KEY_DESC,
     UI_MENU_ANIM_PAD, UI_MENU_ANIM_PAD_DESC, UI_MENU_ANIM_NO_SAVE, UI_MENU_ANIM_NOTHING_PLAYS, UI_MENU_ANIM_NOT_FOUND,
     UI_ANIM_NO_FAVORITE,
+    // ZGW's poses (zgw_play.c)
+    UI_MENU_GRP_ZGW_POSES, UI_MENU_ZGW_POSE_FAVORITE, UI_MENU_ZGW_POSE_FAVORITE_DESC, UI_MENU_ZGW_POSE_NONE,
+    UI_MENU_ZGW_POSE_CLEAR, UI_MENU_ZGW_POSE_CLEAR_DESC,
+    UI_MENU_ZGW_POSE_KEY, UI_MENU_ZGW_POSE_KEY_DESC, UI_MENU_ZGW_POSE_PAD, UI_MENU_ZGW_POSE_PAD_DESC,
 
     // Controls tab: Gameplay tweaks
     UI_MENU_GROUP_GAMEPLAY_TWEAKS,
