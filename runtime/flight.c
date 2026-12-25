@@ -232,7 +232,7 @@ const char *flight_crash(void) {
 
 void flight_end(void) {
     PlatAppend *file = __atomic_exchange_n(&crash_file, NULL, __ATOMIC_RELAXED);
-    if (file && plat_fs_unlink(crash_path)) plat_fs_rmdir(crash_folder);
+    if (file && plat_fs_unlink(crash_path) == PLAT_FS_OK) plat_fs_rmdir(crash_folder);
 }
 
 // ---- start
