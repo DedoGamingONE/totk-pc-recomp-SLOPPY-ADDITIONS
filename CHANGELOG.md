@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
+
 ## 1.9.0 — 2026-12-25
 
 In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.
