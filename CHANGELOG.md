@@ -110,6 +110,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **The game's own ambient occlusion can be turned down or off** (Lighting tab, Ambient occlusion, `game_ao`), so XeGTAO or the ray-traced occlusion can take its place (issue #435).
 - **Time stop adds exactly nothing to the clock:** the cheat left out the step's length instead of making it zero, so a
   leftover number could be added to the world's time while it should stand still.
+- **No more square blocks on lava falls:** the foot of a lava fall flickered in small squares, with ray tracing on or off.
+  The game draws it as overlapping pieces that blend with each other, and each piece now waits for the one below it.
 
 ## 1.9.0 — 2026-12-25
 
