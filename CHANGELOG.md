@@ -88,6 +88,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
+  `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
 - **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
   a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
   work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
