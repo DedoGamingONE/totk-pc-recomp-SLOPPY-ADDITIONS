@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Zelda's navel sits in its hollow with Cel shading off:** ZGW draws it as a grey dot over a pale patch, a little below
+  the hollow in her body's shape, so smooth lighting showed two marks. The recomp no-cel-shading changes for ZGW's Zelda now
+  shade the hollow itself, on all 18 skin tones. Run Setup again to rebuild her skin. Her original model is the ZGW team's work.
+
 ## 1.9.0 — 2026-12-25
 
 In short: A new settings menu, weather and water you can shape, look presets, a stronger free camera, an actor randomizer, movement settings and dyes.
