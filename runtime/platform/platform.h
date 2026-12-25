@@ -128,6 +128,11 @@ void plat_wait_ns(uint64_t ns);
 #else
 #define PLAT_WAIT_LATE_NS 60000u    // clock_nanosleep with a 1 us timer slack (plat_timer_1ms), scheduler wakeup
 #endif
+// The time ns from now, or the end of time for a wait that long: a deadline never wraps round into the past.
+static inline uint64_t plat_deadline_ns(uint64_t ns) {
+    uint64_t now = plat_now_ns();
+    return ns < UINT64_MAX - now ? now + ns : UINT64_MAX;
+}
 static inline uint64_t plat_now_ms(void) { return plat_now_ns() / 1000000u; }
 void plat_sleep_ms(uint32_t ms);          // coarse sleep: the scheduler's granularity, no spinning
 

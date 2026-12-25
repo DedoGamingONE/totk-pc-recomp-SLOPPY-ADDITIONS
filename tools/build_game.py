@@ -412,10 +412,10 @@ RUNTIME = ROOT / 'runtime'   # --runtime: a copy of runtime/ lets a task build w
 
 def other_os(name):
     """A runtime file for another OS: Win32 ones (*_win.*, platform/win32.c, totk.rc) off Windows, the SDL window's
-    (*_sdl.*) and platform/linux.c on Windows."""
+    (*_sdl.*), the platform layer's *_linux.c and platform/linux.c on Windows."""
     stem = name.rsplit('.', 1)[0]
     if WIN:
-        return stem.endswith('_sdl') or name == 'linux.c'
+        return stem.endswith(('_sdl', '_linux')) or name == 'linux.c'
     return stem.endswith('_win') or name in ('win32.c', 'totk.rc')
 
 
