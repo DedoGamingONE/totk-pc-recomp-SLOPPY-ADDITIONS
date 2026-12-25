@@ -155,7 +155,7 @@ at the hooked instruction), **7 data writes**, **2 key switches**, **1 restore**
 
 ## The first tranche
 
-Nine switches, each **off by default**, each with a `totk.ini` key under `[cheats]`, a row on the Cheats tab and a
+Nine switches, each **off by default**, each with a `totk.ini` key under `[cheats]`, a row on the Cheats page and a
 description there that names the mechanism. Eight are implemented; Invincible is the ninth and is not.
 
 | Switch | `totk.ini` key | Patch set | Mechanism | Sites (1.2.1) |
@@ -287,7 +287,6 @@ as a selector in the Cheats tab:
 
 | setting | values | sets (1.2.1 sites) |
 |---|---|---|
-| `cheat_glider` | `0`, `1.5`, `2`, `3` | `native_glider_1_5`/`_2`/`_3`: main+0x1D6EDEC, 0x1D6EDF0 and 0x1D6EE0C (the glider's final step) |
 | `cheat_pickup` | `0`, `2`, `4`, `8` | `native_pickup_2`/`_4`/`_8`: main+0x162A408 (the pickup count) |
 
 `runtime/native_cheats.c` switches the set the value names and the others off, so two variants cannot be on together;
@@ -299,9 +298,12 @@ the hidden `TOTK_CHEAT_<EFFECT>_<VALUE>` keys exist only for the generated code.
 | `cheat_fall_damage` | `native_fall_damage` | main+0x9E442C, `35ffed88` → `17ffff6c` (`cbnz` → `b`: always skip the damage) |
 | `cheat_stealth` | `native_stealth` | main+0x695E28 and 0x699360, the noise factor → `1e2703e0` (0.0) |
 
+The climbing, swimming and glider speed cheats (23 to 28 of the 1.2.1 file) were sets with fixed values up to 1.8.0.
+They are free multipliers now, together with running, walking and the stamina costs: `runtime/movement.c`, which
+describes its sites; [settings.md](settings.md), `speed_run` on.
 ## Link and enemies (runtime/player_cheats.c)
 
-The top group of the Cheats tab. Its patch sets are on only while a row needs them; the module switches them once a
+The top group of the Cheats page. Its patch sets are on only while a row needs them; the module switches them once a
 frame (`player_cheats_frame`).
 
 | row | setting | set | 1.2.1 | 1.4.3 |
@@ -377,7 +379,6 @@ their code:
 |---|---|---|
 | `cheat_timestop` | main+0x68C15C, `bd403e69` → `d503201f` | cheat 54 of the 1.4.3 file |
 | `cheat_stealth` | main+0x4C4D14 (`1e204100`) and 0x4CB9BC (`1e200c20`) → `1e2703e0` | cheat 6 |
-| `cheat_glider` | main+0x23F9FA0, 0x23F9FA4 and 0x23F9FC0, the 1.2.1 words | the same twelve instructions around the glider's clamp |
 | `cheat_pickup` | main+0x209E6FC, `52800021` → `mov w1, #2/4/8` | the same load between the hashes 0x22344481 and 0xe1754905 |
 | `cheat_fall_damage` | main+0x313F20, `34000e68` (`cbz w8, 0x3140ec`) → `d503201f` | the fall state byte +0x56d, stored and compared with 1 as on 1.2.1 |
 
@@ -400,8 +401,6 @@ found by the same instructions around the 1.2.1 site (`xver_match.py`, then by h
 | `cheat_quickfire` | main+0x23BCD2C, `2d1f8260` → `291fa268` | cheat 12 |
 | `cheat_sword_beam` | main+0x24B9C0C, `ldr s0, [x0]` → `fmov s0, #2.0` | the same twelve instructions after the beam's level lookup |
 | `cheat_no_slip` | main+0x23E23B4, `b 0x23e2420` → `b 0x23e23d0` | the climb state 4 path; see below |
-| `cheat_climb_speed` | main+0x47F7DC, `fcsel s8, s9, s0, eq` → `fmov s8, #2.5` | the `+0x1830` bit 5 test after the CharacterExternalPlayerClimb lookup |
-| `cheat_swim_speed` | main+0x47F63C (`fmul s8, s8, s0` → `fmov s8, #3.0`) and 0x1CFCFDC (`fcsel` → `fmov s8, #4.0`) | the `+0xe51` bit 2 block of the same function; the dash step's eight instructions are identical |
 | `cheat_dive_boost` | main+0x23F0864, `bl` → `fmov s0, #3.0` | cheat 25 |
 | `cheat_jump_higher` | main+0xBD3788, `fcsel s1, s2, s1, ne` → `fmov s1, #2.5` | cheat 26 |
 | `cheat_always_run` | main+0x23F6448, `ldrb w8, [x20, #0xad8]` → `mov w8, #1` | cheat 27 |
