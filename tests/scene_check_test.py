@@ -1,8 +1,12 @@
 """tools/scene_check.py without a game: log reading, picture limits and the verdict, on made-up logs and pictures."""
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -105,6 +109,47 @@ class SceneCheckTest(unittest.TestCase):
         self.assertIn('draws skipped: 3', result(log(end='validation errors 0, shader failures 0, draws skipped 3'))['bad'])
         self.assertIn('the world was not reached', result('')['bad'])
         self.assertTrue(any('device lost' in b for b in result(log() + '[host] vk: device lost\n')['bad']))
+
+    def command(self, *args):
+        """main() with these arguments: (exit code, what it printed)"""
+        text = io.StringIO()
+        with mock.patch.object(sys, 'argv', ['scene_check.py', *map(str, args)]), contextlib.redirect_stdout(text):
+            code = sc.main()
+        return code, text.getvalue()
+
+    def test_record_and_check_from_start_to_finish(self):
+        """The whole way with a stand-in for run_game.py, which writes a log and pictures, and one for the turn command."""
+        t = Path(self.tmp.name)
+        for d in ('good', 'bad'):
+            (t / d).mkdir()
+            (t / d / 'totk.exe').write_bytes(b'exe ' + d.encode())
+        (t / 'game.txt').write_text(log(), encoding='utf-8')
+        Image.fromarray(self.scene.astype(np.uint8)).save(t / 'good.png')
+        hole = self.scene.copy()
+        hole[100:150, 200:260] = 0
+        Image.fromarray(hole.astype(np.uint8)).save(t / 'bad.png')
+        (t / 'run.py').write_text(
+            'import shutil, sys\nfrom pathlib import Path\na = sys.argv\nt = Path(__file__).parent\n'
+            'env = dict(a[i + 1].split("=", 1) for i in range(len(a)) if a[i] == "--env")\n'
+            'shutil.copy(t / "game.txt", a[a.index("--log") + 1])\n'
+            'for i in range(2): shutil.copy(t / (Path(a[1]).name + ".png"), Path(env["TOTK_SHOTS_DIR"]) / f"f{i}.png")\n',
+            encoding='utf-8')
+        (t / 'turn.py').write_text('import os, sys\nfrom pathlib import Path\nwith open(Path(__file__).parent / "turns.txt", "a") '
+                                   'as f: print(*sys.argv[1:], os.environ.get("GAME_TURN"), file=f)\n', encoding='utf-8')
+        scene = dict(SCENE, save={'v1': 'x'}, seconds=25, shots=[13, 14, 1], still=True)
+        (t / 'scenes.json').write_text(json.dumps({
+            'run_game': str(t / 'run.py'), 'turn': [sys.executable, str(t / 'turn.py')], 'shared': True, 'mods': {'none': {}},
+            'scenes': {'field': scene}}), encoding='utf-8')
+        args = t / 'scenes.json', '--store', t / 'store', '--out', t / 'runs'
+        code, text = self.command('record', *args, '--build', f'v1={t / "good"}', '--repeat', 3)
+        self.assertEqual(code, 0, text)
+        base = json.loads((t / 'store/v1/none/field/baseline.json').read_text(encoding='utf-8'))
+        self.assertEqual((base['runs'], base['quiet_runs'], base['rough']['interval']), (3, 0, [10.0, 10.0, 10.0]))
+        self.assertEqual(self.command('check', *args, '--build', f'v1={t / "good"}')[0], 2)   # pictures pass, no quiet time
+        code, text = self.command('check', *args, '--build', f'v1={t / "bad"}')
+        self.assertEqual(code, 1)
+        self.assertIn('pictures differ', text)
+        self.assertEqual((t / 'turns.txt').read_text().split('\n')[:2], ['take scene-check 3m 1h share', 'give scene-check None'])
 
 
 if __name__ == '__main__':

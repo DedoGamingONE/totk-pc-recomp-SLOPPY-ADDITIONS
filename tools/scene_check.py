@@ -108,7 +108,7 @@ class OtherLoad(threading.Thread):
 
     def __init__(self, exe, log, scene, step=1.0):
         super().__init__(daemon=True)
-        self.exe, self.log, self.end, self.frames, self.step = log, scene['time'][1], scene.get('frames'), step
+        self.exe, self.log, self.end, self.frames, self.step = exe, log, scene['time'][1], scene.get('frames'), step
         self.done, self.share = threading.Event(), 1.0   # 1: not measured, which counts as busy
 
     def position(self):
@@ -294,11 +294,12 @@ def launch(cfg, build, key, version, mod, name, out):
     old = ini.read_bytes() if ini.exists() else None
     try:
         ini.write_text('\n'.join(cfg.get('ini', []) + mods.get('ini', []) + s.get('ini', [])) + '\n', encoding='utf-8')
-        for _ in range(cfg.get('quiet_tries', 1 if cfg.get('shared') else 5)):   # a short wait; the turn is held meanwhile
-            load = cpu_load()
+        load = cpu_load()
+        for _ in range(0 if cfg.get('shared') else 4):   # a short wait for a quiet machine; the turn is held meanwhile
             if load < limit:
                 break
             time.sleep(4)
+            load = cpu_load()
         started, others = time.time(), OtherLoad(build / 'totk.exe', out / 'game.log', s)
         others.start()
         subprocess.run(cmd, stdout=subprocess.DEVNULL)
