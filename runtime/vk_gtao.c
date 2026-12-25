@@ -216,6 +216,8 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
         fog_ab = e && *e == '1';
     }
     if (fog_ab && rt_ab()) fog = 0;
+    static int fog_was = -1;
+    if (fog_ab && fog != fog_was) fog_was = fog, rt_log("vk_gtao: A/B: fog %s", fog ? "kept" : "darkened (old)");
     VkImageView normal_v = vk_scene_normal_view(&j->normal, &j->scene);   // the shading normal, when the frame has one
 
     GtaoSnap s = read_snap();
