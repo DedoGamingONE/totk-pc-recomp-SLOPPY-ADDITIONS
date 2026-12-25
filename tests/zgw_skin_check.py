@@ -3,11 +3,14 @@ synthetic data only (no game or ZGW files).
 
     python tests/zgw_skin_check.py
 """
+import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -81,6 +84,59 @@ class Codecs(unittest.TestCase):
         img = np.dstack([np.full((8, 8), 40, np.uint8), np.full((8, 8), 220, np.uint8)])
         got = txtg.bc5_decode(txtg.bc5_encode(img), 8, 8)
         self.assertTrue(np.array_equal(got, img))
+
+
+class FindAstcenc(unittest.TestCase):
+    """Which astcenc txtg.find_astcenc picks, with programs that start, fail or cannot be started."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / 'astcenc'
+        self.folder.mkdir()
+        self.exe = '.exe' if os.name == 'nt' else ''
+        self.result, self.tried = {}, []
+        for p in (mock.patch.object(txtg, '__file__', str(Path(tmp.name) / 'txtg.py')),
+                  mock.patch.object(txtg.shutil, 'which', lambda name: None),
+                  mock.patch.object(txtg.subprocess, 'run', self.start),
+                  mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop('ASTCENC', None)
+
+    def start(self, command, **kw):
+        name = Path(command[0]).name
+        self.tried.append(name)
+        if isinstance(self.result[name], OSError):
+            raise self.result[name]
+        return subprocess.CompletedProcess(command, self.result[name])
+
+    def add(self, name, result):
+        (self.folder / name).write_bytes(b'')
+        self.result[name] = result
+        return str(self.folder / name)
+
+    def test_avx2_first_then_sse2(self):
+        avx2, sse2 = self.add('astcenc-avx2' + self.exe, 0), self.add('astcenc-sse2' + self.exe, 0)
+        self.assertEqual(txtg.find_astcenc(), avx2)
+        self.result['astcenc-avx2' + self.exe] = 1   # a CPU without AVX2
+        self.assertEqual(txtg.find_astcenc(), sse2)
+
+    def test_a_program_that_cannot_be_started_is_skipped(self):
+        self.add('astcenc-avx2' + self.exe, PermissionError(13, 'Permission denied'))
+        sse2 = self.add('astcenc-sse2' + self.exe, 0)
+        self.assertEqual(txtg.find_astcenc(), sse2)
+        self.assertEqual(txtg.find_astcenc(self.add('own', OSError(8, 'Exec format error'))), sse2)
+        self.result['astcenc-sse2' + self.exe] = PermissionError(13, 'Permission denied')
+        with self.assertRaises(FileNotFoundError):
+            txtg.find_astcenc()
+
+    def test_only_this_systems_programs_are_tried(self):
+        for name in ('astcenc-avx2', 'astcenc-sse2'):
+            self.add(name + ('' if self.exe else '.exe'), 0)
+        with self.assertRaises(FileNotFoundError):
+            txtg.find_astcenc()
+        self.assertEqual(self.tried, [])
 
 
 class ImageOps(unittest.TestCase):
@@ -524,10 +580,37 @@ class MaterialMaps(unittest.TestCase):
         for px in (face, body):
             self.assertEqual(px.shape, (1024, 1024, 4))
             self.assertEqual(set(np.unique(px[..., 0]).tolist()), {round(6 * 255 / 31), round(7 * 255 / 31)})
-            gloss = np.rint(px[..., 1].astype(np.float32) * 7 / 255)
-            self.assertGreaterEqual(gloss.min(), 1)
-            self.assertAlmostEqual(float(np.median(gloss)), 3, delta=1)
+            self.assertEqual(set(np.unique(px[..., 2:]).tolist()), {255})        # blue: green is in fine steps
+            rough = 0.73 - 0.39 * px[..., 1].astype(np.float32) / 255
+            self.assertAlmostEqual(float(np.median(rough)), 0.62, delta=0.03)    # skin
+            self.assertGreater(float(rough.max() - rough.min()), 0.04)
         self.assertGreater(int((face[..., 0] == round(7 * 255 / 31)).sum()), 1000)   # ears and nose wings
+
+    def test_areas_blend_across_a_cut_in_the_texture(self):
+        """Two islands far apart in the texture that meet on the body read one value where they meet, though each is
+        an area of its own; and a hand without a model keeps its value."""
+        import zgw_matmaps as m
+        n = m.N
+        p = np.array([[.1, 0, 0], [.2, 0, 0], [.2, .1, 0], [.1, .1, 0], [.2, .2, 0], [.1, .2, 0]])
+        uv = np.array([[100, 100], [400, 100], [400, 400], [100, 400],      # the lower square, its top edge at v 400
+                       [600, 600], [900, 600], [900, 900], [600, 900]], float)   # the upper one, that edge at v 600
+        place = p[[0, 1, 2, 3, 3, 2, 4, 5]]
+        on, at, area = np.zeros((n, n), bool), np.zeros((n, n, 3), np.float32), np.zeros((n, n), np.float32)
+        m.draw_places(place, uv, np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]]), on, at, area)
+        self.assertEqual(int(on.sum()), 2 * 300 * 300)
+        self.assertAlmostEqual(float(area.sum()), 0.02, places=5)
+        square = lambda x, y, w: [x, y, x + w, y, x + w, y + w, x, y + w]
+        regions = {1: [square(100, 100, 297)], 2: [square(600, 603, 297)], 3: [square(100, 700, 100)]}   # short of the cut
+        gloss = {1: 10.0, 2: 14.0, 3: 18.0}
+        g = m.gloss_of(regions, gloss, [((), 0.008, 12.0)], m.Surface(on, at, area))
+        np.testing.assert_allclose(g[399, 110:390], g[600, 610:890], atol=0.1)
+        self.assertAlmostEqual(float(g[399, 250]), 12.0, delta=0.2)      # half way between the areas
+        self.assertAlmostEqual(float(g[150, 250]), 10.0, delta=0.05)
+        self.assertAlmostEqual(float(g[850, 750]), 14.0, delta=0.05)
+        self.assertLess(float(np.abs(np.diff(g[100:400, 250])).max()), 0.1)
+        self.assertAlmostEqual(float(g[750, 150]), 18.0, delta=0.01)
+        flat = m.gloss_of(regions, gloss, [((), 0.008, 12.0)], None)     # without the models: the step stays
+        self.assertGreater(abs(float(flat[399, 250] - flat[600, 750])), 3)
 
 
 class InstallerStep(unittest.TestCase):
@@ -638,6 +721,9 @@ class InstallerStep(unittest.TestCase):
         text = self.steps.mod_patch_text('ZGW', 'x', made, src, when='cel_off')
         self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:3],
                          ['target=ZGW', 'label=x', 'when=cel_off'])
+        text = self.steps.mod_patch_text('ZGW', 'x', made, src, desc='What it does', order=2, default_off=True)
+        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:5],
+                         ['target=ZGW', 'label=x', 'desc=What it does', 'order=2', 'default=off'])
 
     def test_remove_output_takes_only_what_the_setup_wrote(self):
         old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD

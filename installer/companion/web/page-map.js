@@ -17,6 +17,22 @@ const MAP_LAYERS = [['S', 'Sky'], ['G', 'Surface'], ['U', 'Depths']];
 // The temple floor maps (map_temples): layer 'T' shows one floor of one temple in the temple's own coordinates, a
 // picture 500 units across centred on the origin, with the temple's chests and locks.
 const TEMPLE_EDGE = 250, TEMPLE_ZOOM = 4.5;
+
+// A world position as the game's minimap prints it: x, north (the game files count z southward) and the height above
+// the sea, which lies at 105.5 in the game files. The game cuts each number toward zero (1.2.1 main+0xb76dbc, 1.4.3
+// main+0x723bb0). A position without a height gives the first two numbers, no position an empty text.
+const SEA_LEVEL = 105.5;
+function gamePosition(p) {
+  if (!p) return '';
+  return [p.x, -p.z].concat(Number.isFinite(p.y) ? p.y - SEA_LEVEL : []).map(v => String(Math.trunc(v))).join(', ');
+}
+// The world position of a point in a temple's own coordinates, the inverse of templeAt's turn and move. place is the
+// temple's placement (map_temples.placement), or null where it is unknown, and then so is the position.
+function templeToWorld(place, p) {
+  if (!place) return null;
+  const c = Math.cos(place.yaw), s = Math.sin(place.yaw);
+  return { x: place.x + p.x * c - p.z * s, y: p.y === undefined ? undefined : place.y + p.y, z: place.z + p.x * s + p.z * c };
+}
 const MAP_TABS = {
   filters: ['Map', 'Categories & filters', 'Filters'], search: ['Search', 'Find a place', 'Search'],
   progress: ['Progress', 'What this save has done', 'Progress'],
@@ -274,7 +290,7 @@ Companion.page('map', {
       const liveButton = h('button', { class: 'cm-pill', title: 'Follow the live position from the game', onclick: () => setLive(!st.live) }, liveDot, 'Live');
       const saveButton = h('button', { class: 'cm-pill', title: 'Choose the save whose progress the map shows',
         onclick: () => { st.tab = 'sync'; st.drawer = true; layout(); } }, saveDot, saveLabel);
-      const coords = h('div', { class: 'cm-coords', title: 'Map position (X, Z)' }, '—');
+      const coords = h('div', { class: 'cm-coords', title: 'Position as the game shows it (X, north)' }, '—');
       const detail = h('section', { class: 'cm-detail', hidden: true, 'aria-label': 'Place details' });
       const tip = h('div', { class: 'cm-tip', hidden: true });
       let map;
@@ -314,6 +330,11 @@ Companion.page('map', {
           if (best) return { temple: id, floor: best.floor, x, y, z, heading: (p.heading || 0) - g.place.yaw };
         }
         return null;
+      }
+      // The world position of a marker, or of a point in the current view: on a temple floor through the temple's
+      // placement, elsewhere as it is.
+      function worldOf(p, layer = st.layer, temple = st.temple) {
+        return layer === 'T' ? templeToWorld(((st.templeGeo || {})[temple] || {}).place, p) : p;
       }
       // Where a world position shows in the current view: on its own layer as it is, on a temple floor in the
       // temple's coordinates when that floor holds it, else nowhere.
@@ -591,7 +612,7 @@ Companion.page('map', {
           .filter(t => t.d <= t.r).sort((a, b) => a.d - b.d).map(t => t.mk);
       }
       map.on('mousemove', e => {
-        coords.textContent = Math.round(e.latlng.lng) + ', ' + Math.round(-e.latlng.lat);
+        coords.textContent = gamePosition(worldOf({ x: e.latlng.lng, z: -e.latlng.lat })) || '—';
         const found = hitsAt(e.containerPoint);
         const mk = found[0] || null;
         panel.style.cursor = mk ? 'pointer' : '';
@@ -633,7 +654,7 @@ Companion.page('map', {
         const m = st.selected;
         if (!m) { detail.hidden = true; detail.replaceChildren(); return; }
         const isDone = done(m);
-        const coordText = [m.x, m.z, m.y].map(Math.round).join(', ');
+        const coordText = gamePosition(worldOf(m, m.layer, m.temple));
         const copy = h('button', { class: 'small', onclick: async () => {
           try { await navigator.clipboard.writeText(coordText); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Copy failed'; }
         } }, 'Copy coordinates');
@@ -643,14 +664,14 @@ Companion.page('map', {
           h('div', { class: 'cm-badge ' + (isDone ? 'done' : st.found.has(m.id) && !marked(m) ? 'found' : 'open') }, (isDone ? '✓ ' : '○ ') + visit(m)),
           h('div', { class: 'cm-chips' }, m.sub ? h('span', { class: 'cm-chip' }, m.sub) : '',
             m.source === 'ZGW' ? h('span', { class: 'cm-chip zgw' }, 'Added by ZGW') : '',
-            h('span', { class: 'cm-chip mono', title: 'X, Z, height' }, coordText)),
+            coordText ? h('span', { class: 'cm-chip mono', title: 'X, north and height, as the game shows them' }, coordText) : ''),
           h('div', { class: 'cm-actions' },
             h('button', { class: isDone ? '' : 'primary', onclick: () => mark(m, !isDone) }, isDone ? 'Mark as not done' : 'Mark as done'),
             marked(m) ? h('button', { class: 'small', title: 'Go back to what the save says', onclick: () => mark(m, null) }, 'Clear my mark') : '',
             m.quest ? h('button', { class: 'small', onclick: () => { st.questOpen = m.quest; st.tab = 'quests'; st.drawer = true; layout(); } }, 'Open in quests') : '',
             temples.some(t => t.location === m.location) && m.layer !== 'T' ?
               h('button', { class: 'small', onclick: () => setTemple(temples.find(t => t.location === m.location).id) }, 'Floor map') : '',
-            copy, m.quest ? '' : h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
+            coordText ? copy : '', m.quest ? '' : h('a', { class: 'btn small', href: '#/map?id=' + encodeURIComponent(m.id) }, 'Link to this place')));
         detail.hidden = false;
       }
       function row(m, onclick) {
@@ -1082,7 +1103,7 @@ Companion.page('map', {
         heroSlider.max = String(pts.length - 1);
         heroSlider.value = String(Math.round(c));
         heroReadout.textContent = clock(Math.round(c) * HERO_SECONDS) + ' of ' + clock((pts.length - 1) * HERO_SECONDS) + ' played · ' +
-          layerName(head.layer) + ' · ' + Math.round(head.x) + ', ' + Math.round(head.z);
+          layerName(head.layer) + ' · ' + gamePosition({ x: head.x, z: head.z });
       }
       function heroTab() {
         const pts = st.heroPoints;

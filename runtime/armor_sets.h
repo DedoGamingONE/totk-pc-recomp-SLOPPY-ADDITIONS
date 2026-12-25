@@ -12,7 +12,7 @@ extern "C" {
 #define ARMOR_QUICK 9     // sets 1..9 are the quick sets: the next-set key and the in-game list go through these only
 #define ARMOR_ACTOR 64    // an armour piece's actor name, Armor_009_Head
 #define ARMOR_TEXT 96     // a name shown to the player, UTF-8
-#define ARMOR_FX 4        // effects shown per piece and per set bonus
+#define ARMOR_FX 8        // effects read per piece and per set bonus (ZGW has pieces with 7)
 
 enum { ARMOR_HEAD, ARMOR_UPPER, ARMOR_LOWER, ARMOR_PARTS };
 
@@ -39,12 +39,18 @@ typedef struct {
     int slot_tag;           // PouchSort armour slot plus one, zero when unverified
     int defense, rank;      // rank 1 is not upgraded, 2..5 are one to four stars
     int bonus;              // ActivateSetBonus: counts toward its series' set bonus (from two stars on in the game's data)
+    int dyeable;            // the actor has a ColorVariationParam: the dye shop takes it
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
 } ArmorPiece;
 
 #define ARMOR_ICON 128
 int armor_icon(const char *actor, uint8_t *out, int pitch);
+// The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
+// clear around the icon. An icon without colours of its own is white. Returns how many pixels a side of
+// the icon has, 0 when the files have none.
+#define ARMOR_SIGN 112
+int armor_effect_signs(const char *const *names, int count, uint8_t *out);
 int armor_piece(const char *actor, ArmorPiece *out);                     // 1 found in the game's files
 int armor_series_bonus(const char *series, char fx[ARMOR_FX][48]);      // the set bonus's effects; their count
 void armor_data_forget(void);                                            // the game language changed: names again
@@ -87,6 +93,9 @@ int armor_sets_live(void);                       // the feature is on and the bu
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
 void armor_sets_pins(void);                      // put the pieces pinned in the inventory on (armor_preview.c)
+void armor_sets_pins_save(void);                 // save them, with the pieces worn next to them, as the first empty set
+int armor_hood_available(void);                  // this build can put the worn headgear's hood up and down
+void armor_hood_request(void);                   // input.c, TOTK_HOOD_KEY / _PAD: the hood the other way
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set

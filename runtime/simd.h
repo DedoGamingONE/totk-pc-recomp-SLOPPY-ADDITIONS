@@ -84,8 +84,17 @@ typedef u128 __attribute__((aligned(1), may_alias)) u128u;
 #define VHI64(n) VLANE(n, vu64, 1)
 // the generated syncs: copy a local register in from c->v, out to c->v, out only if it may be dirty (the mask folds
 // to a constant on most paths, and a clean register's store then disappears). They reach c->v through vb_, which the
-// function sets to c->v + 128 behind an empty asm (recomp/vlocals.py VBASE), so clang keeps that address in a
-// register and V0-V15 take an 8-bit displacement instead of a 32-bit one from c.
+// function sets to c->v + 128 (RT_VBASE, recomp/vlocals.py VBASE), so clang can keep that address in a register, from
+// which V0-V15 take an 8-bit displacement instead of a 32-bit one from c. With RT_LIFTED_ABI 0 an empty asm makes it.
+#if RT_LIFTED_ABI == 0
+static inline __attribute__((always_inline)) char *RT_VBASE(Cpu *c) {
+    char *b = (char *)c->v + 128;
+    __asm__("" : "+r"(b));
+    return b;
+}
+#else
+#define RT_VBASE(c) ((char *)(c)->v + 128)
+#endif
 #define VSYNC_IN(r) (*(vu64 *)&vr[r] = *(vu64 *)&((u128 *)(vb_ - 128))[r])
 #define VSYNC_OUT(r) (*(vu64 *)&((u128 *)(vb_ - 128))[r] = *(vu64 *)&vr[r])
 #define VSYNC_OUT_D(r) do { if (!__builtin_constant_p(*vdp >> (r) & 1) || (*vdp >> (r) & 1)) VSYNC_OUT(r); } while (0)

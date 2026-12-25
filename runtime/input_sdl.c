@@ -15,6 +15,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "coop_chat.h"
 #include "input.h"
 #include "input_map.h"
 #include "input_sdl.h"
@@ -258,7 +259,7 @@ void input_sdl_event(const SDL_Event *e) {
         if (e->key.scancode == SDL_SCANCODE_ESCAPE) {
             plat_xchg32(&esc_held, down);
             // Esc is unbound in the game layout: it releases the cursor and opens the menu (ui/menu_sdl.cpp)
-            if (down && !e->key.repeat && !(cur_rel & CUR_REL)) plat_xchg32(&cur_rel, CUR_REL | CUR_ESC);
+            if (down && !e->key.repeat && !(cur_rel & CUR_REL) && !coop_chat_typing()) plat_xchg32(&cur_rel, CUR_REL | CUR_ESC);
         }
         if (e->key.scancode == SDL_SCANCODE_F8) plat_xchg32(&f8_held, down);
         int k = key_of_sc(e->key.scancode);

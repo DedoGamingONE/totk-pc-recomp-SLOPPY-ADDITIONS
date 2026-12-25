@@ -7,6 +7,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods.h"
+#include "texpacks.h"
 #include "platform/platform.h"
 #include "plugin_writes.h"
 #include "restbl.h"
@@ -574,6 +575,93 @@ static void probe_plugin_heap(void) {
     CHECK(plugin_writes_heapdef(writes, n, 1, 999) == 1, "unknown game version stays conservative");
 }
 
+// Several mod patches of one mod (mods.c, mod patches): their order, their defaults and switches, and a stale one that
+// keeps its switch. The patch folders lie in mod-patches/ next to totk.exe, as the setup's do, and are removed again.
+static void probe_patches(const char *root) {
+#define PROBE_SHA "ba9c736f19e7f60b7f6764adb0b7908c0a2b394e09b6c09863528c7f2bc86095"
+    static const struct { const char *id, *text; } made[] = {
+        {"probe-a", "target=P\nlabel=A\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-b", "target=P\nlabel=B\ndesc=What B does\ndefault=off\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-c", "target=P\norder=-1\nsource=x.bin\t5\t" PROBE_SHA "\n"},
+        {"probe-d", "target=P\ndefault=off\nsource=x.bin\t6\t" PROBE_SHA "\n"},   // x.bin has another size: stale
+    };
+    enum { NMADE = sizeof made / sizeof *made };
+    char base[1100], path[1400];
+    snprintf(base, sizeof base, "%.*smod-patches", (int)(strlen(root) - strlen("mods-probe")), root);
+    int had = plat_dir_exists(base);
+    for (int i = 0; i < NMADE; i++) {
+        snprintf(path, sizeof path, "%s/romfs/x.bin", made[i].id);
+        put(base, path);
+        snprintf(path, sizeof path, "%s/%s/patch.txt", base, made[i].id);
+        plat_file_write(path, made[i].text, strlen(made[i].text));
+    }
+    remove_tree(root);
+    put(root, "P/romfs/x.bin");
+    mods_probe_cache("", "");
+    cfg_set("TOTK_MODS_DIR", root);
+    cfg_set("TOTK_MODS_ORDER", "");
+    cfg_set("TOTK_MODS_DISABLED", "");
+    cfg_set("TOTK_MOD_PATCHES_OFF", "");
+    cfg_set("TOTK_MOD_PATCHES_ON", "probe-d");
+    mods_rescan();
+    mods_scan();
+    ModInfo *m = by_name("P");
+    CHECK(m && m->patch_count == NMADE, "four patches of one mod");
+    if (m && m->patch_count == NMADE) {
+        const ModPatch *p = m->patches;
+        CHECK(EQ(p[0].id, "probe-c") && EQ(p[1].id, "probe-a") && EQ(p[2].id, "probe-b") && EQ(p[3].id, "probe-d"),
+              "patches go by order=, then by folder name");
+        CHECK(EQ(p[0].label, "probe-c") && EQ(p[1].label, "A") && EQ(p[2].desc, "What B does") && !p[1].desc[0],
+              "a patch's label and description");
+        CHECK(p[0].state == MOD_PATCH_ON && p[1].state == MOD_PATCH_ON, "a patch is on by default");
+        CHECK(p[2].state == MOD_PATCH_OFF, "default=off: off until it is switched on");
+        CHECK(p[3].state == MOD_PATCH_STALE, "a patch made from another file is stale");
+        snprintf(path, sizeof path, "%s/probe-b", base);
+        CHECK(!mods_patch_maps_used(path), "the material maps of a patch that is off by default stay out");
+        CHECK(!mods_changed(), "patches: nothing changed after the scan");
+        mods_set_patch(0, 2, 1);
+        CHECK(p[2].state == MOD_PATCH_ON && mods_changed(), "one patch switched on");
+        CHECK(mods_patch_maps_used(path), "and its material maps with it");
+        CHECK(EQ(cfg_get("TOTK_MOD_PATCHES_ON"), "probe-b|probe-d"), "mod_patches_on keeps a stale patch's switch");
+        mods_set_patch(0, 1, 0);
+        CHECK(EQ(cfg_get("TOTK_MOD_PATCHES_OFF"), "probe-a") && p[0].state == MOD_PATCH_ON, "only that patch goes off");
+        mods_set_patch(0, 3, 1);
+        CHECK(p[3].state == MOD_PATCH_STALE, "a stale patch stays off");
+        mods_rescan();
+        mods_scan();
+        m = by_name("P");
+        CHECK(m && m->patch_count == NMADE && m->patches[1].state == MOD_PATCH_OFF && m->patches[2].state == MOD_PATCH_ON,
+              "the switches hold at the next start");
+    }
+    // The port's own code patches for ZGW's poses (the higher id is the later one): listed by the mod's files, whatever its name, never a restart
+    if (rt_patch_set("zgw_wheel") >= 0 && rt_patch_set("anim_player") >= 0) {
+        put(root, "Merged/romfs/PoseWheel/zgw-pose-wheel.json");
+        put(root, "Files/romfs/PoseWheel/zgw-pose-wheel.json");
+        put(root, "Merged/exefs/subsdk2");
+        cfg_set("TOTK_MOD_PATCHES_ON", "");
+        mods_rescan();
+        mods_scan();
+        const ModInfo *z = by_name("Merged"), *files = by_name("Files");
+        CHECK(z && z->patch_count == 2 && EQ(z->patches[0].id, "zgw-pose-play") && EQ(z->patches[1].id, "zgw-pose-wheel") &&
+                  z->patches[0].state == MOD_PATCH_OFF && z->patches[1].state == MOD_PATCH_OFF,
+              "the pose patches: under a mod with ZGW's pose menu, off by default");
+        CHECK(files && !files->patch_count, "not under one without its plugin");
+        for (int i = 0; z && z->patch_count == 2 && i < mods_count(); i++)
+            if (mods_at(i) == z) mods_set_patch(i, 1, 1);
+        CHECK(z && z->patch_count == 2 && z->patches[1].state == MOD_PATCH_ON && z->patches[0].state == MOD_PATCH_OFF && !mods_changed(),
+              "one switches without the other and without a restart");
+        CHECK(EQ(cfg_get("TOTK_MOD_PATCHES_ON"), "zgw-pose-wheel"), "mod_patches_on names it");
+    }
+    for (int i = 0; i < NMADE; i++) {
+        snprintf(path, sizeof path, "%s/%s", base, made[i].id);
+        remove_tree(path);
+    }
+    if (!had) plat_fs_rmdir(base);
+    cfg_set("TOTK_MOD_PATCHES_OFF", "");
+    cfg_set("TOTK_MOD_PATCHES_ON", "");
+#undef PROBE_SHA
+}
+
 int probe_mods(void) {
     char root[1024];
     if (!plat_exe_path(root, sizeof root)) return 1;
@@ -581,6 +669,10 @@ int probe_mods(void) {
     if (back > cut) cut = back;
     if (!cut) return 1;
     strcpy(cut + 1, "mods-probe");
+    CHECK(mods_zgw_name("ZGW") && mods_zgw_name("zgw") && mods_zgw_name("ZGW-1.0.8.tkcl") && mods_zgw_name("ZGW 1.0.8"),
+          "ZGW's folder and archive names are ZGW");
+    CHECK(!mods_zgw_name("ZGWX") && !mods_zgw_name("ZG") && !mods_zgw_name("") && !mods_zgw_name("My ZGW addon"),
+          "other names are not ZGW");
     mods_probe_plugins(refused_plugins(), "");   // not the build's own plugins.status
     remove_tree(root);
     plat_file_mkdir_p(root);
@@ -590,12 +682,28 @@ int probe_mods(void) {
         "G/romfs/z.bin", "G/exefs/1234.ips", "Ultra \xD0\x96/romfs/u.bin",
         "H/romfs/h.bin", "H/exefs/subsdk9", "I/romfs/i.bin", "I/exefs/main", "J/cheats/0123456789ABCDEF.txt",
         "K/romfslite/k.bin", "L/romfs/l.bin", "L/cheats/0123456789ABCDEF.txt", "L/exefs/main.npdm",
+        "O/RomfsLiteEX/TKMM001/a.bin", "O/RomfsLiteEX/TKMM002/b.bin", "O/exefs/subsdk2", "O/romfs/old.bin",
     };
     for (size_t i = 0; i < sizeof files / sizeof *files; i++) put(root, files[i]);
     // an IPS file for this game's main (any file counts as one when main cannot be read), in Atmosphere's layout
     char ips[160];
     snprintf(ips, sizeof ips, "M/atmosphere/exefs_patches/x/%s.ips", *mods_main_build_id() ? mods_main_build_id() : "0");
     put(root, ".texpack-import-123/romfs/TexToGo/pending.txtg");
+    // Which RomFS is textures and nothing else (the online room's mod set leaves those out).
+    static const struct { const char *files[3]; int only; } packs[] = {
+        {{"TexToGo/a.txtg", "System/HeapSize/h.zs", "System/Resource/r.zs"}, 1}, {{"TexToGo/a.txtg"}, 1},
+        {{"TexToGo/a.txtg", "Pack/p.zs"}, 0}, {{"TexToGo/a.txtg", "System/Other/o.zs"}, 0}, {{"System/Resource/r.zs"}, 0},
+        {{"TexToGo/a.txtg", "System/loose.zs"}, 0},
+    };
+    for (size_t i = 0; i < sizeof packs / sizeof *packs; i++) {
+        char at[512], file[128];
+        for (int k = 0; k < 3 && packs[i].files[k]; k++) {
+            snprintf(file, sizeof file, ".texpack-import-only%zu/%s", i, packs[i].files[k]);
+            put(root, file);
+        }
+        snprintf(at, sizeof at, "%s/.texpack-import-only%zu", root, i);
+        CHECK(texpacks_only(at) == packs[i].only, "a pack of textures only is told from a mod with other files");
+    }
     put(root, "N.zip");   // a packed archive: listed with MOD_PACKED, nothing in it used
     put(root, ips);
 
@@ -605,16 +713,16 @@ int probe_mods(void) {
     mods_scan();
 
     static const char *const order[] = {"B", "A", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-                                        "N.zip", "Ultra \xD0\x96"};
+                                        "N.zip", "O", "Ultra \xD0\x96"};
     enum { N = sizeof order / sizeof *order };
-    CHECK(mods_count() == N, "fourteen mod folders and a packed archive");
+    CHECK(mods_count() == N, "fifteen mod folders and a packed archive");
     int in_order = mods_count() == N;
     for (int i = 0; in_order && i < N; i++) in_order = EQ(mods_at(i)->name, order[i]);
     CHECK(in_order, "order: mods_order first, the rest by name");
     if (mods_count() == N && in_order) {
         ModInfo *a = mods_at(1), *b = mods_at(0), *c = mods_at(2), *d = mods_at(3), *e = mods_at(4), *f = mods_at(5),
                 *g = mods_at(6), *hm = mods_at(7), *im = mods_at(8), *jm = mods_at(9), *km = mods_at(10),
-                *lm = mods_at(11), *mm = mods_at(12), *zm = mods_at(13), *u = mods_at(14);
+                *lm = mods_at(11), *mm = mods_at(12), *zm = mods_at(13), *om = mods_at(14), *u = mods_at(15);
         CHECK(hm->kind == (MOD_ROMFS | MOD_SUBSDK) && hm->problem == MOD_PLUGIN, "RomFS + subsdk plugin: unusable");
         CHECK(im->kind == (MOD_ROMFS | MOD_SUBSDK) && im->problem == MOD_PLUGIN, "RomFS + replaced exefs/main");
         CHECK(ends_with(b->romfs, "B/atmosphere/contents/0100F2C0115B6000/romfs"), "Atmosphere RomFS root");
@@ -634,12 +742,15 @@ int probe_mods(void) {
         CHECK(km->kind == MOD_ROMFS && km->problem == MOD_OK && ends_with(km->romfs, "K/romfslite"), "TKMM romfslite");
         CHECK(lm->kind == (MOD_ROMFS | MOD_CHEATS) && lm->problem == MOD_OK, "RomFS + cheats, main.npdm is no code");
         CHECK(zm->kind == 0 && zm->problem == MOD_PACKED && !zm->romfs[0], "a .zip is listed as packed, not read");
+        CHECK(om->problem == MOD_PARTS_LATER && !om->romfs[0] && !om->pending, "RomfsLiteEX parts wait for the setup");
+        uint32_t parts_key = 0;
+        CHECK(mods_merge_pending(&parts_key) >= 1 && parts_key, "RomfsLiteEX parts ask for the setup");
         CHECK(u->kind == MOD_ROMFS && ends_with(u->romfs, "Ultra \xD0\x96/romfs"), "Unicode folder name");
         CHECK(!mods_changed(), "nothing changed after the scan");
 
         mods_move(1, -1);
         CHECK(EQ(mods_at(0)->name, "A") && EQ(mods_at(1)->name, "B"), "move up");
-        CHECK(EQ(cfg_get("TOTK_MODS_ORDER"), "A|B|C|D|E|F|G|H|I|J|K|L|M|N.zip|Ultra \xD0\x96"),
+        CHECK(EQ(cfg_get("TOTK_MODS_ORDER"), "A|B|C|D|E|F|G|H|I|J|K|L|M|N.zip|O|Ultra \xD0\x96"),
               "order written without the gone name");
         mods_move(0, -1);
         CHECK(EQ(mods_at(0)->name, "A"), "move up at the top does nothing");
@@ -658,6 +769,7 @@ int probe_mods(void) {
     probe_plugins(root);
     probe_folder_merge(root);
     probe_plugin_heap();
+    probe_patches(root);
     mods_probe_plugins(NULL, NULL);
     printf("mods: %s\n", fails ? "FAIL" : "ok");
     int table = restbl_probe();

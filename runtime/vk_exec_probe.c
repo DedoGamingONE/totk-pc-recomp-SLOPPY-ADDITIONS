@@ -129,6 +129,7 @@ static int test_present(const GfxBackend *b, uint8_t *guest, int *w_out, int *h_
     uint64_t frames = gfx_stats().frames;
     // the exact colour check needs the bilinear blit: FSR's approximate reciprocals move a flat colour by 1/255
     plat_setenv("TOTK_UPSCALER", "bilinear");
+    plat_setenv("TOTK_MODS_OVERLAY", "0");   // the mods list at start would cover the top right corner
     vk_present_capture(1);
     const int crop[4] = {0, 0, TEX_W, TEX_H};
     b->present(&t, crop, 0);
@@ -1136,9 +1137,10 @@ int probe_vkexec(void) {
     printf("probe-vkexec: target history part passed (a new target replaces the oldest way of its own set)\n");
     uint64_t heap = 0;
     CHECK(mem_set_heap_size(16ull << 20, &heap) == 0 && heap, "SetHeapSize 16 MiB");
-    // Out-of-memory waits (oom.c): the first two staging buffers, the first texture image and the first draw-data chunk
-    // fail; every part below passes through the wait or the retry that follows.
-    rt_oom_force(RT_OOM_STAGING, 2), rt_oom_force(RT_OOM_IMAGE, 1), rt_oom_force(RT_OOM_CHUNK, 1);
+    // Out-of-memory waits (oom.c): the first two staging buffers, the first three texture image attempts (initial, retry
+    // after vk_oom_release, and fallback outside the texture pool before falling back to system memory) and the first
+    // draw-data chunk fail; every part below passes through the wait, retry or fallback that follows.
+    rt_oom_force(RT_OOM_STAGING, 2), rt_oom_force(RT_OOM_IMAGE, 3), rt_oom_force(RT_OOM_CHUNK, 1);
     uint8_t *guest = (uint8_t *)(uintptr_t)heap;
     uint64_t first = 0, last = 0;
     int w = 0, h = 0, inside = 0, xfer_bytes = 0;

@@ -1,7 +1,7 @@
-// Settings pages in two panes (ui/option_rows.cpp): option rows on the left, the selected (controller) or hovered (mouse)
-// row's description on the right. Each row shows a setting of the cfg table (cfg.h) and changes it through cfg_set: A or
-// a click steps it (toggle, next value), left and right step it. A row marks the default value, says "after restart" when
-// the setting is read at start, and is greyed out with a note when an environment variable fixes it.
+// The settings menu's rows (ui/option_rows.cpp), one line each. Each shows a setting of the cfg table (cfg.h) and changes it
+// through cfg_set: A or a click steps it (toggle, next value) or opens its list, left and right step it. A dot marks a value
+// away from its default, and a row is greyed out with a note when an environment variable fixes it. The description of the
+// row under the cursor (controller) or the mouse is drawn by opt_host_desc.
 //
 //   opt_begin("##screen", scale);
 //   opt_toggle("TOTK_QUICKSAVE", UI_MENU_QUICKSAVE, UI_MENU_QUICKSAVE_DESC);
@@ -17,17 +17,8 @@ extern "C" {
 
 void opt_begin(const char *id, float scale);
 void opt_end(void);
-// The height the next pages leave free under their panes (the menu's bottom row).
-void opt_reserve_bottom(float h);
-// The width to keep clear on the right of the rows and the description, for the menu's vertical tab rail.
-void opt_reserve_right(float w);
-// The share of the width the rows take, dragged at the gold divider between them and the description and kept
-// in TOTK_MENU_SPLIT. The Amiibo page uses the same figure, so its two panes split where the rest of the menu does.
+// The share of the width the left pane of the Amiibo and Autobuild pages takes (TOTK_MENU_SPLIT).
 float opt_split(void);
-// The height opt_reserve_bottom keeps free, for a tab that lays out its own panes (ui/amiibo_page.cpp).
-float opt_bottom(void);
-// Connect a custom control to the page's description pane and focus requests.
-void opt_custom_item(const char *id, const char *description);
 // The next page's first row takes the controller's cursor (opening the menu, switching tabs).
 void opt_focus_first(void);
 // Reopening the menu: the row that had the cursor takes it again, scrolled into view; the first row if none did.
@@ -38,7 +29,7 @@ void opt_focus_key(const char *key);
 const char *opt_focused_key(void);
 
 // Capture: while fn is set, the pages' rows report themselves to fn and draw nothing (opt_begin and opt_end draw no
-// panes, opt_group names the group the next rows report). The menu runs every page this way to build its search index.
+// panes, opt_group names the group the next rows report). The menu runs every row function this way to build its index.
 // key: the setting or the row's id (a binding row: "<key>#0"); value: what the row shows; disabled: the note of a greyed
 // row, else NULL. The strings last for the call only. fn NULL stops it.
 typedef void (*OptCaptureFn)(void *ctx, const char *key, const char *label, const char *desc, const char *group,
@@ -92,6 +83,10 @@ int opt_text_row(const char *id, const char *label, const char *value, const cha
 bool opt_toggle_text(const char *id, const char *label, const char *desc, bool on, const char *value = nullptr);
 void opt_group_text(const char *title);
 void opt_text_str(const char *text, bool warn = false);
+// Something the caller draws itself (a graph, a colour field), placed and found like a row: draw it only when this is true.
+bool opt_area(const char *id, const char *label);
+// For the ImGui item just drawn in an area: its description while the mouse is on it.
+void opt_custom_item(const char *id, const char *label, const char *desc);
 // lo..hi in steps of step (left and right held for a second go ten times as fast); fmt formats the value ("%.0f %%").
 // The keyboard can type a value in: Enter, a click on the value or a digit typed while the row is selected (a
 // controller's A steps it, as before).
@@ -110,28 +105,31 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
                      const char *fmt = "%g", const char *word = "display", const char *word_text = nullptr);
 
 // A whole number typed in for key (id: the row's own name, unique on the page; the key may have another row too). A,
-// Enter or a click starts typing: the digit keys write the number, Backspace deletes, Enter / A sets it (clamped to
-// lo..hi), Esc / B or moving off the row cancels. Left and right step it by one (held: ten at a time), so a controller
-// alone can set it. cur: the value shown, below lo for none ("-"). fmt formats it ("%d fps").
+// Enter or a click starts typing: the digit keys write the number, Backspace deletes, Enter / A, moving off the row or a
+// click elsewhere sets it (clamped to lo..hi), Esc / B cancels. Left and right step it by one (held: ten at a time), so
+// a controller alone can set it. cur: the value shown, below lo for none ("-"). fmt formats it ("%d fps").
 bool opt_number_entry(const char *id, const char *key, UiTextId label, UiTextId desc, int lo, int hi, int cur,
                       const char *fmt = "%d");
 // A row the keyboard types text into (a size such as 2560x1080): the digits and accept's extra characters ('.', '-',
-// 'x'). A, Enter or a click starts typing; Enter / A / a click sets it. value: shown while not typing. True on the
-// frame the text was set, which is then in out; the caller checks and applies it.
+// 'x'). A, Enter or a click starts typing; Enter / A / a click sets it, and so does leaving the row,
+// unless accept takes words (OPT_ACCEPT_NAME or a space): those are dropped then. value: shown while not typing. True on
+// the frame the text was set, which is then in out; the caller checks and applies it.
 bool opt_typed_row(const char *id, UiTextId label, UiTextId desc, const char *value, const char *accept, char *out,
                    size_t cap);
+// In accept: the row takes letters (Shift for capitals) and '_' as well, for names
+#define OPT_ACCEPT_NAME "\x01"
 // A colour row (the General tab's menu palette, menu_palette.h): a swatch and #RRGGBB. A / a click or a hex digit
-// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A sets it, Esc / B
-// cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out; the caller
-// validates it with menu_palette_parse_one.
+// typed while the row is focused starts typing (the digits and a-f, '#' via Shift+3); Enter / A or leaving the row
+// sets it, Esc / B cancels. cur: the colour shown, 0xRRGGBB. True on the frame the text was set, which is then in out;
+// the caller validates it with menu_palette_parse_one.
 bool opt_color_row(const char *id, UiTextId label, UiTextId desc, ImU32 cur, char *out, size_t cap);
 // True while an entry is being typed in, or on the frame Esc / B cancelled one: the menu then keeps Esc and B from
 // closing it, and Q / E and the shoulders from switching tabs.
 bool opt_entry_active(void);
-// True while a row's list is open in the description pane.
+// True while a row's list is open.
 bool opt_list_open(void);
 // A choice over the caller's own list that is not a setting (the saved color presets and camera paths): *cur is the
-// index shown. A / a click opens the list in the description pane; left and right move the selection without acting.
+// index shown. A / a click opens the list; left and right move the selection without acting.
 // True when *cur was chosen from the list (the entry already shown included): the caller acts on it (loads the file).
 bool opt_pick_text(const char *id, const char *label, const char *const *names, int n, int *cur, const char *desc,
                    const char *note = nullptr);
@@ -151,3 +149,27 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
 int opt_save_tick(int force);
 // A change made outside a row (Reset, F10): totk.ini is written as after a row's change.
 void opt_save_soon(void);
+
+// ---- The list ui/menu_dock.inc draws the rows in, in an order of its own. Between opt_host_begin and opt_host_end, rule
+// decides for each row whether it shows in this pass (OPT_SKIP or OPT_SHOW with its flags) and under which name (*name,
+// unchanged for the row's own label). key NULL asks for the function's headings and paragraphs. No rule: everything.
+enum { OPT_SKIP = 0, OPT_SHOW = 1, OPT_INDENT = 2, OPT_SHOWN_HIDDEN = 4 };   // SHOWN_HIDDEN: a "Hide ..." switch reads Shown / Hidden
+typedef int (*OptRuleFn)(void *ctx, const char *key, const char **name);
+void opt_host_begin(const char *id, float scale, ImVec2 size);
+void opt_host_rule(OptRuleFn rule, void *ctx);
+void opt_host_end(void);
+void opt_host_heading(const char *title);
+// A closed or open group: true when it was pressed. note: how many settings it holds.
+bool opt_host_fold(const char *id, const char *title, const char *note, bool open);
+// The description of the row under the mouse or the cursor, in a box of this size; its height for the box to keep.
+void opt_host_desc(ImVec2 size);
+float opt_host_desc_height(void);
+void opt_host_choices(void);                  // the list a choice row opened, beside the panel; at the window's own level
+void opt_host_words(const char *shown, const char *hidden, const char *more, const char *less, const char *set_back,
+                    const char *def_is, const char *restart);   // def_is: a format with one %s
+const char *opt_host_word(int hidden);
+// The row the strip shows while the menu is held out of view: its name and value.
+void opt_host_current(const char **name, const char **value);
+// True when the row under the cursor takes a typed value.
+bool opt_host_typable(void);
+int opt_restarts_due(void);                   // settings changed that only the next start reads

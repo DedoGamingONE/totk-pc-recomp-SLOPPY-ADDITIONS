@@ -39,6 +39,7 @@
 #include "host.h"
 #include "loadtime.h"
 #include "input_map.h"
+#include "coop_core.h"
 #include "loadwin.h"
 #include "mods.h"
 #include "ov.h"
@@ -48,10 +49,14 @@
 #include "platform/platform.h"
 #include "restbl.h"
 #include "dialogue_hint.h"
+#include "dream_home.h"
 #include "hud_elements.h"
 #include "player_fade.h"
+#include "quick_travel.h"
+#include "randomizer.h"
 #include "scenery.h"
 #include "sha256.h"
+#include "zgw_wheel.h"
 
 #include <zstd.h>
 
@@ -70,12 +75,14 @@ typedef struct { uint32_t volume, pad; uint64_t file_id, size, write_time, creat
 // sized: a file the port generates that may outgrow the game's resource size entries (sky biomes' Bootup pack):
 // restbl_overlay sizes it, and its pack's members, like a mod's (sized_like_mod).
 typedef struct { uint64_t index, size; char *path, *name; Identity id; int prio, mod, listed, sized; } Overlay;
-// A player mod's prio: a multiple of 4 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
+// A player mod's prio: a multiple of 64 plus 2, higher up the order higher. The odd prio just above a .tkcl archive's
 // is the files two enabled archives write differently, merged (build-cache/mods-merged/romfs): they beat every
 // archive's own copy and lose to a folder mod placed above the top archive. Prio 1 (the manifest) is odd too but never
-// a player mod's. Two above a mod's is its mod patch (mods.c): it beats the mod's own files and the merged ones and
-// loses to the next mod up.
-#define MOD_PRIO(n, k) (2 + 4 * ((n) - (k)))
+// a player mod's. Two above a mod's is its lowest mod patch (mods.c), and each further patch two more: they beat the
+// mod's own files and the merged ones and lose to the next mod up.
+#define MOD_STEP 64
+#define MOD_PRIO(n, k) (2 + MOD_STEP * ((n) - (k)))
+_Static_assert(2 * MOD_PATCHES_MAX < MOD_STEP, "a mod's patches stay below the next mod");
 #define SHARED_PRIO(prio) ((prio) > 1 && ((prio) & 1))
 
 static uint8_t *index_bytes;
@@ -547,6 +554,16 @@ static const char *owner_name(const Overlay *o) {
     return o->mod ? mods_at(o->mod - 1)->name : o->prio ? "romfs_mods" : "the port's patches";
 }
 
+static int mod_prio(int n, int k);
+
+// The mod patch an overlay comes from, NULL for a mod's own file, a merged one or no mod's.
+static ModPatch *overlay_patch(const Overlay *o) {
+    if (!o->mod || (o->prio & 1)) return NULL;
+    ModInfo *m = mods_at(o->mod - 1);
+    int p = (o->prio - mod_prio(mods_count(), o->mod - 1)) / 2 - 1;
+    return p >= 0 && p < m->patch_count ? &m->patches[p] : NULL;
+}
+
 // One overlay per path: the highest prio serves it; the others are dropped and counted on their mod, and a file one
 // mod takes from another goes into the conflict table (mods_conflict).
 static void overlay_contest(void) {
@@ -556,10 +573,15 @@ static void overlay_contest(void) {
     for (size_t k = 0; k < noverlay; k++) {
         Overlay *o = &overlays[k], *w = kept ? &overlays[kept - 1] : NULL;
         if (w && w->index == o->index && (o->index != ADDED || !strcmp(w->name, o->name))) {
-            if (o->mod && SHARED_PRIO(w->prio)) {
+            ModPatch *op = overlay_patch(o), *wp = overlay_patch(w);
+            if (op && w->mod == o->mod) {   // two patches of one mod: the higher serves its whole file
+                op->lost++;
+                rt_log("mods: %s: patches %s and %s both change %s; %s's is used", mods_at(o->mod - 1)->name, wp->id, op->id,
+                       o->name, wp->id);
+            } else if (o->mod && SHARED_PRIO(w->prio)) {
                 mods_at(o->mod - 1)->merged++;   // served merged with the other archives that write it: no conflict
-            } else if (o->mod && w->mod == o->mod && w->prio == o->prio + 2) {
-                mods_at(o->mod - 1)->patched++;   // its mod patch serves this file in its place
+            } else if (wp && w->mod == o->mod) {
+                // the mod's own file, or the merged one: its mod patch serves it, no conflict
             } else if (o->mod) {
                 ModInfo *m = mods_at(o->mod - 1);
                 m->overridden++;
@@ -575,6 +597,8 @@ static void overlay_contest(void) {
             if (o->index == ADDED) mods_at(o->mod - 1)->added++;
             else mods_at(o->mod - 1)->replaced++;
         }
+        ModPatch *p = overlay_patch(o);
+        if (p) p->served++;
         overlays[kept++] = *o;
     }
     noverlay = kept;
@@ -592,7 +616,7 @@ static void overlay_contest(void) {
 static int is_texpack(int k) { return mods_at(k)->texture_grow_kib != 0; }
 
 // A player mod's prio (MOD_PRIO), every other mod above every texture pack.
-static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : 4 * n); }
+static int mod_prio(int n, int k) { return MOD_PRIO(n, k) + (is_texpack(k) ? 0 : MOD_STEP * n); }
 
 // The texture name of a TexToGo file into out (its path without ".txtg" and a ".<n>" part number); 0 when rel is
 // no TexToGo texture.
@@ -690,11 +714,11 @@ static void mods_overlay_init(void) {
         // The files two enabled archives write differently, merged from all of them (build-cache/mods-merged/romfs),
         // walked under the topmost archive so layout_overlay, overlay_clash and the counts keep a ModInfo owner.
         if (k == owner && merged[0]) mod_walk(k, mod_prio(n, k) + 1, merged, "");
-        // Its mod patch, served as the mod's own files one step above them (the mod's counts and conflicts take it);
-        // one made for cel shading off waits while cel shading was on at start (mods.c, patch_idle).
-        if (m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && m->patch_state == MOD_PATCH_ON &&
-            !m->patch_idle)
-            mod_walk(k, mod_prio(n, k) + 2, m->patch, "");
+        // Its mod patches, served as the mod's own files one step above them (the mod's counts and conflicts take them);
+        // one made for cel shading off waits while cel shading was on at start (mods.c, ModPatch.idle).
+        for (int p = 0; m->enabled && (m->kind & MOD_ROMFS) && m->problem == MOD_OK && p < m->patch_count; p++)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
+                mod_walk(k, mod_prio(n, k) + 2 * (p + 1), m->patches[p].romfs, "");
     }
     texpack_yield(first);
     free(folded);
@@ -709,8 +733,10 @@ static void mods_overlay_log(void) {
         rt_log("mods: %s: %u files served (%u replaced, %u added), %u merged with other archives, %u overridden, %u for "
                "another game version", m->name, m->replaced + m->added, m->replaced, m->added, m->merged, m->overridden,
                m->other_version);
-        if (m->patch_state == MOD_PATCH_ON && !m->patch_idle)
-            rt_log("mods: %s: its patch %s serves %u of its files", m->name, m->patch_id, m->patched);
+        for (int p = 0; p < m->patch_count; p++)
+            if (m->patches[p].state == MOD_PATCH_ON && !m->patches[p].idle && !m->patches[p].code)
+                rt_log("mods: %s: its patch %s serves %u files, %u more left to its other patches", m->name,
+                       m->patches[p].id, m->patches[p].served, m->patches[p].lost);
     }
     mods_conflicts_log(MOD_PART_FILES);
 }
@@ -787,7 +813,8 @@ static void *read_served(const char *rel, Overlay **base, size_t *n, const char 
 }
 
 // Serves out[0..out_n) (malloc'd, freed here) in place of RomFS file `rel` and of an overlay that replaces it (base):
-// written to <profile>/<sub>/<file name of rel>. `what` names the change in the log. 0 when it cannot be written.
+// written to <profile>/<sub>/<file name of rel>. `what` names the change in the log (NULL: no
+// line, for one of many files). 0 when it cannot be written.
 static int serve_generated(const char *rel, Overlay *base, void *out, size_t out_n, const char *sub, const char *what,
                            const char *keeps) {
     char dir[2100], file[2200];
@@ -827,8 +854,26 @@ static int serve_generated(const char *rel, Overlay *base, void *out, size_t out
         need(name != NULL, "overlay path copy");
         overlays[noverlay++] = (Overlay){lower(rel), out_n, copy, name, id};
     }
-    rt_log("RomFS overlay: %s (%zu bytes, %s) replaces %s", file, out_n, what, base ? "the mod's file" : "the original");
+    if (what) rt_log("RomFS overlay: %s (%zu bytes, %s) replaces %s", file, out_n, what, base ? "the mod's file" : "the original");
     return 1;
+}
+
+// For the co-op module's generated files (coop_core.h; coop_menus.c): read_served and serve_generated, the overlay a
+// file came from passed on as it is.
+void *romfs_read_served(const char *rel, void **base, size_t *n, const char *keeps) {
+    Overlay *o;
+    void *in = read_served(rel, &o, n, keeps);
+    *base = o;
+    return in;
+}
+const char *romfs_mod_file(const char *rel) {
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, rel)) return overlays[k].path;
+    return NULL;
+}
+int romfs_serve_generated(const char *rel, void *base, void *out, size_t out_n, const char *sub, const char *what,
+                          const char *keeps) {
+    return serve_generated(rel, base, out, out_n, sub, what, keeps);
 }
 
 // ---- the resource size table (restbl.c)
@@ -917,13 +962,28 @@ int romfs_file_exists(const char *rel) {
     return rel && romfs_path_valid_relative(rel) && file_index(rel) != UINT64_MAX;
 }
 
-// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
-// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
-// readers outside the file system (armor_data.c): the dictionaries are loaded once, one caller at a time uses them.
-void *romfs_read_plain(const char *rel, size_t *n) {
-    static PlatMutex lock = PLAT_MUTEX_INIT;
+// The file z[0..zn) named name, unpacked when the name ends in .zs; frees z. The dictionaries are loaded once, one
+// caller at a time uses them.
+static void *unpack_named(const char *name, void *z, size_t zn, size_t *n) {
+    static PlatMutex dicts = PLAT_MUTEX_INIT;
     static Packs ps;
     static int opened;
+    if (!z || !ends_with(name, ".zs")) {
+        *n = zn;
+        return z;
+    }
+    plat_mutex_lock(&dicts);
+    if (!opened) opened = packs_open(&ps) ? 1 : -1;
+    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
+    plat_mutex_unlock(&dicts);
+    free(z);
+    return raw;
+}
+
+// RomFS file rel as the game reads it (a mod's copy or a file a mod adds first, else the image), unpacked when it ends
+// in .zs, with the dictionaries of Pack/ZsDic.pack.zs. malloc'd, *n its size; NULL when missing or unreadable. For
+// readers outside the file system (armor_data.c, spawn_list.c).
+void *romfs_read_plain(const char *rel, size_t *n) {
     Overlay *base;
     size_t zn = 0;
     void *z = NULL;
@@ -939,17 +999,22 @@ void *romfs_read_plain(const char *rel, size_t *n) {
     } else {
         z = read_served(rel, &base, &zn, "its reader goes without");
     }
-    size_t len = strlen(rel);
-    if (!z || len < 3 || strcmp(rel + len - 3, ".zs")) {
-        *n = zn;
-        return z;
+    return unpack_named(rel, z, zn, n);
+}
+
+void *romfs_read_plain_file(const char *path, size_t *n) {
+    uint64_t zn = 0;
+    void *z = plat_file_read(path, &zn);
+    return unpack_named(path, z, (size_t)zn, n);
+}
+
+const char *romfs_find(const char *prefix, const char *suffix) {
+    size_t len = strlen(prefix);
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *name = entry_name(entry(i));
+        if (!strncmp(name, prefix, len) && ends_with(name, suffix)) return name;
     }
-    plat_mutex_lock(&lock);
-    if (!opened) opened = packs_open(&ps) ? 1 : -1;
-    uint8_t *raw = opened > 0 ? pack_unpack(&ps, z, zn, n) : NULL;
-    plat_mutex_unlock(&lock);
-    free(z);
-    return raw;
+    return NULL;
 }
 
 // Overlay o (a pack) and the game's copy of it, decompressed; NULL when o cannot be read or unpacked. *orig stays NULL
@@ -1165,6 +1230,8 @@ static int restbl_cache_key(uint64_t gi, uint8_t out[32]) {
     }
     int32_t items = restbl_byml_items;
     sha256_update(&h, &items, sizeof items);
+    const char *who = char_model_drawn();
+    sha256_update(&h, who, strlen(who) + 1);
     const char *learned = mod_heaps_learned_file();   // the heap room learned from crashes (mod_heaps.c)
     if (learned) hash_file_id(&h, learned);
     sha256_final(&h, out);
@@ -1241,7 +1308,7 @@ static void learned_raise(const char *key, int count, void *ctx) {
 }
 
 static void restbl_overlay(void) {
-    int player = 0;
+    int player = *char_model_drawn() != 0;
     for (size_t k = 0; k < noverlay; k++) player |= sized_like_mod(&overlays[k]);
     if (!player || !restbl_rel[0]) return;
     static const char keeps[] = "mod files that grew may fail to load";
@@ -1320,6 +1387,7 @@ static void restbl_overlay(void) {
     free(fs.now);
     free(fs.was);
     int packs = 0, lines = 0, members = restbl_packs(out, base, &packs, &lines);
+    raised += char_model_sizes(out);   // Link's model as this session's character
     if (lines > 16) rt_log("RomFS: resource size table: %d more entries of pack members raised", lines - 16);
     Learned lr = {out, 0};
     mod_heaps_restbl_learned(learned_raise, &lr);
@@ -1481,6 +1549,144 @@ static void scenery_overlay(void) {
     packed_overlay(player, 1, scenery_player_build, "scenery", "scenery: gear lights", keeps);
 }
 
+// The player's pack for the story character this session draws (char_model.c). Its two new members are bigger than the game's, so
+// restbl_overlay has to size it.
+static void character_overlay(void) {
+    static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
+    if (!char_model_start() || !packed_overlay(player, 1, char_model_pack, "characters", "the chosen character",
+                                               "the character has Link's proportions")) return;
+    for (size_t k = 0; k < noverlay; k++)
+        if (!strcmp(overlays[k].name, player[0])) overlays[k].sized = 1;
+}
+
+// The larger Dream Home (dream_home.c): the list that sizes the save. It grows, so it is sized like a mod's file
+// (restbl_overlay raises its entry). Without it the house code stays the game's own.
+static void dream_home_overlay(void) {
+    static const char *const list[] = {"GameData/GameDataList.Product.140.byml.zs",
+                                       "GameData/GameDataList.Product.110.byml.zs"};
+    int served = packed_overlay(list, 2, dream_home_schema_build, "house", "Dream Home save layout",
+                                "the Dream Home keeps the game's 15 rooms");
+    for (size_t k = 0; served && k < noverlay; k++)
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(overlays[k].name, list[i])) overlays[k].sized = 1;
+    dream_home_schema_served(served);
+}
+
+// The actor randomizer (randomizer.c): the overworld's placement files with other actors in them. Two passes over them on the
+// start's worker threads: what they place, then the changed copies, which are compressed here and served one by one.
+// They grow, so they are sized like a mod's files.
+typedef struct { char *rel; uint8_t *raw, *z; size_t n, zn; RandCounts c; } RandFile;
+typedef struct {
+    RandFile *f;
+    RandPools *pools;
+    Packs *ps;
+    ZSTD_CDict *dict;
+    unsigned on;
+    uint32_t seed;
+} RandPass;
+
+static void random_read(size_t k, void *ctx) {
+    RandPass *r = ctx;
+    RandFile *f = &r->f[k];
+    Overlay *base;
+    size_t zn;
+    void *z = read_served(f->rel, &base, &zn, "it is not randomized");
+    if (!z) return;
+    Packs mine = *r->ps;
+    mine.dctx = ZSTD_createDCtx();   // the dictionaries are shared, the state is not
+    f->raw = pack_unpack(&mine, z, zn, &f->n);
+    ZSTD_freeDCtx(mine.dctx);
+    free(z);
+    if (f->raw && !rand_collect(r->pools, f->raw, f->n)) {
+        free(f->raw);
+        f->raw = NULL;
+    }
+}
+
+static void random_write(size_t k, void *ctx) {
+    RandPass *r = ctx;
+    RandFile *f = &r->f[k];
+    uint8_t *out = NULL;
+    size_t n = 0;
+    if (f->raw && rand_rewrite(r->pools, r->on, r->seed, f->raw, f->n, &out, &n, &f->c)) {
+        size_t cap = ZSTD_compressBound(n);
+        ZSTD_CCtx *c = ZSTD_createCCtx();
+        f->z = malloc(cap);
+        size_t got = c && f->z ? ZSTD_compress_usingCDict(c, f->z, cap, out, n, r->dict) : (size_t)-1;
+        if (ZSTD_isError(got)) {
+            free(f->z);
+            f->z = NULL;
+        } else f->zn = got;
+        ZSTD_freeCCtx(c);
+        free(out);
+    }
+    free(f->raw);
+    f->raw = NULL;
+}
+
+static void random_dict(const char *name, const uint8_t *data, size_t size, void *ctx) {
+    ZSTD_CDict **d = ctx;
+    if (!*d && ends_with(name, "bcett.byml.zsdic")) *d = ZSTD_createCDict(data, size, 1);
+}
+
+static void randomizer_overlay(void) {
+    static const char keeps[] = "the game keeps its own actors";
+    RandPass r = {.on = randomizer_switches(&r.seed)};
+    if (!r.on) return;
+    uint64_t t0 = plat_now_ns();
+    size_t n = 0, cap = 0, zn = 0, rn = 0, served = 0;
+    for (uint64_t i = 0; i < file_count; i++) {
+        const char *name = entry_name(entry(i));
+        if ((strncmp(name, "Banc/MainField/", 15) && strncmp(name, "Banc/MinusField/", 16)) || strstr(name, "/Merged/") ||
+            !ends_with(name, ".bcett.byml.zs")) continue;
+        if (n == cap) {
+            cap = cap ? cap * 2 : 2048;
+            r.f = realloc(r.f, cap * sizeof *r.f);
+            need(r.f != NULL, "randomizer files");
+        }
+        r.f[n++] = (RandFile){.rel = strdup(name)};
+        need(r.f[n - 1].rel != NULL, "randomizer files");
+    }
+    Packs ps = {0};
+    int ok = packs_open(&ps);
+    Overlay *base;
+    void *z = ok ? read_served("Pack/ZsDic.pack.zs", &base, &zn, keeps) : NULL;
+    uint8_t *raw = z ? pack_unpack(&ps, z, zn, &rn) : NULL;
+    if (raw) restbl_sarc_each(raw, rn, random_dict, &r.dict);
+    free(z);
+    free(raw);
+    r.pools = rand_pools_new(), r.ps = &ps;
+    RandCounts sum = {0};
+    if (r.pools && r.dict && n) {
+        spread(n, random_read, &r, "randomizer");
+        rand_pools_ready(r.pools);
+        spread(n, random_write, &r, "randomizer");
+        for (size_t k = 0; k < n; k++) {
+            RandFile *f = &r.f[k];
+            if (!f->z) continue;
+            char sub[1200];
+            snprintf(sub, sizeof sub, "randomizer/%.*s", (int)(strrchr(f->rel, '/') - f->rel), f->rel);
+            uint64_t index = lower(f->rel);
+            base = NULL;
+            for (size_t o = 0; o < noverlay; o++)
+                if (overlays[o].index == index) base = &overlays[o];
+            if (!serve_generated(f->rel, base, f->z, f->zn, sub, NULL, keeps)) continue;
+            (base ? base : &overlays[noverlay - 1])->sized = 1;
+            served++;
+            sum.enemies += f->c.enemies, sum.bosses += f->c.bosses, sum.items += f->c.items, sum.weapons += f->c.weapons;
+            sum.sizes += f->c.sizes;
+        }
+        rt_log("randomizer: seed %u: %u enemies, %u bosses, %u items, %u weapons and %u sizes changed in %zu of %zu placement files "
+               "(%.1f s)", r.seed, sum.enemies, sum.bosses, sum.items, sum.weapons, sum.sizes, served, n,
+               (double)(plat_now_ns() - t0) / 1e9);
+    } else rt_log("randomizer: the placement files cannot be read; %s", keeps);
+    for (size_t k = 0; k < n; k++) free(r.f[k].rel);
+    free(r.f);
+    rand_pools_free(r.pools);
+    ZSTD_freeCDict(r.dict);
+    packs_close(&ps);
+}
+
 static void slink_overlay(void) {
     static const char *const names[] = {"SLink2/slink2.Product.110.bslnk.zs", "SLink2/slink2.Product.140.bslnk.zs",
                                         "SLink2/slink2.Product.100.bslnk.zs"};
@@ -1491,6 +1697,16 @@ static void elink_overlay(void) {
     static const char *const names[] = {"ELink2/elink2.Product.110.belnk.zs", "ELink2/elink2.Product.140.belnk.zs",
                                         "ELink2/elink2.Product.100.belnk.zs"};
     packed_overlay(names, 3, item_sparkle_build, "effect", "item sparkle hidden", "the items keep their sparkle");
+}
+
+// Quick fast travel (quick_travel.c): the events that play before and after a fast travel's load, with shorter waits.
+static void quick_travel_overlay(void) {
+    static const char *const leave[] = {"Event/EventFlow/DmF_SY_WarpIn.110.bfevfl.zs",
+                                        "Event/EventFlow/DmF_SY_WarpIn.bfevfl.zs"};
+    static const char *const arrive[] = {"Event/EventFlow/DmF_SY_WarpOut.bfevfl.zs"};
+    static const char keeps[] = "fast travel keeps the game's length";
+    packed_overlay(leave, 2, quick_travel_build, "travel", "quick fast travel: leaving", keeps);
+    packed_overlay(arrive, 1, quick_travel_build, "travel", "quick fast travel: arriving", keeps);
 }
 
 // Draw Distance: TOTK_DRAW_DISTANCE scales static actor radii in RSDB/ActorInfo.Product.*.rstbl.byml.zs
@@ -1711,6 +1927,45 @@ static void layout_edit_overlay(void) {
     serve_generated(rel, base, z, zn, "layout", what, keeps);
 }
 
+// The ability wheel's picture of ZGW (zgw_wheel.c): an icon file made from the logo in ZGW's title screen, added beside
+// ZGW's own icons. Only for a mod that brings ZGW's pose pictures; the wheel shows the first of those without it.
+static void zgw_logo_overlay(void) {
+    static const char head[] = "UI/LayoutArchive/Title.Product.", keeps[] = "the ability wheel shows a pose picture for ZGW";
+    static const char frame_name[] = "UI/Tex/Icon/ZGW_PoseWheel_Body_001.bntx.zs";
+    static const char rel[] = "UI/Tex/Icon/" ZGW_LOGO_NAME ".bntx.zs";
+    if (rt_patch_set("zgw_wheel") < 0 || !romfs_mod_file(frame_name)) return;
+    const char *title = NULL;
+    for (size_t k = 0; k < noverlay; k++)
+        if (overlays[k].mod && !strncmp(overlays[k].name, head, sizeof head - 1)) title = overlays[k].path;
+    if (!title) return;
+    double t0 = now_s();
+    Packs ps = {0};
+    packs_open(&ps);
+    uint64_t tz = 0, fz = 0;
+    void *tin = plat_file_read(title, &tz), *fin = plat_file_read(romfs_mod_file(frame_name), &fz);
+    size_t tn = 0, fn = 0, n = 0, size = 0;
+    uint8_t *traw = tin ? pack_unpack(&ps, tin, (size_t)tz, &tn) : NULL, *fraw = fin ? pack_unpack(&ps, fin, (size_t)fz, &fn) : NULL;
+    packs_close(&ps);
+    free(tin), free(fin);
+    uint8_t *at, *out = NULL;
+    if (traw && fraw && layout_member(traw, tn, "timg/__Combined.bntx", &at, &size)) out = zgw_logo_icon(at, size, fraw, fn, &n);
+    free(traw), free(fraw);
+    size_t cap = ZSTD_compressBound(n);
+    void *z = out ? malloc(cap) : NULL;
+    size_t zn = z ? ZSTD_compress(z, cap, out, n, 3) : 0;
+    free(out);
+    if (!z || ZSTD_isError(zn)) {
+        free(z);
+        rt_log("RomFS: no logo made from %s; %s", title, keeps);
+        return;
+    }
+    if (!serve_generated(rel, NULL, z, zn, "layout", NULL, keeps)) return;
+    overlays[noverlay - 1].index = ADDED;
+    overlays[noverlay - 1].sized = 1;   // restbl_overlay gives it an entry, as an icon a mod adds
+    zgw_wheel_logo_ready();
+    rt_log("RomFS overlay: ZGW's logo for the ability wheel, %zu bytes from %s (%.0f ms)", n, title, (now_s() - t0) * 1000);
+}
+
 // 1 when an overlay the port's patches loaded (not a mod's, not TOTK_ROMFS_MODS) replaces the UI layout archive
 // (layout_overlay). Called before overlay_contest, which drops the losers.
 static int port_layout_loaded(void) {
@@ -1885,13 +2140,19 @@ static void overlay_init(void) {
     overlay_contest();
     mods_overlay_log();
     prompts_mod_serve();
+    character_overlay();
     layout_overlay(port_layout, out[0], out[1], wide);
-    // Before restbl_overlay: sky biomes grows Bootup's sky table, and restbl_overlay sizes it (Overlay.sized).
+    zgw_logo_overlay();
+    // Before restbl_overlay: sky biomes grows Bootup's sky table, the larger Dream Home the save's list and the randomizer
+    // the placement files, and restbl_overlay sizes them (Overlay.sized).
     scenery_overlay();
+    dream_home_overlay();
+    randomizer_overlay();
     restbl_overlay();
     lw_count_end(LW_FILES);
     int actor_grown = heapdef_overlay();
     camera_overlay();
+    coop_romfs_overlay();   // coop_menus.c: the Bootup pack and the menus' sequences for a co-op session
     slink_overlay();
     elink_overlay();
     layout_edit_overlay();
@@ -1901,6 +2162,7 @@ static void overlay_init(void) {
     static const char *const player[] = {"Pack/Actor/Player.pack.zs"};
     packed_overlay(player, 1, player_fade_build, "camera", "player stays visible near the camera",
                    "the player fades near the camera as in the game");
+    quick_travel_overlay();
     draw_distance_overlay(actor_grown);
     added_init();
     if (noverlay) qsort(overlays, noverlay, sizeof *overlays, overlay_order);
@@ -2594,6 +2856,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
     if (!out || mode != FS_OPEN_READ) return FS_R_UNSUPPORTED_OPEN;
     const char *p = relative(path);
     if (!p) return FS_R_PATH_NOT_FOUND;
+    p = char_model_file(p);   // Link's model is this session's character's
     uint64_t i = file_index(p);
     if (i == UINT64_MAX) return FS_R_PATH_NOT_FOUND;
     uint32_t ov = overlay_slot(i);
@@ -2613,13 +2876,16 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
         if (!f || memcmp(&id, &o->id, sizeof id))
             rt_fatal("RomFS overlay %s is missing or changed since the start check (restart the game)", o->path);
     }
-    // The handle keeps its sound category (audio_cat.c) even while the volume settings are at 100, so a stream opened
-    // before a setting moves is classified by its later reads. A stream may start reading past its header (the
-    // header came with the BARS bank), so the coefficients are taken from the image here.
+    // The handle keeps its sound category (audio_cat.c). A stream may start reading past its header (the header came
+    // with the BARS bank), so the coefficients are taken here, from the mod's file when one replaces the stream.
     int cat = audio_cat_from_path(p);
-    if (cat != AUDIO_CAT_UNKNOWN && !ov && image_map && audio_cat_active()) {
-        Entry e = entry(i);
-        if (e.size >= 0x40) audio_cat_scan_bwav(image_map + e.offset, e.size < 4096 ? e.size : 4096, cat);
+    if (cat != AUDIO_CAT_UNKNOWN && ends_with(p, ".bwav")) {
+        uint8_t head[AUDIO_CAT_BWAV_HEAD];
+        Entry e = ov ? (Entry){0} : entry(i);
+        uint64_t size = ov ? overlays[ov - 1].size : e.size;
+        uint32_t n = size < sizeof head ? (uint32_t)size : (uint32_t)sizeof head;
+        if (!ov && image_map) audio_cat_scan_bwav(image_map + e.offset, n, cat);
+        else if (n && read_at(ov ? f : image, head, n, e.offset) == (int64_t)n) audio_cat_scan_bwav(head, n, cat);
     }
     plat_mutex_lock(&lock);
     for (unsigned j = 1; j < NH; j++)
@@ -2681,7 +2947,7 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
     *out = done;
     __atomic_add_fetch(&g_read_bytes, done, __ATOMIC_RELAXED);
     uint64_t j = h - ROMFS_HANDLE_BASE;
-    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done && audio_cat_active()) {
+    if (handle_audio_cat[j] != AUDIO_CAT_UNKNOWN && done) {
         if (offset == 0) audio_cat_scan_bwav(buffer, done, handle_audio_cat[j]);
         audio_cat_tag_range((uint64_t)(uintptr_t)buffer, done, handle_audio_cat[j]);
     }
@@ -2697,12 +2963,15 @@ uint32_t romfs_size(int64_t *out, uint64_t h) {
 }
 
 void romfs_close(uint64_t h) {
-    PlatFile *f;
-    uint64_t base, size;
-    if (!handle_source(h, &f, &base, &size))
+    if (!romfs_handle(h))
         rt_fatal("RomFS: close of invalid file handle %#llx", (unsigned long long)h);
     uint64_t j = h - ROMFS_HANDLE_BASE;
+    // Validate and free under one lock so concurrent closes of the same handle cannot both pass.
     plat_mutex_lock(&lock);
+    if (!handles[j]) {
+        plat_mutex_unlock(&lock);
+        rt_fatal("RomFS: close of invalid file handle %#llx", (unsigned long long)h);
+    }
     PlatFile *of = handle_ovl[j] ? handle_file[j] : NULL;
     handles[j] = 0;
     handle_ovl[j] = 0;

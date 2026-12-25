@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -212,6 +213,49 @@ def build_bin(out, llvm, sysroot):
         shutil.copy2(tm / name, b / name)
     sdl = (sysroot / 'usr' / 'lib' / 'x86_64-linux-gnu' / 'libSDL3.so.0').resolve()
     shutil.copy2(sdl, b / 'libSDL3.so.0')
+
+
+# What astcenc's Source/cmake_core.cmake sets for each build: its defines, and the options of the files that may use the
+# instruction set. The entry files (astcenccli_entry*.cpp) check the CPU first and are compiled for plain x86-64.
+ASTCENC_ISAS = {
+    'avx2': (['-DASTCENC_SSE=41', '-DASTCENC_AVX=2', '-DASTCENC_POPCNT=1', '-DASTCENC_F16C=1', '-DASTCENC_X86_GATHERS=1'],
+             ['-mavx2', '-mpopcnt', '-mf16c']),
+    'sse2': (['-DASTCENC_SSE=20', '-DASTCENC_AVX=0', '-DASTCENC_POPCNT=0', '-DASTCENC_F16C=0', '-DASTCENC_X86_GATHERS=0'],
+             ['-msse2', '-mno-sse4.1']),
+}
+
+
+def build_astcenc(out, llvm, sysroot):
+    """tools/astcenc/astcenc-avx2 and -sse2 from ARM's source, with the options its CMake files use: the ZGW skin step
+    writes textures through them (tools/txtg.py find_astcenc). ARM's own Linux programs need glibc 2.38, above
+    GLIBC_FLOOR, so SteamOS and Ubuntu 22.04 could not start them."""
+    src = tar_extract('astcenc-src', WORK / 'astcenc-src', ['astc-encoder-5.7.1/Source/*.cpp', 'astc-encoder-5.7.1/Source/*.h',
+                                                            'astc-encoder-5.7.1/Source/*.in',
+                                                            'astc-encoder-5.7.1/Source/ThirdParty',
+                                                            'astc-encoder-5.7.1/LICENSE.txt'], strip=1) / 'Source'
+    work = WORK / 'astcenc-linux'
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    header = (src / 'astcenccli_version.h.in').read_text(encoding='utf-8')
+    (work / 'astcenccli_version.h').write_text(header.replace('@astcencoder_VERSION@', '5.7.1')
+                                               .replace('@astcencoder_YEAR@', '2026'), encoding='utf-8')
+    dst = out / 'tools' / 'astcenc'
+    dst.mkdir(parents=True, exist_ok=True)
+    base = [llvm / 'bin' / 'clang++', '--target=x86_64-linux-gnu', f'--sysroot={sysroot}']
+    common = ['-std=c++14', '-O3', '-DNDEBUG', '-flto', '-pthread', '-ffp-contract=off', '-fno-unsafe-math-optimizations',
+              '-fno-math-errno', '-fno-strict-aliasing', '-w', '-DASTCENC_NEON=0', '-DASTCENC_SVE=0', '-I', src, '-I', work]
+    for isa, (defines, options) in ASTCENC_ISAS.items():
+        objects = work / isa
+        objects.mkdir()
+        jobs = []
+        for cpp in sorted(src.glob('*.cpp')):
+            isa_options = ['-msse2', '-mno-sse4.1'] if cpp.name.startswith('astcenccli_entry') else options
+            jobs.append([*base, *common, *defines, *isa_options, '-c', cpp, '-o', objects / f'{cpp.stem}.o'])
+        with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+            list(pool.map(lambda c: subprocess.run([str(a) for a in c], check=True), jobs))
+        exe = dst / f'astcenc-{isa}'
+        run([*base, '-fuse-ld=lld', '-flto', '-O3', '-pthread', '-static-libstdc++', '-static-libgcc', '-s',
+             *sorted(objects.glob('*.o')), '-o', exe])
 
 
 # ---- runtime/ ----------------------------------------------------------------------------------------------------------
@@ -416,6 +460,7 @@ def collect_licenses(out, sysroot):
     lic.mkdir(parents=True, exist_ok=True)
     doc = sysroot / 'usr' / 'share' / 'doc'
     pairs = [
+        (ROOT / 'LICENSE', mr.PROJECT_LICENSE),
         (mr.fetch('llvm-license'), 'llvm-LICENSE.txt'),
         (doc / 'libsdl3-0' / 'copyright', 'SDL3-copyright.txt'),
         (doc / 'libopus0' / 'copyright', 'opus-copyright.txt'),
@@ -438,6 +483,11 @@ def collect_licenses(out, sysroot):
     import tarfile   # Debian's libvpx copyright carries no patent grant: the WebM PATENTS text from the pinned source tag
     with tarfile.open(mr.fetch('libvpx-src')) as t:
         (lic / 'libvpx-PATENTS.txt').write_bytes(t.extractfile('libvpx-1.17.0/PATENTS').read())
+    shutil.copy2(WORK / 'astcenc-src' / 'LICENSE.txt', lic / 'astcenc-LICENSE.txt')
+    tinyexr = (WORK / 'astcenc-src' / 'Source' / 'ThirdParty' / 'tinyexr.h').read_text(encoding='utf-8')
+    # its header comments carry its own licence and OpenEXR's, up to this line
+    (lic / 'astcenc-tinyexr-LICENSE.txt').write_text(tinyexr.split('// End of OpenEXR license')[0].split('\n', 2)[2],
+                                                     encoding='utf-8')
     head = (out / 'runtime' / 'deps' / 'include' / 'vma' / 'vk_mem_alloc.h').read_text(encoding='utf-8').split('*/')[0]
     (lic / 'vulkan-memory-allocator-LICENSE.txt').write_text(head.lstrip('/*') + '\n', encoding='utf-8')
 
@@ -544,6 +594,28 @@ def check_glibc(out):
           f'{", ".join(by[:6])}{" and others" if len(by) > 6 else ""}')
 
 
+def check_programs(out):
+    """No Windows program in the folder, and the folder's own python codes a texture block with its astcenc: the setup
+    only warns when the ZGW skin step fails, so a release without a working encoder would go unnoticed."""
+    windows = []
+    for p in sorted(out.rglob('*')):
+        if p.is_file():
+            with open(p, 'rb') as f:
+                if f.read(2) == b'MZ':
+                    windows.append(str(p.relative_to(out)))
+    if windows:
+        sys.exit(f'Windows programs in the Linux release: {", ".join(windows)}')
+    env = {k: v for k, v in os.environ.items() if k != 'ASTCENC'}
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    run([out / 'python' / 'bin' / 'python3', '-c',
+         'import sys, numpy as np, txtg; from pathlib import Path; exe = Path(txtg.find_astcenc()); '
+         'assert exe.parent == Path(sys.argv[1]) / "tools" / "astcenc", exe; '
+         'img = np.full((8, 8, 4), (200, 120, 40, 255), np.uint8); blk = txtg.Block(4, 4, 16); '
+         'back = txtg.astc_decode(txtg.astc_encode(img, blk), 8, 8, blk); '
+         'assert np.abs(back.astype(int) - img).max() <= 2, back; print("astcenc check:", exe.name, "codes a texture")',
+         out], cwd='/', env=env)
+
+
 def check_bundle(out):
     """The folder's own python runs the installer without game files and the window's selftest."""
     import json
@@ -638,12 +710,14 @@ def main():
     build_sysroot(out, sysroot, used_sysroot_files(out, llvm, sysroot, rtlib))
     build_python(out, llvm, sysroot)
     mr.build_sources(out, pgo)   # data/pgo-<v>.profdata; with --no-pgo none, and the setup compiles at -O1
+    build_astcenc(out, llvm, sysroot)
     # the fork's version stamp, the one the Windows setup carries (tools/make_custom_setup.py custom_version)
     (out / 'VERSION').write_text(make_custom_setup.custom_version() + '\n', encoding='utf-8')
     collect_licenses(out, sysroot)
     build_entry(out)
     mr.check_folder(out)
     check_glibc(out)
+    check_programs(out)
     check_bundle(out)
     mr.sizes(out)
     if args.appimage:

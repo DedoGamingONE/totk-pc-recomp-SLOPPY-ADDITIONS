@@ -104,6 +104,7 @@ static int naliases;
 static uint64_t rtld_base, rtld_size, rtld_text_end, rtld_data_off;
 static uint64_t pool_base;
 static int running;   // a plugin's init runs: svcs and imports are counted
+static const RtLoaded *init_of;   // the plugin whose init runs; QueryMemory hides the others from it (query_hook)
 static int play;      // plugins_start: a refused SVC fails the plugin instead of ending the process
 static char failed[256];   // play: why the running init was refused
 static uint64_t svc_count[0x80], info_count[19], info_65001;   // [ZGW] 19: GetInfo 18 (the program id) counted too
@@ -149,6 +150,18 @@ static void query_hook(uint64_t a, RtMemoryInfo *r) {
         else
             *r = (RtMemoryInfo){.base = rtld_base + rtld_data_off, .size = rtld_size - rtld_data_off,
                                 .state = ST_CODEDATA, .perm = PERM_RW};
+        return;
+    }
+    // Another plugin of the build: not there for this init. The build holds the plugins of every mod in the folder, also
+    // of those switched off, which a Switch would not have loaded. ZGW searches every read-only region but its own for
+    // UltraCam's strings, and a ZGW plugin holds those strings itself: with a second ZGW in the mods folder (an unpacked
+    // one beside its .tkcl, one of them off) it took the other one for UltraCam and left out its heap growth, and the
+    // game ran short of texture memory. The service run records each plugin on its own (TOTK_PLUGIN_ONLY), so what an
+    // init sees must not depend on the others.
+    for (int i = 0; init_of && i < ldr_count(); i++) {
+        const RtLoaded *m = ldr_module(i);
+        if (!m->plugin || m == init_of || a - m->base >= m->size) continue;
+        *r = (RtMemoryInfo){.base = m->base, .size = m->size, .state = ST_INACCESSIBLE};
         return;
     }
     uint64_t lo = r->base, hi = r->base + r->size;
@@ -485,6 +498,18 @@ static int layout_plugins(void) {
     return plugins;
 }
 
+static void rtld_layout(int early) {
+    rtld_size = ldr_nso_size(rt_config()->exefs, "rtld", early);
+    rtld_base = rt_layout[0].base - align_up(rtld_size, RTLD_ALIGN);
+}
+
+// The service run needs rtld even before it has produced the plugin records in patches.h.
+void plugins_reserve_rtld(void) {
+    if ((!RT_PLUGIN_COUNT && !rt_config()->plugin_init) || !layout_plugins()) return;
+    rtld_layout(1);
+    if (rtld_size) mem_reserve_fixed(rtld_base, align_up(rtld_size, PAGE), "the plugin rtld window");
+}
+
 static void environment(void);
 
 // Before ldr_load: the import observer, the svc hooks, the pool and the stand-in for rtld.
@@ -507,14 +532,14 @@ static void environment(void) {
     rt_plugin_cache_sync = RT_V143 ? cache_sync : NULL;
 
     const RtGuestLayout *g = mem_layout();
-    uint64_t main_base = rt_layout[0].base;
-    rtld_size = ldr_nso_size(rt_config()->exefs, "rtld");
-    rtld_base = main_base - align_up(rtld_size, RTLD_ALIGN);
+    // On Windows a bad early read is retried here so the loading window can report the file error.
+    int reserved = rtld_size != 0;
+    if (!reserved) rtld_layout(0);
     for (uint64_t at = align_up(g->alias.base + g->alias.size, POOL_ALIGN); at + POOL_SIZE <= rtld_base && !pool_base;
          at += POOL_ALIGN)
         if (plat_mem_reserve(at, POOL_SIZE, 0)) pool_base = at;
     if (!pool_base) rt_fatal("plugin-init: no free %llu GiB below main for the alias pool", POOL_SIZE / GiB);
-    if (!plat_mem_reserve(rtld_base, align_up(rtld_size, PAGE), 0))
+    if (!reserved && !plat_mem_reserve(rtld_base, align_up(rtld_size, PAGE), 0))
         rt_fatal("plugin-init: %#llx below main is taken; rtld goes there", (unsigned long long)rtld_base);
     ldr_map_image(rt_config()->exefs, "rtld", rtld_base, &rtld_text_end, &rtld_data_off);
     mem_query_hook = query_hook;
@@ -558,11 +583,13 @@ void plugin_init_run(Cpu *c, const RtLoaded *sdk) {
         if (!m->init) refuse("a plugin without DT_INIT");
         rt_log("plugin-init: ENTER %s DT_INIT at %#llx (%llu init_array entries)", m->name, (unsigned long long)m->init,
                (unsigned long long)(m->init_array_size / 8));
+        init_of = m;
         running = 1;
         rt_trace |= RT_TRACE_PLUGIN;
         rt_call(c, m->init, 0);
         rt_trace &= ~(unsigned)RT_TRACE_PLUGIN;
         running = 0;
+        init_of = NULL;
         rt_log("plugin-init: %s DT_INIT returned", m->name);
     }
     write_record(NULL);
@@ -603,17 +630,18 @@ static const RtLoaded *loaded(const char *name) {
 // TOTK_PLUGIN_TRACE = 1: the first call of each hook entry (patches.h RT_PLUGIN_ROOTS: callbacks, replace and call
 // targets) is logged with its count so far; the entries run through count_entry, their dispatch slots rerouted once
 // at start (dispatch.c rt_dispatch_reroute). The calls inside the plugin are direct and not counted.
-static struct { uint64_t addr; GuestFn fn; uint64_t calls; } traced[64];
+static struct { uint64_t addr; LiftedFn fn; uint64_t calls; } traced[64];
 static int ntraced;
 
-static void count_entry(Cpu *c) {
+static void RT_LIFTED count_entry(CpuB *cb) {
+    Cpu *c = rt_cpu(cb);
     for (int i = 0; i < ntraced; i++) {
         if (traced[i].addr != c->pc) continue;
         if (__atomic_add_fetch(&traced[i].calls, 1, __ATOMIC_RELAXED) == 1) {
             char at[128];
             rt_log("plugins: hook entry %s reached (first call)", ldr_describe(c->pc, at, sizeof at));
         }
-        __attribute__((musttail)) return traced[i].fn(c);
+        __attribute__((musttail)) return traced[i].fn(cb);
     }
     rt_fatal("plugins: traced entry %#llx without its function", (unsigned long long)c->pc);
 }
@@ -624,7 +652,7 @@ static void trace_entries(void) {
         const RtLoaded *m = loaded(root_tab[i].module);
         if (!m) continue;
         uint64_t a = m->base + root_tab[i].off;
-        GuestFn f = rt_dispatch_lookup(a);
+        LiftedFn f = (LiftedFn)rt_dispatch_lookup(a);   // a lies in a module
         if (!f) continue;
         traced[ntraced] = (typeof(traced[0])){a, f, 0};
         if (rt_dispatch_reroute(a, count_entry)) ntraced++;
@@ -708,6 +736,21 @@ static void check_writes(int plugin, int first_alias, char *why, size_t cap) {
 // Writing 0 there after the init (hold_zgw_heap_mode) keeps ZGW at mode 0. Then nothing caps the heap: memory.c
 // cap_pool and resolution.c heap_budget_kib keep their old limits only for a build with a plugin not listed here
 // (plugins_heap_known).
+// Only populated after the matching plugin passed validation and started.
+// ZGW 1.0.8 commits the six visibility bits and placement at +0x42320
+// and +0x423a8. Read its cached options without touching its save data.
+static uint64_t pose_options;
+unsigned plugins_pose_options(void) {
+    uint32_t v[2];
+    if (!pose_options || !plat_mem_read(pose_options, v, sizeof v) || v[0] > 1 || v[1] > 63) return 0;
+    return v[1] | (v[0] << 6);
+}
+// ZGW's weapon placement table (plugin image +0xc5550, 116 entries of 0x38 bytes: weapon name pointer,
+// default/vanilla position and rotation). 0 when ZGW did not load.
+uint64_t plugins_zgw_placement_table(void) {
+    return pose_options ? pose_options - 0x1a2ec4ull + 0xc5550ull : 0;
+}
+
 #if RT_PLUGIN_COUNT
 // A ZGW build is known by the SHA-256 of its plugin file (recomp/layout.py plugin_files, rt_layout[].sha256). The hash
 // of its text after the init (plugin_tab) cannot name it: the init writes absolute addresses into its own text (the
@@ -742,6 +785,8 @@ static void hold_zgw_heap_mode(int plugin) {
     int k = zgw_entry(plugin);
     if (k < 0) return;
     const RtLoaded *m = loaded(plugin_tab[plugin].module);
+    if (k == 0 && m->data_off <= 0x1a2ec4 && m->size >= 0x1a2ecc)
+        pose_options = m->base + 0x1a2ec4;
     uint64_t off = zgw_heap_tab[k].limit_off;
     if (off < m->data_off || off + 4 > m->size) {
         rt_log("plugins: %s: the heap mode limit at +%#llx is outside its data; not held", zgw_heap_tab[k].name,
@@ -821,11 +866,13 @@ int plugins_start(Cpu *c, const RtLoaded *sdk) {
         rt_log("plugins: ENTER %s DT_INIT at %#llx", m->name, (unsigned long long)m->init);
         failed[0] = 0;
         int first_alias = naliases;
+        init_of = m;
         running = 1;
         rt_trace |= RT_TRACE_PLUGIN;
         rt_call(c, m->init, 0);
         rt_trace &= ~(unsigned)RT_TRACE_PLUGIN;
         running = 0;
+        init_of = NULL;
         if (failed[0]) snprintf(why[i], sizeof why[i], "its init asked for what the port does not serve: %s", failed);
         check_writes(i, first_alias, why[i], sizeof why[i]);
         char hex[65];

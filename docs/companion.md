@@ -1,6 +1,6 @@
 # TotK Companion
 
-A window beside the game for your saves, backups, mods, the map and bug reports. It runs outside `totk.exe`, works
+A window beside the game to start it and for your profiles, saves, backups, mods, the map and bug reports. It runs outside `totk.exe`, works
 with the game closed, and can stay on a second monitor while you play. The game holds no network code for it: the
 companion is a separate program, and nothing it does changes a frame of the game.
 
@@ -9,8 +9,7 @@ companion is a separate program, and nothing it does changes a frame of the game
 - **With the game closed:** Start menu › **TotK Companion** (made by the setup next to the game's own entry; on Linux
   the applications menu entry of the same name).
 - **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
-  **Manage mods**, **Open wiki** or **Report a problem**).
-  straight to the diagnostic preview. [See both shortcuts](settings-gallery.md#totk-companion).
+  **Manage mods**, **Open wiki** or **Report a problem**). [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
   `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
 
@@ -27,6 +26,30 @@ browser: every page works there, only the window position is not remembered.
 It remembers where you put the window and how large it was. If that place is gone at the next start (the monitor was
 unplugged, the resolution dropped) the window opens in the middle of the main monitor instead. On Linux the window
 manager places the window; only its size is kept.
+
+## Play and profiles
+
+The first page starts the game with **Play** and lists your profiles. A profile has its own saves and its own mod list
+(order, switches, options and the mods used without their code). Display, controls and every other setting are shared.
+
+- **New profile** asks for a name, whether to start a new game or copy the saves of the profile in use, and whether to
+  keep its mods or turn them all off. The places you marked on the map belong to a profile too: a copy of the saves takes
+  them along, a new game starts with none. A copy without mods is a safe place to test whether a mod causes a problem: your
+  first save stays as it is.
+- **Use** switches to a profile. The game's own shortcut, a restart from F1 and a rebuild then start that profile too.
+  Change its mods on the **Mods** page or in F1 as usual; the list is kept when you switch away.
+- **Remove** moves the profile's folder, with its saves, to `profiles-removed` in the install folder. The profile in
+  use and **Main** cannot be removed.
+- A mod you install later is on in the profile you installed it in and off in the others.
+- A mod with code (ExeFS patches, a plugin or code cheats) that this install has not built yet makes the game rebuild
+  itself at the next start, which takes a few minutes. Built mods stay in the game and are only switched on or off, so
+  switching between profiles needs no new rebuild. While the setup builds, the page shows **Rebuilding…** and changes
+  nothing; the game then starts by itself.
+
+Profiles change only with the game closed. **Main** is the save folder you already had; it is never moved. The other
+profiles are in `profiles` in the install folder, and the `profile_dir` line of `totk.ini` names the one in use. If you
+wrote that line yourself with a folder that is not one of the profiles, or set `TOTK_PROFILE_DIR` in the environment,
+the page says so and does not switch.
 
 ## Saves
 
@@ -178,6 +201,9 @@ from its romfs folder…** under **Map data**, which takes the ZGW mod's `romfs`
 **Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TotK Recomp install with `index.json`
 and `romfs.bin`. Without the old app there is nothing to import, so players on Linux can skip that card.
 
+A place's card shows its position as the game's minimap does: X, north (negative in the south) and the height above the
+sea. **Copy coordinates** copies the same numbers.
+
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
 you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
@@ -224,7 +250,8 @@ colour or a strength. **Options…** beside the archive shows them as the game's
 of* takes one option, a group marked *any of* any number, and a *required* group at least one. **Save options**
 stores the choice in `totk.ini` (`mods_options`), and the setup merges the archive with it at the next start, so the
 merged files are those of the options you chose. **Use the author's defaults** removes your choice. Choose the
-options before the first start after installing an archive to merge it only once.
+options before the first start after installing an archive to merge it only once. You can also choose and save them
+while the game runs: close it and start it again to merge them.
 
 A TKMM *project* folder (a `.tkproj` file or an `options` folder of option groups, as the TKMM editor saves a mod)
 is packed into a `.tkcl` archive when it is installed, so its options can be chosen the same way. One already in the
@@ -236,7 +263,7 @@ the Atmosphere layout or a bare RomFS), a TKMM archive or project, whose version
 as *untested*, and leaves to you, a mod with code modules (`subsdk`), ExeFS patches or a resource size table for
 another game version. The setup merges TKMM archives at the next start, a minute or two. It refuses UltraCam and WiiXLaunch,
 which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
-paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
+paths that leave the folder, and links. Changes to the mods folder, the order and the switches wait until the game is closed.
 
 ## Builds
 
@@ -250,7 +277,7 @@ whose code passes shows here a few minutes later, and the ones staff marked Feat
 ## ZGW wiki
 
 The ZGW app carries the mod's wiki: install guides, troubleshooting, gameplay pages and the armour catalogue. The
-companion can show it in a tab of its own. On **Home**, **Choose the ZGW app…** asks for your copy of the app: the
+companion can show it in a tab of its own. On **Play**, **Choose the ZGW app…** asks for your copy of the app: the
 portable or setup `.exe` (1.0.8 or later), or the `app.asar` in an installed copy's `resources` folder. The companion
 copies the wiki pages, their pictures, scripts and styles (about 10 MB, a few seconds) into its data folder, and the
 **ZGW wiki** tab appears. Nothing is downloaded, and nothing of ZGW comes with the companion: without your copy of the
@@ -277,15 +304,16 @@ your Desktop: the game's last two logs (the end of each, at most 4 MB), the mod,
 a short system line. Before anything is written the page shows every file as it will be in the zip.
 
 It never holds saves, backups, game files, keys, screenshots or crash dumps. Paths are cut to the game folder
-(`<install>`), and your home folder, user name, the keys file, 32-digit hex values (the length of a Switch key) and
-e-mail addresses are replaced by `<home>`, `<user>`, `<keys>`, `<hex32>` and `<email>`. Settings the port does not
+(`<install>`), and your home folder, user name, the computer name, the keys file, 32-digit hex values (the length of a
+Switch key) and e-mail addresses are replaced by `<home>`, `<user>`, `<computer>`, `<keys>`, `<hex32>` and `<email>`. Settings the port does not
 know are left out, since a mod's or tool's entry can hold a path.
 
 ## Data it keeps
 
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
-(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` and
+(the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` (the marks
+of **Main**; each added profile has a `map-marks-<id>.json`) and
 `map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
 copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 

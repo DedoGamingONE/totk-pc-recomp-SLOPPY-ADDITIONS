@@ -13,12 +13,14 @@ int menu_bg_list(char names[][128], int max);
 // picture and adds it, fitted and dimmed, to the background draw list. Draws nothing while menu_bg is off or the
 // picture is still loading.
 void menu_bg_frame(const MenuTarget *t);
-// 1 while a picture is drawn this frame (menu.cpp layout_menu then leaves out its own darkening).
+// 1 while a picture is drawn this frame.
 int menu_bg_shown(void);
 // The last load's error for the menu ("" when it loaded or nothing was chosen).
 const char *menu_bg_error(void);
 // Frees the texture; called before the Dear ImGui Vulkan back end shuts down (menu.cpp vk_down).
 void menu_bg_release(void);
 
-// Upload the inventory atlas on a catalog change or after the Vulkan backend restarts.
-VkDescriptorSet menu_icon_texture(const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed);
+// The textures of the views over the inventory (menu.cpp, armor_effects_ui.cpp): uploaded when changed, and again after
+// the Vulkan backend restarts.
+enum MenuTextureId { MENU_TEX_ARMOR, MENU_TEX_ART, MENU_TEX_EFFECTS, MENU_TEX_COUNT };
+VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed);

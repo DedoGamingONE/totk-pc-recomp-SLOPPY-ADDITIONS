@@ -190,7 +190,11 @@ float sun_tap(vec2 uv) {
 // two the result fades from the centre to the average as the probes spread (0.01 to 0.05): a hard switch made a pixel
 // jump between the two answers whenever the camera's jitter moved a probe across that threshold, which flickered.
 // v0 is sun_tap(uv), z0 the pixel's view distance.
+// With detailed character shadows (vk_hwrt.c vk_hwrt_char_draw) tcb_28 is as large as the picture and its shadow edges
+// are soft already: there the centre is the answer.
+bool sun_full() { return textureSize(fp_t_tcb_28, 0).x > textureSize(fp_t_tcb_12, 0).x; }
 float soft_sun(vec2 uv, float v0, float z0) {
+    if (sun_full()) return v0;
     vec2 th = 2.0 * c4.m[18].zw;
     const float R = 4.5;
     float lo = v0, hi = v0, probe[6];
@@ -308,6 +312,7 @@ void main() {
     // sun's angle, which this shader takes from the full-size normal, and printed the blur on the surface as soft dark
     // smudges. The shadows are in tcb_28.w. Of the term only its dark end stays, as a guard where it says that no sun
     // reaches the pixel at all.
+    if (sun_full()) pre28.z = textureLod(fp_t_tcb_28, uv_pix, 0.0).w;
     float sun_hard = clamp(min(pre28.z, pre28.x * c13.m[33].z), 0.0, 1.0);
     float sun_vis = soft_sun(uv_half, sun_hard, z_lin) * smoothstep(0.0, 0.10, pre2C.x);
 
@@ -379,7 +384,7 @@ void main() {
     // 252..255 alongside high metallic bits, and clearing mark turns those highlights into dark grey chrome.
     int mark = int(round(texelFetch(fp_t_class, ao_px, 0).b * 255.0));
     if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (skin_type > 0.0 && (nw_bits & 252) == 252)) mark = 0;
-    int kind = mark >> 3;
+    int kind = material_kind(mark);
     MatProfile mp = material_profile_lut(fp_t_matl_lut, mark, rough, metallic);
     if (mark != 0) rough = mp.rough;
     if (kind != 0) {

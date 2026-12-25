@@ -1,6 +1,7 @@
 // Player mods (mods.c): one folder per mod under mods/ next to totk.exe (TOTK_MODS_DIR), unpacked as emulators take
 // them: <mod>/romfs, <mod>/exefs and <mod>/cheats, the Atmosphere layout (atmosphere/contents/<title id>/romfs,
-// atmosphere/exefs_patches/<name>/*.ips) or TKMM's merged output (romfs or romfslite, exefs, cheats). ExeFS patch
+// atmosphere/exefs_patches/<name>/*.ips) or TKMM's merged output (romfs, romfslite or RomfsLiteEX, exefs, cheats; the
+// setup joins RomfsLiteEX's parts into romfs first, installer/romfslite.py). ExeFS patch
 // files (.ips, .pchtxt) for the game's main are patch sets the setup builds into the game (tools/exefs_patches.py),
 // switched with their mod (mods_exefs_switch), and data writes stored into main before the game runs (mods_exefs_data).
 // The list is scanned once at start (romfs.c overlay_init);
@@ -12,8 +13,25 @@
 #include <stdint.h>
 
 enum { MOD_ROMFS = 1, MOD_EXEFS = 2, MOD_SUBSDK = 4, MOD_CHEATS = 8, MOD_ARCHIVE = 16 };   // ModInfo.kind bits
-// ModInfo.patch_state (mods.c, mod patches): no patch, served above the mod, switched off, made from other files
-enum { MOD_PATCH_NONE, MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };
+// One mod patch (mods.c, mod patches): files the setup made from a mod's own, served right above that mod
+enum { MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };   // ModPatch.state: served, switched off, made from other files
+// The port's own changes to what a mod does (ModPatch.code): code in the game, no files, so they switch at once
+enum { MOD_PATCH_POSE_WHEEL = 1 };     // zgw_wheel.c: ZGW's pose menu in the ability wheel's Map slot
+enum { MOD_PATCH_POSE_PLAY = 2 };      // zgw_wheel.c: the pose picked in it, held in normal play
+enum { MOD_PATCHES_MAX = 30 };         // per mod; romfs.c MOD_PRIO leaves this many steps between two mods
+typedef struct {
+    char romfs[2048];                  // UTF-8 path of its RomFS root; "" for one of the port's own code patches
+    char id[64], label[128];           // its folder name under mod-patches/ and its menu text
+    char desc[512];                    // patch.txt desc=, the menu's description; "" the general one
+    int order;                         // patch.txt order=, 0 without one: the higher is served above the lower
+    int state, start_state;            // MOD_PATCH_*, now and when the game started
+    int want;                          // its switch, kept while the patch is stale
+    int default_off;                   // patch.txt default=off: off until the player switches it on
+    int cel_off;                       // patch.txt when=cel_off: served only when cel shading is off at start
+    int code;                          // one of the port's own code patches (MOD_PATCH_POSE_WHEEL, ...), 0 for files
+    int idle;                          // cel_off and cel shading was on at start: not served this run
+    uint32_t served, lost;             // romfs.c: files it serves; files another patch of the same mod serves instead
+} ModPatch;
 typedef enum {
     MOD_OK,
     MOD_EMPTY,          // no RomFS file, no ExeFS patch, no cheat file
@@ -29,6 +47,8 @@ typedef enum {
     MOD_BAD_NAME,       // its folder name holds '|', the separator of the order keys
     MOD_MERGE_LATER,    // .tkcl archive not prepared yet, or the merge of the enabled archives (build-cache/mods-merged)
                         // is missing or for another mod list or order
+    MOD_PARTS_LATER,    // TKMM's split export (RomfsLiteEX/TKMM001, ...): the setup joins the parts into romfs at the next
+                        // start (installer/romfslite.py); the whole mod stays off until then
     MOD_PACKED,         // a .zip, .7z or .rar file: the port reads only unpacked folders and .tkcl files, so it is
                         // listed only to tell the player to unpack it
 } ModProblem;
@@ -49,6 +69,7 @@ typedef struct {
     int kind, enabled;     // kind: MOD_SUBSDK for any code module
     uint64_t texture_grow_kib;   // pack metadata follows the mod when the menu reorders it
     int hdpack_4k;                // matches the HDPacks 4K v1.0 texture inventory
+    int textures_only;            // it changes textures and nothing else (texpacks_only)
     int id;                // its place in the scan: names it in the conflict table, whatever the menu moves
     int no_code;           // its switch "use without its code" (TOTK_MODS_NO_CODE)
     int without_code;      // the scan's: no_code or TOTK_MODS_WITHOUT_CODE (every mod); the code parts it cannot run
@@ -79,13 +100,8 @@ typedef struct {
     char plugin_note[256];                  // why the build refused a plugin ("" none)
     char plugin_off[256];                   // why its plugin stays off this run: its start differed from the build
     uint64_t archive_size;                  // MOD_ARCHIVE (.tkcl): file size in bytes, for merge.stamp key check
-    // Its mod patch (mods.c, mod patches): a fix the setup made from this mod's own files, served right above it
-    char patch[2048];                       // UTF-8 path of the patch's RomFS root; "" none
-    char patch_id[64], patch_label[128];    // its folder name under mod-patches/ and its menu text
-    int patch_state;                        // MOD_PATCH_*
-    int patch_cel_off;                      // patch.txt when=cel_off: served only when cel shading is off at start
-    int patch_idle;                         // patch_cel_off and cel shading was on at start: not served this run
-    uint32_t patched;                       // romfs.c: this mod's files its patch serves in their place
+    ModPatch *patches;                      // its mod patches, the lowest first; NULL without one
+    int patch_count;
 } ModInfo;
 
 // What two mods both change, the higher one winning: files (romfs.c), bytes of main's data and code sites
@@ -112,13 +128,20 @@ void mods_peek_romfs(void (*cb)(const char *name, const char *romfs, void *ctx),
 uint64_t mods_patch_tex_kib(void);
 const char *mods_dir(void);        // the folder scanned (default: <dir of totk.exe>/mods)
 int mods_count(void);
+int mods_zgw_name(const char *name);   // whether a mod folder or archive name is ZGW's ("ZGW", "ZGW-1.0.8.tkcl")
 int mods_zgw_on(void);             // 1 when this run plays with ZGW: its folder switched on at start, or its heap policy built in
 ModInfo *mods_at(int i);           // 0 = top of the order; NULL out of range
 // Menu edits (present path). They change the list mods_at shows and write TOTK_MODS_ORDER / TOTK_MODS_DISABLED with
 // cfg_set; romfs.c used the start state, so they apply at the next start.
 void mods_set_enabled(int i, int on);
 void mods_set_no_code(int i, int on);   // "use without its code" (TOTK_MODS_NO_CODE)
-void mods_set_patch(int i, int on);     // its mod patch's switch (TOTK_MOD_PATCHES_OFF); a stale patch stays off
+// The switch of its mod patch p (TOTK_MOD_PATCHES_OFF, or TOTK_MOD_PATCHES_ON for one that is off by default); a stale
+// patch stays off.
+void mods_set_patch(int i, int p, int on);
+// 1 while code patch `code` (MOD_PATCH_POSE_WHEEL, ...) is switched on and its mod runs since the start; any thread
+int mods_code_patch_on(int code);
+// 0 when the patch folder at path is off by default and not switched on: its material maps stay out too (matl_list.c).
+int mods_patch_maps_used(const char *path);
 void mods_move(int i, int delta);  // -1 up, +1 down; nothing at the ends
 int mods_select_option(int mod, int option);   // -1 restores the archive defaults
 int mods_changed(void);            // 1 when the order or a switch differs from the start
@@ -154,7 +177,8 @@ void mods_rescan(void);
 // The ExeFS patch files of the enabled mods that the build lacks, their FNV-1a mixed into *key (cheats.c starts the
 // rebuild for them).
 int mods_exefs_pending(uint32_t *key);
-// Enabled .tkcl archives whose merged cache (build-cache/mods-merged) is missing or stale; mixes their key into *key.
+// Enabled .tkcl archives whose merged cache (build-cache/mods-merged) is missing or stale, and enabled folder mods whose
+// RomfsLiteEX parts are not joined yet; mixes their key into *key.
 int mods_merge_pending(uint32_t *key);
 // Path to <exe_dir>/build-cache/mods-merged/romfs (the files two enabled .tkcl archives write differently, merged)
 // when the merge is valid for the current enabled archives, else "". Each archive's own files are in its ModInfo.romfs.

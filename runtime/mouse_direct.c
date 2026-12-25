@@ -19,6 +19,7 @@
 
 #include "cfg.h"
 #include "first_person.h"
+#include "menu_cam.h"
 #include "host.h"
 #include "input.h"
 #include "input_map.h"
@@ -274,6 +275,25 @@ static uint32_t player_state(void) {
     return f;
 }
 
+// For the co-op module's readers of the player (coop_core.h): the Player actor's process object, found as player_state
+// finds it (every pointer checked), 0 when not found; and game_object: p readable for n bytes, its vtable in main's image.
+uint64_t mouse_player_actor(void) {
+    if (!mouse_layout()->player_root_slot) return 0;
+    uint64_t slot = MOD_MAIN_BASE + mouse_layout()->player_root_slot;
+    if (!readable(slot, 8)) return 0;
+    uint64_t var = guest_pointer(slot);
+    if (!readable(var, 8)) return 0;
+    uint64_t root = guest_pointer(var);
+    if (!readable(root, 0x38)) return 0;
+    uint64_t link = root + 0x20, unit = guest_pointer(link + 8);
+    int32_t id = guest_s32(link + 0x10);
+    if (id == -1 || !readable(unit, 0x50) || guest_s32(unit + 0x48) != id) return 0;
+    uint64_t proc = guest_pointer(unit + 0x40);
+    if (!game_object(proc, 0x230) || (uint32_t)(guest_s32(proc + 0x24) - 7) < 5) return 0;
+    return proc;
+}
+int mouse_game_object(uint64_t p, uint64_t n) { return game_object(p, n); }
+
 // The player's state for this camera step, read again every 50 ms (each read costs memory queries), and its changes in
 // the log (the first reads, then each change, 40 lines)
 static uint32_t player_state_logged(void) {
@@ -385,6 +405,7 @@ static int mouse_shake_step(MouseShake *s, float deg, uint64_t now) {
 // perform the displaced store of x at [x20 + 0x420].
 static void camera_input(Cpu *c) {
     first_person_before_camera_step();
+    menu_cam_before_camera_step();
     const unsigned rx = mouse_layout()->input_x;
     mouse_input_object = 0;
     uint32_t flags = (uint32_t)c->x[21];
@@ -710,6 +731,10 @@ static void hand_input(Cpu *c) {
 //     P is read where the step loads P.y (ROLE_SCALE, both floats); until it was read once the mouse stays in the stick.
 //   CameraFinder (the Purah Pad camera; main+0x23c26c8): pitch = +0x50 - PlayerCamera +0xc9c * y * frame ratio,
 //     clamped; yaw = input +0x414 ([sp+0x48]) - the same with x.
+//     Its turn loads run only while the stick (or its gyro test) has input, so a watched load of its input test,
+//     run every step, keeps the context at Purah Pad camera (INPUT_CAM_SCOPE) with the stick at rest: without it
+//     the context fell back to free roam within 150 ms and first_person.c took the camera back, its field of
+//     view fighting the camera's zoom.
 //   LockOn / Target (lock-on; main+0x23d7140): the game points the camera at the target and the stick adds an offset,
 //     yaw +0xbc and pitch +0xa4 += the step's turn ([sp+0x20], -PlayerCamera +0xc9c * stick * frame time), which the
 //     update then limits and lets return; the step's turn is read twice (ROLE_BASE_KEEP, then ROLE_BASE) and also
@@ -785,6 +810,7 @@ static const LoadSite load_sites_143[] = {
     {0x23d2f6c, 0xbd4426e8, MODE_ABILITY_OFFSET, 1, ROLE_STICK, 23, ONLY_OFFSET},   // ldr s8, [x23, #0x424]
     {0x23d2f98, 0xbd41de62, MODE_ABILITY_OFFSET, 1, ROLE_BASE, 0, 0},               // ldr s2, [x19, #0x1dc]
     {0x23d3210, 0xbd400400, MODE_ABILITY_OFFSET, 1, ROLE_SCALE, 0, 0},              // ldr s0, [x0, #0x4] (P.y)
+    {0x23c2740, 0xbd4422a0, MODE_FINDER, 0, ROLE_WATCH, 21, 0},           // ldr s0, [x21, #0x420] (the input test, every step)
     {0x23c2890, 0xbd4426ad, MODE_FINDER, 1, ROLE_STICK, 21, 0},          // ldr s13, [x21, #0x424]
     {0x23c28b4, 0xbd405261, MODE_FINDER, 1, ROLE_BASE, 0, 0},            // ldr s1, [x19, #0x50]
     {0x23c2934, 0xbd4422ad, MODE_FINDER, 0, ROLE_STICK, 21, 0},          // ldr s13, [x21, #0x420]
@@ -860,6 +886,7 @@ static const LoadSite load_sites_121[] = {
     {0x1d48cfc, 0xbd4426c9, MODE_ABILITY_OFFSET, 1, ROLE_STICK, 22, ONLY_OFFSET},   // ldr s9, [x22, #0x424]
     {0x1d48d18, 0xbd41de61, MODE_ABILITY_OFFSET, 1, ROLE_BASE, 0, 0},               // ldr s1, [x19, #0x1dc]
     {0x1d485f8, 0xbd400400, MODE_ABILITY_OFFSET, 1, ROLE_SCALE, 0, 0},              // ldr s0, [x0, #0x4] (P.y)
+    {0x1d37a40, 0xbd4422a0, MODE_FINDER, 0, ROLE_WATCH, 21, 0},           // ldr s0, [x21, #0x420] (the input test, every step)
     {0x1d37b44, 0xbd4426ad, MODE_FINDER, 1, ROLE_STICK, 21, 0},          // ldr s13, [x21, #0x424]
     {0x1d37b68, 0xbd405261, MODE_FINDER, 1, ROLE_BASE, 0, 0},            // ldr s1, [x19, #0x50]
     {0x1d37bcc, 0xbd4422ad, MODE_FINDER, 0, ROLE_STICK, 21, 0},          // ldr s13, [x21, #0x420]

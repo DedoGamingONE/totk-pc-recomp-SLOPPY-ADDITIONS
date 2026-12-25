@@ -99,6 +99,12 @@ static const char kGfxCostLensFlare[] =
     "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostParticles[] =
+    "GPU cost: none at 0, else tiny (~0.04 ms with all kinds on a fast GPU) — one draw per kind, at the game's resolution.";
+static const char kGfxCostRainWater[] =
+    "GPU cost: none at 0 or in dry weather, else tiny (up to ~0.2 ms on a fast GPU).";
+static const char kGfxCostEmitters[] =
+    "GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera.";
 static const char kGfxCostWorldLights[] =
     "GPU cost: none until a light is placed, then tiny — one pass at the game's resolution.";
 static const char kGfxCostWorldLightParam[] =
@@ -107,6 +113,16 @@ static const char kGfxCostWorldLightShadows[] =
     "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
+static const char kGfxCostCloudShadows[] =
+    "GPU cost: none to tiny — the game already draws its lighting through the cloud map.";
+static const char kGfxCostSkyColor[] =
+    "GPU cost: tiny — recolors one or a few small pictures a frame.";
+static const char kGfxCostVfog[] =
+    "GPU cost: low — walked at a quarter of the game's resolution.";
+static const char kGfxCostVfogParam[] =
+    "GPU cost: none on top of the fog itself.";
+static const char kGfxCostVfogLamps[] =
+    "GPU cost: low — grows with the lamps near the camera, 12 at most.";
 static const char kGfxCostFog[] =
     "GPU cost: none — the game draws its own fog with other numbers.";
 static const char kGfxCostScenery[] =
@@ -123,6 +139,8 @@ static const char kGfxCostRtSky[] =
     "GPU cost: ~0.5 to 0.9 ms while above 0 % (RTX 4090, 1080p) — the strength itself costs nothing.";
 static const char kGfxCostRtGi[] =
     "GPU cost: ~0.3 ms and 27 MB of VRAM while above 0 % (RTX 4090) — the strength itself costs nothing.";
+static const char kGfxCostRtChars[] =
+    "GPU cost: ~1.4 ms with a character filling the picture, ~0.2 to 0.6 ms at the usual distance (4K, RTX 4090), plus 95 MB of VRAM.";
 static const char kGfxCostRtLights[] =
     "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
 static const char kGfxCostHwrtParam[] =
@@ -239,7 +257,37 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_WORLD_LIGHT_SHADOWS", kGfxCostWorldLightShadows},
     {"##wlight_place", kGfxCostAction},
     {"##wlight_clear", kGfxCostAction},
+    {"TOTK_PARTICLES_WHEN", kGfxCostParticles},
+    {"TOTK_PARTICLES_FIREFLIES", kGfxCostParticles},
+    {"TOTK_PARTICLES_BUTTERFLIES", kGfxCostParticles},
+    {"TOTK_PARTICLES_LEAVES", kGfxCostParticles},
+    {"TOTK_PARTICLES_ASH", kGfxCostParticles},
+    {"TOTK_PARTICLES_SNOW", kGfxCostParticles},
+    {"TOTK_RAIN_LENS", kGfxCostRainWater},
+    {"TOTK_RAIN_DRIPS", kGfxCostRainWater},
+    {"TOTK_EMITTERS", kGfxCostEmitters},
+    {"TOTK_EMITTER_KIND", kGfxCostEmitters},
+    {"TOTK_EMITTER_AMOUNT", kGfxCostEmitters},
+    {"TOTK_EMITTER_RADIUS", kGfxCostEmitters},
+    {"##emitter_place", kGfxCostAction},
+    {"##emitter_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
+    {"TOTK_CLOUD_SHADOWS", kGfxCostCloudShadows},
+    {"TOTK_SKY_BRIGHTNESS", kGfxCostSkyColor},
+    {"TOTK_SKY_SATURATION", kGfxCostSkyColor},
+    {"TOTK_SKY_TINT", kGfxCostSkyColor},
+    {"TOTK_SKY_HUE", kGfxCostSkyColor},
+    {"TOTK_ENV_BRIGHTNESS", kGfxCostSkyColor},
+    {"TOTK_ENV_SATURATION", kGfxCostSkyColor},
+    {"TOTK_ENV_TINT", kGfxCostSkyColor},
+    {"TOTK_ENV_HUE", kGfxCostSkyColor},
+    {"TOTK_VFOG", kGfxCostVfog},
+    {"TOTK_VFOG_HEIGHT", kGfxCostVfogParam},
+    {"TOTK_VFOG_START", kGfxCostVfogParam},
+    {"TOTK_VFOG_SUN", kGfxCostVfogParam},
+    {"TOTK_VFOG_LAMPS", kGfxCostVfogLamps},
+    {"TOTK_VFOG_TINT", kGfxCostVfogParam},
+    {"TOTK_VFOG_HUE", kGfxCostVfogParam},
     {"TOTK_SCENERY_SKY_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_CAVE_FOG", kGfxCostScenery},
     {"TOTK_SCENERY_INDOOR_FOG", kGfxCostScenery},
@@ -259,8 +307,10 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HWRT", kGfxCostHwrtParts},
     {"TOTK_HWRT_STRENGTH", kGfxCostHwrtParam},
     {"TOTK_HWRT_SOFTNESS", kGfxCostHwrtParam},
+    {"TOTK_HWRT_SHADOW_DIST", kGfxCostHwrtParam},
     {"TOTK_HWRT_SKY", kGfxCostRtSky},
     {"TOTK_RTGI", kGfxCostRtGi},
+    {"TOTK_HWRT_CHARS", kGfxCostRtChars},
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
@@ -278,7 +328,6 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##cg_st_grade", kGfxCostAction},
     {"##cg_st_out", kGfxCostAction},
     {"TOTK_COLOR_BYPASS", kGfxCostColorPass},
-    {"##go_color_bypass_key", kGfxCostAction},
     {"##cg_reset", kGfxCostAction},
     {"TOTK_COLOR_PRESET", kGfxCostColorPass},
     {"##cg_user_preset", kGfxCostAction},

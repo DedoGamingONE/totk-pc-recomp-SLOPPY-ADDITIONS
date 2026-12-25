@@ -323,6 +323,20 @@ static int block_views_ok(const VkImageCreateInfo *ci) {
            ci->arrayLayers <= q->maxArrayLayers;
 }
 
+static int image_never_fits(const VkCtx *c, const VkImageCreateInfo *ci) {
+    VkDeviceImageMemoryRequirements q = {.sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS, .pCreateInfo = ci};
+    VkMemoryRequirements2 r = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
+    vkGetDeviceImageMemoryRequirements(c->device, &q, &r);
+    if (!r.memoryRequirements.size) return 0;
+    VkDeviceSize largest = 0;
+    for (uint32_t i = 0; i < c->mem_props.memoryTypeCount; i++)
+        if (r.memoryRequirements.memoryTypeBits >> i & 1) {
+            uint32_t h = c->mem_props.memoryTypes[i].heapIndex;
+            if (c->mem_props.memoryHeaps[h].size > largest) largest = c->mem_props.memoryHeaps[h].size;
+        }
+    return largest && r.memoryRequirements.size > largest;
+}
+
 // The memory the device wants for an image made from ci: 0 when it cannot lay it out. RADV on GFX9 (Vega, Renoir)
 // hands back a 0-byte image for a mipmapped block-compressed 3D image at least as deep as it is wide in blocks, with
 // COLOR_ATTACHMENT usage and no STORAGE: that usage asks for a thin 3D layout (Mesa radv_image.c), for which the GFX9
@@ -622,13 +636,24 @@ static Tex *create_tex(const tex_t *t, const TexKey *k, int defer_init) {
         // Out of memory: one more try after the headroom blocks and the finished deferred objects are freed
         // (vk_oom_release, which takes cmd_lock after the texture lock held here); released textures go at the next
         // submit. No wait: the texture is asked for again at its next use, while a wait would hold the texture lock.
-        if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        // Skip relief when the image itself exceeds every compatible Vulkan heap.
+        if ((r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY) && !image_never_fits(c, &ci)) {
             static volatile int32_t n_retried;
+            static volatile int32_t n_fallback;
             vk_oom_release();
-            VkResult again = vk_texture_image(&ci, &img, &e->alloc);
+            VkResult again = rt_oom_forced(RT_OOM_IMAGE) ? VK_ERROR_OUT_OF_DEVICE_MEMORY
+                                                         : vk_texture_image(&ci, &img, &e->alloc);
             log_limited(&n_retried, "image creation failed (%d), tried again after a memory release: %s (%ux%ux%u fmt %#x)",
                         (int)r, again == VK_SUCCESS ? "created" : "failed again", w, h, depth, d->format);
             r = again;
+            if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+                int in_host = 0;
+                VkResult fb = vk_texture_image_fallback(&ci, &img, &e->alloc, &in_host);
+                log_limited(&n_fallback, "image creation fallback (%s): %s (%d) (%ux%ux%u fmt %#x)",
+                            in_host ? "in system memory" : "outside texture pool",
+                            fb == VK_SUCCESS ? "created" : "failed too", (int)fb, w, h, depth, d->format);
+                r = fb;
+            }
         }
         if (r != VK_SUCCESS) {
             log_limited(&n_failed, "image creation failed (%d): nvn fmt %#x %ux%ux%u target %d levels %u layers %u", (int)r,
@@ -805,16 +830,6 @@ static void destroy_tex(Tex *e) {
     vk_defer_free(e);
 }
 
-// Released entries with another descriptor at the same address are replaced; past RELEASED_MAX released entries the
-// oldest one goes at each release (it comes back on demand, a mirrored one re-uploaded from its storage). TotK
-// finalizes and initializes transient textures every frame, so a released entry is mostly taken back within frames.
-// Dropping all of them at once when the count passed 4096 destroyed thousands of images in one frame: 333-422 ms
-// frames every 40-50 s on a GTX 1050 Ti, then the textures still in use were created and uploaded again.
-#define RELEASED_MAX 2048
-static void sweep_released(void) {
-    while (nreleased > RELEASED_MAX && rel_head) destroy_tex(rel_head);
-}
-
 // TOTK_TEX_VRAM_PRESSURE (percent of the device-local budget, default 90; 0 = off): above it, each budget query drops up
 // to PRESSURE_STEP released entries, oldest first, until the use is back under the line; a few at a time, for the reason
 // above. Two kinds come back without loss:
@@ -943,6 +958,29 @@ static uint64_t drop_clean(uint64_t need, uint64_t freed, int *dropped, int step
         (*dropped)++, n_pressure_drops++;
     }
     return freed;
+}
+
+// Released entries with another descriptor at the same address are replaced. TotK finalizes and initializes transient
+// textures every frame, so a released entry is mostly taken back within frames; the rest are held to a number. Past
+// RELEASED_MAX the ones that come back without loss go (drop_clean, drop_overwritten), looked for once per
+// RELEASED_STEP releases, as each search walks the list. A render target whose only copy is its image stays, up to
+// RELEASED_HARD: the oldest entry used to go whatever it was, and such a target came back empty. Never all at once:
+// dropping everything when the count passed 4096 destroyed thousands of images in one frame, 333-422 ms frames every
+// 40-50 s on a GTX 1050 Ti, then the textures still in use were created and uploaded again.
+#define RELEASED_MAX 2048
+#define RELEASED_HARD 3072
+#define RELEASED_STEP 64
+static void sweep_released(void) {
+    static int wait;
+    int over = nreleased - RELEASED_MAX;
+    if (over <= 0) return;
+    if (--wait <= 0) {
+        int dropped = 0;
+        wait = RELEASED_STEP;
+        drop_clean(UINT64_MAX, 0, &dropped, over < RELEASED_STEP ? RELEASED_STEP : over);
+        if (dropped < over) drop_overwritten(UINT64_MAX, &dropped, PRESSURE_STEP);
+    }
+    while (nreleased > RELEASED_HARD && rel_head) destroy_tex(rel_head);
 }
 
 static void sweep_pressure(void) {   // tex_lock held
@@ -1805,7 +1843,7 @@ static int small_pending;
 static uint64_t wb_limit = WB_SMALL_DEFAULT;
 static int wb_trace;
 static int wb_cfg_read;
-static uint32_t grass_cut_px;   // res_grass_cut_px, read with the rest (grass_cut_map)
+static uint32_t grass_cut_px = 128;   // res_grass_cut_px, read with the rest (grass_cut_map)
 
 static void wb_cfg_init(void) {
     if (wb_cfg_read) return;
@@ -1828,12 +1866,11 @@ static void wb_cfg_init(void) {
 // linear RGBA8 render targets of exactly that square. At 188 to 212 it also takes the game's other linear 256x256
 // RGBA8 target (one more 256 KiB copy a frame); that one does not change size with grass_range.
 static int grass_cut_map(const Tex *e) {
-    uint32_t side = grass_cut_px ? grass_cut_px : 128;
-    return e->t.d.width == side && e->t.d.height == side &&
+    return e->t.d.width == grass_cut_px && e->t.d.height == grass_cut_px &&
            e->t.d.format == NVN_FORMAT_RGBA8 && (e->t.d.flags & NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET);
 }
 static int wb_wanted(const Tex *e) {
-    return e->t.L.size <= wb_limit || e->run < WB_RUN || (grass_cut_px && grass_cut_map(e));
+    return e->t.L.size <= wb_limit || e->run < WB_RUN || (grass_cut_px > 128 && grass_cut_map(e));
 }
 
 // TOTK_WB_EAGER (wb_eager; 0, 1 or check, default 1). The fence write-back (write_back_n) read a target's image through
@@ -2075,7 +2112,18 @@ size_t vk_texture_registers(char *buf, size_t n, uint32_t since) {
     return o;
 }
 
+// An image of ours behind a handle that names no pool slot (vk_matlayer.h VK_MATL_SUN_ID) was made anew: its token and
+// the generation change, so every memo looks it up again.
+static uint64_t own_serial = 1;
+void vk_texture_own_changed(void) {
+    lock();
+    __atomic_add_fetch(&own_serial, 1, __ATOMIC_RELEASE);
+    slots_gen_publish();
+    unlock();
+}
+
 uint64_t vk_texture_slot_token(int id) {
+    if (id == VK_MATL_SUN_ID) return __atomic_load_n(&own_serial, __ATOMIC_ACQUIRE);
     const uint64_t *si = __atomic_load_n(&sinfo, __ATOMIC_ACQUIRE);
     if (!si || id < 0 || id >= (1 << 20)) return 0;
     uint64_t v = __atomic_load_n(&si[id], __ATOMIC_ACQUIRE);

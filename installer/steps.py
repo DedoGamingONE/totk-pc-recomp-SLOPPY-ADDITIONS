@@ -29,6 +29,7 @@ one argument per line, relative to the install folder for the build kit; totk.ex
 has code cheats the build lacks (runtime/cheats.c).
 """
 import filecmp
+import glob
 import hashlib
 import http.client
 import json
@@ -48,7 +49,7 @@ if os.name == 'nt':
 else:
     winreg = None
 
-from . import ini, merge, presets, screens
+from . import ini, merge, presets, romfslite, screens
 from . import layout as layouts
 from .layout import EXE, SUPPORTED, version_tag
 from .runner import InstallError, Step
@@ -70,7 +71,7 @@ HOSTCHECK = Path(__file__).resolve().parent / 'hostcheck.c'
 STAMP = '.install-key'
 # Bump this when the installer changes plugin discovery, the service build or how its records are applied.
 # Unrelated installer steps can change on every release without affecting the generated code.
-PLUGIN_STAGE_VERSION = 'plugin-stage-1'
+PLUGIN_STAGE_VERSION = 'plugin-stage-2'
 PLUGIN_ENTRY_ROUNDS = 4   # plugin lifts at most: each finds where an init called into main past a function start
 
 
@@ -182,6 +183,20 @@ def parse_host(text):
     except ValueError:
         return None
     return host if isinstance(host, dict) and 'devices' in host else None
+
+
+def processor_name():
+    """The processor's name for the log: a build that fails at random is often the processor's or the memory's doing."""
+    try:
+        if winreg:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as key:
+                return winreg.QueryValueEx(key, 'ProcessorNameString')[0].strip()
+        for line in Path('/proc/cpuinfo').read_text(encoding='utf-8', errors='replace').splitlines():
+            if line.startswith('model name'):
+                return line.partition(':')[2].strip()
+    except OSError:
+        pass
+    return 'unknown'
 
 
 def exit_code(code):
@@ -325,6 +340,49 @@ def linux_kernel():
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _log_lines(log):
+    try:
+        return Path(log).read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return []
+
+
+# recomp/gen.py emit_chunks: failures of worker processes that went away on a second try, and the end after too many
+EMIT_RECOVERED, EMIT_GAVE_UP = 'emit: recovered from ', 'emit: gave up: '
+NINJA_FAILED = re.compile(r'^FAILED: \[code=(-?\d+)\]')
+
+
+def crash_code(code):
+    """Whether a process exit code says the process crashed: a Windows exception (0xC0000005 is an access violation),
+    or on Linux a signal, which a shell reports as 128 + its number. Not a missing DLL (0xC0000135) or Ctrl+C."""
+    if os.name == 'nt':
+        return code & 0xFFFFFFFF in (0xC0000005, 0xC0000006, 0xC000001D, 0xC0000094, 0xC0000096, 0xC00000FD, 0xC0000374,
+                                     0xC0000409, 0x80000003)
+    return -code in (4, 6, 7, 8, 11) or code - 128 in (4, 6, 7, 8, 11)
+
+
+def compiler_crashed(log):
+    """Whether a tools/build_game.py run failed because the compiler or linker itself crashed."""
+    for line in _log_lines(log):
+        m = NINJA_FAILED.match(line)
+        if m and crash_code(int(m.group(1))) or ': error: clang frontend command failed due to signal' in line:
+            return True
+    return False
+
+
+def tool_crashed(code, log):
+    """Whether a failed tool run was a crash rather than an answer: its own process, gen.py's workers or the compiler."""
+    return crash_code(code) or compiler_crashed(log) or any(line.startswith(EMIT_GAVE_UP) for line in _log_lines(log))
+
+
+def failure_text(log):
+    """The line that says why a tool run failed: its first error line, else its last line. Without times, so that the
+    same failure reads the same in the next run."""
+    lines = [line.strip() for line in _log_lines(log) if line.strip()]
+    line = next((x for x in lines if re.search(r'error\b', x, re.I)), lines[-1] if lines else '')
+    return re.sub(r'\d+\.\d+ ?s\b', 'N s', line)[:500]
+
+
 def link_output_locked(log):
     """Whether a build failed because another program holds the exe the linker writes: ld.lld cannot write it and clang
     cannot remove it (Permission denied). A game started from the temp build folder does that, and so does an
@@ -336,12 +394,36 @@ def link_output_locked(log):
     return 'failed to write output' in text and 'Permission denied' in text
 
 
-def run_tool(ctx, step, script, args, parse=None, cwd=None):
-    """Run a tool script with the bundled Python. Its output goes to <temp>/logs/<step>-<script>.log and, line by line,
-    to parse(line). Returns (exit code, log path)."""
+def tool_log(ctx, name):
+    """The log file of a tool run: <temp>/logs/<name>.log, and <name>-2.log, -3 ... when the same Setup run runs the tool
+    again, so that the reason a first try failed stays readable. The logs of the Setup run before go to logs/previous/."""
     logs = ctx.temp / 'logs'
     logs.mkdir(parents=True, exist_ok=True)
-    log = logs / f'{step}-{Path(script).stem}.log'
+    with RUNNING_LOCK:
+        if not hasattr(ctx, 'tool_runs'):
+            ctx.tool_runs = {}
+        n = ctx.tool_runs[name] = ctx.tool_runs.get(name, 0) + 1
+    if n > 1:
+        return logs / f'{name}-{n}.log'
+    previous = logs / 'previous'
+    ours = re.compile(re.escape(name) + r'(-\d+)?\.log')
+    for folder in (previous, logs):
+        for f in [f for f in folder.glob(f'{glob.escape(name)}*.log') if ours.fullmatch(f.name)]:
+            try:
+                if folder == previous:
+                    f.unlink()
+                else:
+                    previous.mkdir(exist_ok=True)
+                    f.replace(previous / f.name)
+            except OSError:   # open in an editor: this run overwrites or keeps it
+                pass
+    return logs / f'{name}.log'
+
+
+def run_tool(ctx, step, script, args, parse=None, cwd=None):
+    """Run a tool script with the bundled Python. Its output goes to a log of its own (tool_log) and, line by line, to
+    parse(line). Returns (exit code, log path)."""
+    log = tool_log(ctx, f'{step}-{Path(script).stem}')
     command = [str(ctx.layout.python), '-c', extract.RUN_SCRIPT, str(script), *map(str, args)]
     ctx.reporter.log('run ' + ' '.join(command[3:]))
     env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
@@ -365,6 +447,59 @@ def run_tool(ctx, step, script, args, parse=None, cwd=None):
                 RUNNING.discard(proc)
     ctx.reporter.log(f'{Path(script).name}: exit code {code}; output in {log}')
     return code, log
+
+
+def run_steady(ctx, step, script, args, parse=None, done=None):
+    """run_tool, and once more when it fails: an unstable processor or memory makes a tool fail at random, and one such
+    failure must not cost the player a mod's code. A second try that works marks the build as unsteady (warn_unsteady).
+    done(): whether a failed run did its work all the same (tools/exefs_plugins.py with refused plugins).
+    Returns (exit code, log path) of the last try, with code 0 when done."""
+    log = None
+    for attempt in range(2):
+        first = log
+        code, log = run_tool(ctx, step, script, args, parse)
+        if code and done and done():
+            code = 0
+        if not code:
+            if attempt:
+                unsteady(ctx, first)
+            elif any(line.startswith(EMIT_RECOVERED) for line in _log_lines(log)):
+                unsteady(ctx, log)
+            break
+    return code, log
+
+
+def run_build(ctx, step, args, parse=None, restart=None):
+    """tools/build_game.py; when the compiler crashed, once more with half the compile jobs. Ninja keeps the objects
+    that are done. restart() is called before the second try, for the progress. Returns run_tool's result."""
+    build = ctx.layout.tools / 'build_game.py'
+    code, log = run_tool(ctx, step, build, args, parse)
+    if code and compiler_crashed(log):
+        first = log
+        jobs = next((int(m.group(1)) for line in _log_lines(log) if (m := re.search(r', (\d+) jobs$', line))), 2)
+        ctx.reporter.log(f'the compiler crashed; trying again with {max(1, jobs // 2)} jobs')
+        if restart:
+            restart()
+        code, log = run_tool(ctx, step, build, [*args, '--jobs', max(1, jobs // 2)], parse)
+        if not code:
+            unsteady(ctx, first)
+    return code, log
+
+
+def unsteady(ctx, log):
+    """Note that a tool failed and then worked with the same input; log: the failed try's."""
+    ctx.reporter.log(f'a tool failed at first and worked on another try; the failure is in {log}')
+    if not getattr(ctx, 'unsteady', None):
+        ctx.unsteady = log
+
+
+def warn_unsteady(ctx):
+    """Tell the player once per Setup run: a PC that makes the tools fail at random can also have built the game wrong
+    without any tool noticing."""
+    log = getattr(ctx, 'unsteady', None)
+    if log and not getattr(ctx, 'unsteady_told', False):
+        ctx.unsteady_told = True
+        ctx.reporter.warning('warn.unsteady_build', log=str(log), folder=str(ctx.temp))
 
 
 # The tool processes run_tool has running, so run_tools_parallel can stop the ones its threads started.
@@ -701,6 +836,7 @@ class Check(Step):
         ctx.temp.mkdir(parents=True, exist_ok=True)
 
         rep.progress('check', 'host', force=True)
+        rep.log(f'processor: {processor_name()}, {os.cpu_count()} threads')
         self.host(ctx)
         rep.progress('check', 'verify', force=True)
         ctx.verify_kept('check')
@@ -1089,8 +1225,12 @@ class Kit(Step):
             return {}
         new, old = kit.with_name(layouts.KIT + '.new'), kit.with_name(layouts.KIT + '.old')
         try:
+            # A previous swap may have stopped between renames. Restore the installed tools before cleanup can fail.
+            if kit.exists():
+                retrying(lambda: remove(old), rep, f'delete {old}')
+            elif old.exists():
+                retrying(lambda: os.replace(old, kit), rep, f'put back {kit}')
             retrying(lambda: remove(new), rep, f'delete {new}')   # what a cancelled or failed run left
-            retrying(lambda: remove(old), rep, f'delete {old}')
         except OSError as e:
             raise InstallError('kit.in_use', path=str(e.filename or old)) from None
         files = []
@@ -1478,9 +1618,10 @@ def zgw_skin_source(dest):
     except OSError:
         return None
     for p in entries:
-        if (p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled
-                and (p / 'romfs' / 'TexToGo' / ZGW_SKIN_FILE).is_file()):
-            return p.name, p
+        if p.is_dir() and p.name != ZGW_SKIN_MOD and p.name not in disabled:
+            romfs = merge.resolve_folder_romfs(p)   # an export may sit in atmosphere/contents/<title id>
+            if romfs and romfs.name == 'romfs' and (romfs / 'TexToGo' / ZGW_SKIN_FILE).is_file():
+                return p.name, romfs.parent
     prepared = {}
     try:
         for line in merge.stamp_path(dest).read_text(encoding='utf-8', errors='replace').splitlines():
@@ -1510,17 +1651,21 @@ def zgw_skin_set_order(dest, order):
         path.write_text(new, encoding='utf-8', newline='\n')
 
 
-def mod_patch_text(target, label, made, source, when=None):
+def mod_patch_text(target, label, made, source, when=None, romfs=None, desc=None, order=0, default_off=False):
     """patch.txt of a mod patch (runtime/mods.c, mod patches): its target mod's folder name, its menu text, the
     condition the game uses it under (when=cel_off: only when the game starts with cel shading off) and one source line
-    per file of made/romfs that the target's RomFS (source/romfs) has, with that file's size and SHA-256. The game uses
-    the patch only while every source file is unchanged."""
+    per file of made/romfs that the target's RomFS (romfs, by default source/romfs) has, with that file's size and SHA-256. The game uses
+    the patch only while every source file is unchanged. desc: the menu's description in place of the general one. order: of
+    two patches of one mod that hold the same file, the higher one's is used. default_off: off until the player
+    switches it on in the Mods tab."""
     lines = ['# A mod patch made by the setup from your own copy of the mod (runtime/mods.c, mod patches).',
              f'target={target}', f'label={label}'] + ([f'when={when}'] if when else [])
+    lines += ([f'desc={desc}'] if desc else []) + ([f'order={order}'] if order else [])
+    lines += ['default=off'] if default_off else []
     root = made / 'romfs'
     for f in sorted(p for p in root.rglob('*') if p.is_file()):
         rel = f.relative_to(root).as_posix()
-        src = source / 'romfs' / rel
+        src = (romfs or source / 'romfs') / rel
         if src.is_file():
             lines.append(f'source={rel}\t{src.stat().st_size}\t{file_sha256(src)}')
     return '\n'.join(lines) + '\n'
@@ -1607,6 +1752,198 @@ class ZgwSkin(Step):
         return {}
 
 
+COOP_PEER_MOD = 'CoopPeer'
+COOP_PEER_STAMP = '.coop-peer.stamp'
+
+
+class CoopPeer(Step):
+    """Builds mods/CoopPeer from the player's own 1.4.3 RomFS (layered over ZGW when ZGW is enabled) so online co-op
+    can draw other players and the story characters a player can be, and copies totk-coop-server.exe into the install folder when shipped.
+    Only for a setup made for testing online co-op (make_custom_setup.py --online), whose tools/coop has the file
+    ONLINE_MARK; any other leaves the mods alone. Optional: a failure warns and leaves the game playable solo."""
+
+    id = 'coop_peer'
+    ONLINE_MARK = 'online'
+
+    def _tool(self, ctx):
+        return ctx.layout.tools / 'coop' / 'build_mod.py'
+
+    def _server_bin(self, ctx):
+        return ctx.layout.root / 'bin' / ('totk-coop-server' + layouts.EXE)
+
+    def key(self, ctx):
+        tool = self._tool(ctx)
+        if (ctx.state.get('version') != '1.4.3' or not tool.is_file()
+                or not (tool.parent / self.ONLINE_MARK).is_file()):
+            return 'off'
+        found = zgw_skin_source(ctx.dest)
+        zgw_tag = 'none'
+        if found:
+            target, source = found
+            rsdb = source / 'romfs' / 'RSDB'
+            files = sorted(rsdb.glob('*ActorInfo*.zs')) if rsdb.is_dir() else []
+            files += [f for f in (source / 'romfs' / 'Pack' / 'Actor' / 'Player.pack.zs',
+                                  source / 'romfs' / 'Model' / 'Link.Link_RaulSkin.bfres.mc') if f.is_file()]
+            zgw_tag = f'{target}:' + ','.join(f'{f.name}:{f.stat().st_size}' for f in files)
+        srv = self._server_bin(ctx)
+        return fingerprint('coop-peer-2', ctx.keys.get('extract', ''), tool.parent, zgw_tag,
+                           srv if srv.is_file() else 'no-srv')
+
+    def current(self, ctx, record):
+        if ctx.keys.get(self.id) == 'off':
+            return True
+        out = ctx.dest / 'mods' / COOP_PEER_MOD
+        srv = self._server_bin(ctx)
+        srv_ok = (not srv.is_file()) or (ctx.dest / srv.name).is_file()
+        return (out / COOP_PEER_STAMP).is_file() and srv_ok
+
+    def run(self, ctx):
+        if ctx.keys.get(self.id) == 'off':
+            return {}
+        dest = ctx.dest
+        self._show_tab(dest)
+        srv = self._server_bin(ctx)
+        if srv.is_file():
+            shutil.copy2(srv, dest / srv.name)
+        out = dest / 'mods' / COOP_PEER_MOD
+        if out.exists() and not (out / COOP_PEER_STAMP).is_file():
+            ctx.reporter.warning('warn.coop_peer_failed', code='-', log=f'{out} is a folder of yours; left as it is')
+            return {}
+        work = ctx.temp / 'coop-peer'
+        remove(work)
+        args = []
+        found = zgw_skin_source(dest)
+        if found and (found[1] / 'romfs').is_dir():
+            args += ['--over', str(found[1] / 'romfs')]
+        args += [str(dest / 'romfs'), str(work)]
+        code, log = run_tool(ctx, 'coop_peer', self._tool(ctx), args)
+        if code:
+            remove(work)
+            ctx.reporter.warning('warn.coop_peer_failed', code=code, log=str(log))
+            return {}
+        (work / COOP_PEER_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+        remove(out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(out))
+        self._put_first(dest)
+        self._merge_again(ctx)
+        return {}
+
+    @staticmethod
+    def _show_tab(dest):
+        """online_tab = 1 in totk.ini (runtime/cfg.c cfg_online), unless the file has the key already."""
+        path = dest / 'totk.ini'
+        text = path.read_text(encoding='utf-8', errors='replace') if path.is_file() else ''
+        if not re.search(r'(?im)^\s*online_tab\s*=', text):
+            path.write_text(ini.set_key(text, 'online_tab', '1', section='online'), encoding='utf-8', newline='\n')
+
+    @staticmethod
+    def _put_first(dest):
+        """The co-op mod on top of the order, with every other mod still in it."""
+        order, _, _ = merge.read_ini_mods(dest)
+        if COOP_PEER_MOD in order:
+            return
+        others = [m.name for m in (*merge.discover_all_tkcl(dest), *merge.discover_folder_mods(dest))]
+        zgw_skin_set_order(dest, [COOP_PEER_MOD, *dict.fromkeys(n for n in (*order, *others) if n != COOP_PEER_MOD)])
+
+    @staticmethod
+    def _merge_again(ctx):
+        """The mod is made from ZGW's merge, so it comes after that step, but its actor rows belong in the shared files
+        that step wrote. The archives stay prepared: this only merges the shared files."""
+        if not merge.discover_tkcl_mods(ctx.dest) and len(merge.discover_folder_mods(ctx.dest)) < 2:
+            return
+        again = MergeMods()
+        if again.current(ctx, None):
+            return
+        try:
+            again.run(ctx)
+        except InstallError as e:   # the game is still playable alone, as after any failure of this step
+            ctx.reporter.warning('warn.coop_peer_failed', code='-', log=str(e))
+
+
+# ---- 3c. the red bands in a 4K texture pack's ground colours (a mod patch)
+
+GROUND_BANDS_PATCH = 'ground-bands-'   # + 8 hex digits of the mod's name: its folder under mod-patches/
+GROUND_BANDS_LABEL = 'Remove the reddish lines from its ground texture'   # the Mods tab's text (patch.txt label=)
+GROUND_BANDS_STAMP = '.ground-bands'   # in the folders this step wrote; a folder without it is the player's and stays
+GROUND_BANDS_FILE = 'TexToGo/MaterialAlb.txtg'
+GROUND_BANDS_CLEAN = 3   # tools/ground_bands.py: the file has no bands
+
+
+def ground_bands_sources(dest):
+    """(patch folder name, the mod's name, its RomFS root) of every folder mod with ground colours of its own, switched
+    on or off: the menu switches between a 4K pack and its 1440p copy without a setup run."""
+    out = []
+    try:
+        entries = sorted((dest / 'mods').iterdir(), key=lambda p: p.name)
+    except OSError:
+        return out
+    for p in entries:
+        romfs = merge.resolve_folder_romfs(p) if p.is_dir() else None
+        if romfs and (romfs / GROUND_BANDS_FILE).is_file():
+            out.append((GROUND_BANDS_PATCH + hashlib.sha256(p.name.encode()).hexdigest()[:8], p.name, romfs))
+    return out
+
+
+class GroundBands(Step):
+    """The HDPacks 4K pack's ground colours without their reddish bands, which draw long parallel lines across snow and
+    sand (tools/ground_bands.py): made from the player's own pack and game files into one mod patch per pack,
+    mod-patches/ground-bands-<id>, which the game loads directly above the pack; the pack itself is not changed and the
+    Mods tab has the switch. A mod whose ground has no such bands gets no patch. Optional: a failure warns and is
+    tried again on the next run."""
+
+    id = 'ground_bands'
+
+    def key(self, ctx):
+        found = ground_bands_sources(ctx.dest)
+        if not found:
+            return 'none'
+        files = []
+        for _, name, romfs in found:
+            stat = (romfs / GROUND_BANDS_FILE).stat()
+            files.append(f'{name}:{stat.st_size}:{stat.st_mtime_ns}')
+        return fingerprint('ground-bands-1', ctx.keys['extract'], *files,
+                           *(ctx.layout.tools / n for n in ('ground_bands.py', 'txtg.py')))
+
+    @staticmethod
+    def written(ctx):
+        """The names of the patch folders this step wrote."""
+        return sorted(p.parent.name for p in (ctx.dest / 'mod-patches').glob(
+            f'{GROUND_BANDS_PATCH}*/{GROUND_BANDS_STAMP}'))
+
+    def current(self, ctx, record):
+        return not record.get('failed') and self.written(ctx) == record.get('patches', [])
+
+    def run(self, ctx):
+        patches, made, failed = ctx.dest / 'mod-patches', [], False
+        work = ctx.temp / 'ground-bands'
+        for id, name, romfs in ground_bands_sources(ctx.dest):
+            out = patches / id
+            remove(work)
+            code, log = run_tool(ctx, f'ground_bands-{id[-8:]}', ctx.layout.tools / 'ground_bands.py',
+                                 ['--romfs', ctx.dest / 'romfs', '--file', romfs / GROUND_BANDS_FILE,
+                                  '--out', work / 'romfs' / GROUND_BANDS_FILE])
+            if code == GROUND_BANDS_CLEAN:
+                continue
+            if code or (out.exists() and not (out / GROUND_BANDS_STAMP).is_file()):
+                failed = True
+                ctx.reporter.warning('warn.ground_bands_failed', mod=name, code=code,
+                                     log=str(log) if code else f'{out} is a folder of yours; left as it is')
+                continue
+            (work / 'patch.txt').write_text(mod_patch_text(name, GROUND_BANDS_LABEL, work, None, romfs=romfs),
+                                            encoding='utf-8', newline='\n')
+            (work / GROUND_BANDS_STAMP).write_text(ctx.keys.get(self.id, ''), encoding='utf-8')
+            remove(out)
+            patches.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(work), str(out))
+            made.append(id)
+        remove(work)
+        for old in self.written(ctx):   # of a mod that is gone, or that has other ground colours now
+            if old not in made:
+                remove(patches / old)
+        return {'patches': sorted(made), **({'failed': True} if failed else {})}
+
+
 class MergeMods(Step):
     """The .tkcl archives and conflicting loose folder mods of <dest>/mods (installer/merge.py has the layout). Each
     .tkcl archive present, switched on or off, is prepared once: merged alone onto the game into
@@ -1635,9 +1972,39 @@ class MergeMods(Step):
                            merge.archives_key(all_inputs, helper_id, locale, options))
 
     def current(self, ctx, record):
+        if self.split_mods(ctx):
+            return False
         return merge.merge_is_current(ctx.dest, merge.discover_tkcl_mods(ctx.dest), merge.tkmerge_id(ctx.layout.tkmerge))
 
+    @staticmethod
+    def split_mods(ctx):
+        # Not a merge: mods_merge = off leaves it on, as the game cannot read the parts at all.
+        return romfslite.split_mods(ctx.dest, merge.read_ini_mods(ctx.dest)[1])
+
+    def join_parts(self, ctx):
+        """Join the switched-on mods TKMM exported in parts (installer/romfslite.py)."""
+        rep, split = ctx.reporter, self.split_mods(ctx)
+        for mod in split:
+            try:
+                result = romfslite.join(
+                    mod, lambda done, total: rep.progress('merge_mods', 'parts', done, total, 'files'),
+                    lambda action, what: retrying(action, rep, what))
+            except (OSError, romfslite.PartsError) as e:
+                raise InstallError('merge.parts_failed', mod=mod.name, detail=str(e)) from None
+            rep.log(f'merge_mods: {mod.name}: joined {result["files"]} files of its RomfsLiteEX parts into romfs '
+                    f'({result["duplicates"]} duplicates left out)')
+            for file, kind in result['skipped']:
+                rep.warning('warn.merge_plugin_filtered', mod=mod.name, file=file, kind=kind)
+        if split:
+            # rebuild.skip names the start that asked for this; a newer export of the same mod must be able to ask again
+            (ctx.dest / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
+            # The keys were made from the mods folder as it was: make them again, so this and the later steps (the lift
+            # reads the plugins and patches there) record what the next start will compute.
+            ctx.keys.clear()
+            ctx.plan(ctx.forced)
+
     def run(self, ctx):
+        self.join_parts(ctx)
         rep, dest = ctx.reporter, ctx.dest
         all_inputs = merge.discover_all_tkcl(dest)
         inputs = merge.discover_tkcl_mods(dest)
@@ -1932,6 +2299,40 @@ def plugins_stale(ctx):
         return False
 
 
+def skipped_file(ctx):
+    return ctx.dest / 'build-cache' / 'lift-skipped.json'
+
+
+def read_skipped(ctx):
+    try:
+        found = json.loads(skipped_file(ctx).read_text(encoding='utf-8'))
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_skipped(ctx, reasons, crashed):
+    """Record the mod code this lift left out because a tool failed. reasons: {warning id: failure_text}. The next Setup
+    run tries again (code_skipped) until two runs in a row fail for the same reasons without a crash: such a mod really
+    cannot be built, and trying it at every run would only cost minutes. A change of the mods or the release changes the
+    lift's key and tries again anyway. The game starts a rebuild by itself only once for the same mods
+    (build-cache/rebuild.skip, runtime/cheats.c rebuild_if_needed), so this makes no loop."""
+    path = skipped_file(ctx)
+    if not reasons:
+        path.unlink(missing_ok=True)
+        return
+    before = read_skipped(ctx)
+    final = not crashed and before.get('key') == ctx.keys['lift'] and before.get('reasons') == reasons
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({'key': ctx.keys['lift'], 'reasons': reasons, 'retry': not final}, indent=1) + '\n',
+                    encoding='utf-8')
+
+
+def code_skipped(ctx):
+    """True when the last lift left mod code out and it is worth trying again."""
+    return bool(read_skipped(ctx).get('retry'))
+
+
 def built_plugins(status, files, mods):
     """The files of the plugins the status file lists as built (kind `plugin`), in the order of files. The key is
     FNV-1a 32 of "<mod folder>/<path in the mod>", as tools/exefs_plugins.py and runtime/mods.c compute it."""
@@ -1981,6 +2382,7 @@ def service_patches(ctx, patches):
     except OSError:
         return patches, False
     _, sep, suffix = text.partition(PLUGIN_MARKER)
+    # Calls of stubs that only the plugin's init creates are fine: gen.py --pre-init-plugins writes stand-ins for them.
     if not sep or not suffix.strip():
         return patches, False
     out = ctx.temp / 'patches-service.txt'
@@ -1998,8 +2400,7 @@ class Lift(Step):
         # and tools/exefs_patches.py name each patch set after its mod folder, so a renamed folder needs a lift
         # A mod plugin is built by running its init on a totk.exe of this build (tools/exefs_plugins.py), so the part of
         # the runtime that runs that service run is in the key too when there is one, along with the version of that
-        # stage: a plugin stage that failed (warn.plugins_skipped, the game built without the plugins) runs again once a
-        # release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
+        # stage: a plugin stage that failed for good (note_skipped) runs again once a release changes it. Only the plugin ABI digest, not the whole runtime: a menu or graphics change rebuilds the
         # exe but does not change what an init does, so the lift (and its two passes) stays.
         # The .tkcl archives' patches, cheats and plugins (build-cache/mods-merged/extracted) go in through
         # merge.archives_key, not as files: the keys are computed before any step runs (runner plan), so a merge that
@@ -2017,9 +2418,6 @@ class Lift(Step):
         extra = ([ctx.layout.tools / 'exefs_plugins.py', PLUGIN_STAGE_VERSION, PLUGIN_ENTRY_ROUNDS,
                   abi_key(ctx, 'plugin')]
                  if plugin_files(ctx, False) or has_merged_code else [])
-        house = ctx.layout.recomp.parent / 'build/dream-home/houselimit.wxlm'
-        if house.is_file():
-            extra.append(house)
         return fingerprint('lift-5', ctx.keys['extract'], ctx.layout.recomp, ctx.layout.patches(game_version(ctx)),
                            ctx.layout.tools / 'cheats.py', ctx.layout.tools / 'exefs_patches.py', *extra,
                            *([merge_key] if has_merged_code else []), *files, *(f.relative_to(mods).as_posix() for f in files))
@@ -2028,7 +2426,7 @@ class Lift(Step):
         gen = ctx.temp / 'gen'
         stamp = gen / STAMP
         return ((gen / 'layout.json').is_file() and stamp.is_file() and stamp.read_text().strip() == ctx.keys['lift']
-                and not plugins_stale(ctx))
+                and not plugins_stale(ctx) and not code_skipped(ctx))
 
     def run(self, ctx):
         # gen/ of the last run stays: gen.py lifts again only the chunks whose inputs changed
@@ -2069,7 +2467,11 @@ class Lift(Step):
         stages = [('cheats.py', 'patches-cheats.txt', [cheats_status(ctx)], cheat_files(ctx), 'warn.cheats_skipped'),
                   ('exefs_patches.py', 'patches-exefs.txt', [exefs_status(ctx), exefs_data(ctx)],
                    exefs_files(ctx) + descend, 'warn.exefs_skipped')]
-        patches, skipped = plain, {}
+        patches, skipped, crashed = plain, {}, []
+
+        def skip(warn, code, log):
+            skipped.setdefault(warn, log)
+            crashed.append(tool_crashed(code, log))
 
         def drop(outputs):   # no status: the runtime treats every such file as not built
             for f in outputs:
@@ -2079,13 +2481,13 @@ class Lift(Step):
             drop(outputs)
             if not inputs:
                 continue
-            code, log = run_tool(ctx, 'lift', layout.tools / tool,
-                                 ['--exefs', ctx.dest / 'exefs', '--mods', ctx.dest / 'mods', '--patches', patches,
-                                  '--out', ctx.temp / out, '--status', outputs[0],
-                                  *(['--data', outputs[1]] if len(outputs) > 1 else [])])
+            code, log = run_steady(ctx, 'lift', layout.tools / tool,
+                                   ['--exefs', ctx.dest / 'exefs', '--mods', ctx.dest / 'mods', '--patches', patches,
+                                    '--out', ctx.temp / out, '--status', outputs[0],
+                                    *(['--data', outputs[1]] if len(outputs) > 1 else [])])
             if code:
                 drop(outputs)
-                skipped[warn] = log
+                skip(warn, code, log)
             else:
                 patches = ctx.temp / out
         args = ['--exefs', ctx.dest / 'exefs', '--out', gen]
@@ -2108,18 +2510,22 @@ class Lift(Step):
             # (Zonai Fieldworks calls the second word of a 1.4.3 function). Each round adds what the last one found.
             lift_patches, found = seed_base, []
             for _ in range(PLUGIN_ENTRY_ROUNDS):
-                extra_args = ['--pre-init-plugins'] if pre_init else []
-                code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                     args + ['--patches', lift_patches] + listed + extra_args, parse)
-                if code and pre_init:
+                while True:
+                    extra_args = ['--pre-init-plugins'] if pre_init else []
+                    # with the previous plugin block, the second try is the one without it below
+                    run = run_tool if pre_init else run_steady
+                    code, log = run(ctx, 'lift', layout.recomp / 'gen.py',
+                                    args + ['--patches', lift_patches] + listed + extra_args, parse)
+                    if not code:
+                        linked[0] = False
+                        rep.progress('lift', 'plugins_compile', force=True)
+                        code, log = run_build(ctx, 'lift', build_args(ctx, gen), parse_compile,
+                                              lambda: linked.__setitem__(0, False))
+                    if not code or not pre_init:
+                        break
+                    # A stale block can parse successfully but fail to link.
+                    # Retry once without it, before deciding to skip plugins.
                     pre_init, seed_base, lift_patches, found = False, patches, patches, []
-                    code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py',
-                                         args + ['--patches', lift_patches] + listed, parse)
-                if not code:
-                    linked[0] = False
-                    rep.progress('lift', 'plugins_compile', force=True)
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'build_game.py', build_args(ctx, gen),
-                                         parse_compile)
                 if not code:
                     rep.progress('lift', 'plugins_run', force=True)
                     # the service run's totk.exe loads its DLLs from its own folder, as the installed one does
@@ -2132,14 +2538,13 @@ class Lift(Step):
                         exefs_patches = ctx.temp / 'patches-entries-base.txt'
                         exefs_patches.write_text(Path(patches).read_text(encoding='utf-8') + '\n' + '\n'.join(found) + '\n',
                                                  encoding='utf-8')
-                    code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
+                    # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
+                    code, log = run_steady(ctx, 'lift', layout.tools / 'exefs_plugins.py', [
                         '--exe', ctx.temp / 'build' / ('totk' + EXE), '--out', ctx.temp / 'plugins', '--mods',
                         ctx.dest / 'mods', '--exefs', ctx.dest / 'exefs', '--patches', exefs_patches,
                         '--patches-out', ctx.temp / 'patches-plugins.txt', '--status', plugins_status(ctx),
-                        '--entries-out', entries_file])
-                    # exit 1 with a status file: refused plugins, their reasons in it; the rest goes on
-                    if plugins_status(ctx).is_file() and (ctx.temp / 'patches-plugins.txt').is_file():
-                        code = 0
+                        '--entries-out', entries_file],
+                        done=lambda: plugins_status(ctx).is_file() and (ctx.temp / 'patches-plugins.txt').is_file())
                 if code:
                     break
                 new = [line for line in (entries_file.read_text(encoding='utf-8').splitlines()
@@ -2152,7 +2557,7 @@ class Lift(Step):
                                         encoding='utf-8')
             if code:
                 drop([plugins_status(ctx)])
-                skipped['warn.plugins_skipped'] = log
+                skip('warn.plugins_skipped', code, log)
             else:
                 patches = ctx.temp / 'patches-plugins.txt'
                 # With one plugin built, the layout keeps every plugin of the service runs: the records hold addresses
@@ -2161,30 +2566,34 @@ class Lift(Step):
                     lift_plugins = plugins
         if lift_plugins:
             args += ['--plugins', ','.join(str(f) for f in lift_plugins)]
-        code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', patches], parse)
+        code, log = run_steady(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', patches], parse)
         if code and patches != plain:
             for tool, out, outputs, inputs, warn in stages:
                 if inputs and warn not in skipped:
                     drop(outputs)
-                    skipped[warn] = log
+                    skip(warn, code, log)
             if lift_plugins:
                 drop([plugins_status(ctx)])
-                skipped.setdefault('warn.plugins_skipped', log)
+                skip('warn.plugins_skipped', code, log)
             args = ['--exefs', ctx.dest / 'exefs', '--out', gen]
-            code, log = run_tool(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', plain], parse)
-        if code:
+            code, log = run_steady(ctx, 'lift', layout.recomp / 'gen.py', args + ['--patches', plain], parse)
+        if code:   # without any mod code, so no mod is to blame
+            if tool_crashed(code, log):
+                raise InstallError('lift.crashed', log=str(log))
             raise InstallError('lift.failed', code=code, log=str(log))
         # The mods' data writes must stay off the bytes the lifted code reads as constants (its jump tables), which only
         # the lift knows: gen.py lists them in folded.txt, and a file that writes them becomes unsupported
         if exefs_data(ctx).is_file():
-            code, log = run_tool(ctx, 'lift', layout.tools / 'exefs_patches.py',
-                                 ['--exefs', ctx.dest / 'exefs', '--status', exefs_status(ctx), '--data',
-                                  exefs_data(ctx), '--folded', gen / 'main' / 'folded.txt'])
+            code, log = run_steady(ctx, 'lift', layout.tools / 'exefs_patches.py',
+                                   ['--exefs', ctx.dest / 'exefs', '--status', exefs_status(ctx), '--data',
+                                    exefs_data(ctx), '--folded', gen / 'main' / 'folded.txt'])
             if code:
                 drop([exefs_status(ctx), exefs_data(ctx)])
-                skipped.setdefault('warn.exefs_skipped', log)
+                skip('warn.exefs_skipped', code, log)
         for warn, log in skipped.items():
             rep.warning(warn, log=str(log))
+        note_skipped(ctx, {warn: failure_text(log) for warn, log in skipped.items()}, any(crashed))
+        warn_unsteady(ctx)
         (gen / STAMP).write_text(ctx.keys['lift'] + '\n')
         return {}
 
@@ -2246,7 +2655,7 @@ class Compile(Step):
         exe = ctx.dest / ('totk' + EXE)
         if not exe.is_file() or not (ctx.dest / 'romfs-index.bin').is_file():
             return False
-        if plugins_stale(ctx):   # the lift runs (Lift.current), and a transient step runs only with the step after it
+        if plugins_stale(ctx) or code_skipped(ctx):   # the lift runs (Lift.current), and a transient step runs only with the step after it
             return False
         if not all((ctx.dest / d.name).is_file() for d in ctx.layout.dlls):
             return False
@@ -2267,10 +2676,13 @@ class Compile(Step):
 
         rep.progress('compile', 'compile', force=True)
         cpu = getattr(ctx, 'cpu', 'v3')
-        code, log = run_tool(ctx, 'compile', layout.tools / 'build_game.py', build_args(ctx, ctx.temp / 'gen'), parse)
+        code, log = run_build(ctx, 'compile', build_args(ctx, ctx.temp / 'gen'), parse,
+                              lambda: phase.__setitem__(0, 'compile'))
         exe = build / ('totk' + EXE)
         if code and link_output_locked(log):
             raise InstallError('compile.exe_locked', path=str(exe), log=str(log))
+        if code and compiler_crashed(log):
+            raise InstallError('compile.crashed', log=str(log))
         if code or not exe.is_file():
             raise InstallError('compile.failed', code=code, log=str(log))
         try:
@@ -2282,6 +2694,7 @@ class Compile(Step):
         replace_file(build / 'romfs-index.bin', dest / 'romfs-index.bin')
         for dll in layout.dlls:
             replace_file(dll, dest / dll.name)
+        warn_unsteady(ctx)
         return {'exe_sha256': file_sha256(dest / exe.name), 'cpu': cpu}
 
 
@@ -2909,5 +3322,5 @@ def romfs_problem(romfs, expected):
 
 def all_steps():
     # ZgwSkin follows MergeMods: ZGW as a .tkcl archive is read from its prepared merge.
-    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
+    return [Check(), Kit(), Fonts(), Extract(), MergeMods(), ZgwSkin(), CoopPeer(), GroundBands(), Lift(), Compile(), RomfsPatches(), PrepareShaders(),
             PcPrompts(), Shapes(), ColorLooks(), Dlss(), Fsr(), Cleanup()]

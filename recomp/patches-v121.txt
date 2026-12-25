@@ -282,6 +282,7 @@ site mouse_direct main 1d48cf0 bd41da61 94a78ca4   # SpecialPower offset mode: l
 site mouse_direct main 1d48cfc bd4426c9 94a78ca1   # SpecialPower offset mode: ldr s9, [x22, #0x424] (stick y)
 site mouse_direct main 1d48d18 bd41de61 94a78c9a   # SpecialPower offset mode: ldr s1, [x19, #0x1dc] (offset y)
 site mouse_direct main 1d485f8 bd400400 94a78e62   # SpecialPower: ldr s0, [x0, #0x4] (offset scale, read only)
+site mouse_direct main 1d37a40 bd4422a0 94a7d150   # CameraFinder: ldr s0, [x21, #0x420] (its input test, run every step: marks the Purah Pad camera open)
 site mouse_direct main 1d37b44 bd4426ad 94a7d10f   # CameraFinder: ldr s13, [x21, #0x424] (stick y)
 site mouse_direct main 1d37b68 bd405261 94a7d106   # CameraFinder: ldr s1, [x19, #0x50] (pitch)
 site mouse_direct main 1d37bcc bd4422ad 94a7d0ed   # CameraFinder: ldr s13, [x21, #0x420] (stick x)
@@ -1317,12 +1318,21 @@ site freecam main cb42ac f9400e68 94e9df29   # ldr x8, [x19, #0x18] -> bl page+0
 # off by default. Each site replaces the instruction at the main offset for as long as its switch is on, so every one of
 # these switches is live; the game needs no restart and no rebuild to change one. The words are the replacements
 # tools/cheats.py derives for the same offsets from the 1.2.1 cheat file, so a native switch and the mod cheat of the same
-# name run identical code at the same address (docs/cheats-native.md maps them). Site addresses are main offsets in
+# name run identical code at the same address (docs/cheats-native.md maps them), except where a set says otherwise
+# (native_durability and native_health). Site addresses are main offsets in
 # 1.2.1; the 1.1.0 and 1.4.3 tables have no such sets yet, and the runtime says so on the switch.
+# Infinite durability: the first two sites are where the game copies the uses left on an equipped weapon, bow or shield
+# (the first) and on what is fused to it (the second) into the save data. They set the uses to the item's maximum and copy
+# that. x8 is the object that holds the uses, its number at +8; the maximum is an object of its own, which the item's
+# life component points to at +0x1838. The cheat file reads the maximum at x8+0x18 instead, past the end of the object: the
+# right number only while the maximum's object happens to lie directly behind it in memory.
+#   ldr x9, <the maximum's object>; clz x10, x9; lsr x10, x10, #6; neg x10, x10; and x10, x10, x8; orr x9, x9, x10 (x8 when
+#   there is none, so the uses stay as they are; no flags change and no branch); ldr w1, [x9, #8]; str w1, [x8, #8]
+# The third site is no wear: it takes the cost of a shot from the energy left in a rod that shoots gems.
 set native_durability TOTK_CHEAT_DURABILITY 0
-site native_durability main 835f58 b9400901 b9401901 b9000901   # ldr w1, [x8, #8] -> ldr w1, [x8, #0x18]; str w1, [x8, #8]
-site native_durability main 836440 b9400901 b9401901 b9000901   # the same, its other caller
-site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: no wear is taken
+site native_durability main 835f58 b9400901 f94c1ee9 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901   # x23 the life component
+site native_durability main 836440 b9400901 f94116a9 f9417d29 f94c1d29 dac0112a d346fd4a cb0a03ea 8a08014a aa0a0129 b9400921 b9000901   # x21 the fused actor: its component is [[x21, #0x228], #0x2f8]
+site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -> msub w8, wzr, w9, w8: a shot costs 0
 
 # Weapon durability multiplier (TOTK_DURABILITY_MULT, the Gameplay row "Weapon durability"; runtime/durability_mult.c):
 # the life component's update adds up the damage it is about to take (x19 the component, w8 and w9 the two parts). Gear
@@ -1359,7 +1369,9 @@ site native_food main 1a6d3d0 54fffccc 17ffffe6   # b.gt -> b: always take the b
 set native_shopping TOTK_CHEAT_FREE_SHOPPING 0
 site native_shopping main 1e8b2a0 5a980716 1a9813f6   # cneg w22, w24, ne -> csel w22, wzr, w24, ne: the price is 0
 set native_health TOTK_CHEAT_HEALTH 0
-site native_health main 64c008 f9400008 b9401808 b9000808 f9400008   # ldr x8, [x0] -> ldr w8, [x0, #0x18]; str w8, [x0, #8]; ldr x8, [x0]
+# x0 holds the health and x19 is the life component, with the maximum's object at +0x1838: as in native_durability, with x0
+# standing in when there is none, and not at x0+0x18 as in the cheat file. Then the game's own ldr x8, [x0].
+site native_health main 64c008 f9400008 f94c1e68 dac01109 d346fd29 cb0903e9 8a000129 aa090108 b9400908 b9000808 f9400008
 set native_stamina TOTK_CHEAT_STAMINA 0
 site native_stamina main 9f1dc4 1e212841 1e204041   # fadd s1, s2, s1 -> fmov s1, s2: the drain is not added
 set native_battery TOTK_CHEAT_BATTERY 0
@@ -1394,10 +1406,17 @@ site free_autobuild main d84b08 b9404808 2a1f03e8   # HUD live cost sum: ldr w8,
 site free_autobuild main 1752dc0 b9404808 2a1f03e8  # affordability check: ldr w8, [x0, #0x48] -> mov w8, wzr
 site free_autobuild main 174fef8 97d63680 d503201f  # spawn deduction: bl PouchMgr::removeItem -> nop
 
+# Normal colors on Autobuild parts (TOTK_AUTOBUILD_NORMAL_LOOK): a part Autobuild makes from Zonaite is drawn green. When
+# such a part appears, the game sets its model's blueprint look (the shader value p_blue_print_alternative) to 1; with 0,
+# the value every other object has, the part shows its own materials. The purple preview, the flash while building and the
+# fade when parts vanish use other values and stay. Parts already built keep the look they were made with. Off by default.
+set autobuild_look TOTK_AUTOBUILD_NORMAL_LOOK 0
+site autobuild_look main aefe04 1e2e1000 1e2703e0   # fmov s0, #1.0 -> fmov s0, wzr
+
 # ---- Native cheats, second tranche (M5, docs/cheats-native.md): the M5 effects of the 1.2.1 cheat file. A multi-value
 # switch has one set per value; the runtime (runtime/native_cheats.c) switches the selected one and the others off, so
 # two variants cannot be on together. The TOTK_CHEAT_<EFFECT>_<VALUE> switches are internal to the generated code; the
-# player's setting is the effect's own key (cheat_damage = 0, 2, 4, 10 or 30).
+# player's setting is the effect's own key (cheat_glider = 0, 1.5, 2 or 3).
 set native_timestop TOTK_CHEAT_TIMESTOP 0
 site native_timestop main b3920c bd403e68 d503201f   # the clock's delta read -> nop: time stands still
 set native_fall_damage TOTK_CHEAT_FALL_DAMAGE 0
@@ -1426,18 +1445,6 @@ set native_amiibo_rare_2 TOTK_CHEAT_AMIIBO_DROPS_2 0
 site native_amiibo_rare_2 main 194da64 54000f8c 1400007c   # the same
 site native_amiibo_rare_2 main 194e17c aa0303f4 @page:x8 39018103 aa0303f4   # strb w3, [page, #96]; mov x20, x3
 site native_amiibo_rare_2 main 1950b60 2a1f03f6 @page:x8 39418108 0a480516   # mov w22, wzr -> w22 = (tier == 3)
-set native_damage_2 TOTK_CHEAT_DAMAGE_2 0
-site native_damage_2 main 9fa138 1e2e1008 1e201008   # the damage scale -> 2.0
-site native_damage_2 main 9fa174 bd400000 1e201000   # the same, its other branch
-set native_damage_4 TOTK_CHEAT_DAMAGE_4 0
-site native_damage_4 main 9fa138 1e2e1008 1e221008
-site native_damage_4 main 9fa174 bd400000 1e221000
-set native_damage_10 TOTK_CHEAT_DAMAGE_10 0
-site native_damage_10 main 9fa138 1e2e1008 1e249008
-site native_damage_10 main 9fa174 bd400000 1e249000
-set native_damage_30 TOTK_CHEAT_DAMAGE_30 0
-site native_damage_30 main 9fa138 1e2e1008 1e27d008
-site native_damage_30 main 9fa174 bd400000 1e27d000
 set native_glider_1_5 TOTK_CHEAT_GLIDER_1_5 0
 site native_glider_1_5 main 1d6edec 37080128 d503201f   # the game's own value select -> nop
 site native_glider_1_5 main 1d6edf0 396c1aa8 1e2f1002   # the glider's step -> 1.5
@@ -1647,6 +1654,41 @@ site full_set_bonus main 14ed0c8 2a1503e0 94c8fb6a   # mov w0, w21 -> bl page+0x
 # modded ones too, surfs without that friction term. Appended last so every set above keeps its number.
 set native_shield_surf TOTK_CHEAT_SHIELD_SURF 0
 site native_shield_surf main 1d81a68 bc1e83a0 b81e83bf   # stur s0, [x29, #-0x18] -> stur wzr, [x29, #-0x18]
+# Majora's Mask everywhere (cheat_mask, docs/cheats-native.md). Enemies ask the AI condition
+# game::bsa::ConditionTargetIsMaskTarget (type hash 0x4ba62329, its case in the condition switch at main+0xad99b0)
+# whether the player wears a mask they honour. The case returns false for enemy kinds whose table entry says they
+# ignore masks, and otherwise loops over the masks that kind honours (armor effect, required level): the player having
+# the effect at that level gives 1 (cset ge), not having it gives 0 (mov w8, wzr), and the answers are ORed. Both
+# become 1, so every honoured mask counts as worn, as Majora's Mask (MaskAll) does; kinds that ignore masks keep
+# attacking, and an enemy the player hits fights back as it does against the real mask.
+set native_mask TOTK_CHEAT_MASK 0
+site native_mask main ad9ad4 1a9fb7e8 52800028      # cset w8, ge -> mov w8, #1
+site native_mask main ad9adc 2a1f03e8 52800028      # mov w8, wzr -> mov w8, #1
+# The same list is walked a second time by main+0x132bd04 (its caller main+0x132b9a0 is where an enemy decides what
+# to do about a target it noticed): for each honoured mask, has the effect (main+0x132c190) and level >= required
+# (main+0x132c1d8) returns 1. Both tests are passed, so any honoured mask counts as worn there too.
+site native_mask main 132bdf0 360000c0 d503201f      # tbz w0, #0 (effect missing) -> nop
+site native_mask main 132be04 5400010a 14000008      # b.ge 0x132be24 (level high enough) -> b 0x132be24: return 1
+# The same list is walked in nine more places (enemy AI reactions, docs/cheats-native.md); each walk has the same
+# "mask missing -> next" test and "level >= required -> honoured" branch. Make each one honour the first mask.
+site native_mask main 1327c6c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327c80 540001ea 1400000f      # b.ge 0x1327cbc (level high enough) -> b 0x1327cbc
+site native_mask main 1327dc0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1327dd4 5400010a 14000008      # b.ge 0x1327df4 (level high enough) -> b 0x1327df4
+site native_mask main 132d450 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132d464 5400010a 14000008      # b.ge 0x132d484 (level high enough) -> b 0x132d484
+site native_mask main 132e568 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 132e57c 5400010a 14000008      # b.ge 0x132e59c (level high enough) -> b 0x132e59c
+site native_mask main 13326d0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 13326e4 5400010a 14000008      # b.ge 0x1332704 (level high enough) -> b 0x1332704
+site native_mask main 1c4dd8c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1c4dda0 5400010a 14000008      # b.ge 0x1c4ddc0 (level high enough) -> b 0x1c4ddc0
+site native_mask main 1f6c39c 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 1f6c3b0 5400010a 14000008      # b.ge 0x1f6c3d0 (level high enough) -> b 0x1f6c3d0
+site native_mask main 20aa1a0 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20aa1b4 5400010a 14000008      # b.ge 0x20aa1d4 (level high enough) -> b 0x20aa1d4
+site native_mask main 20b6210 360000c0 d503201f      # tbz w0, #0 (mask missing) -> nop
+site native_mask main 20b6224 5400010a 14000008      # b.ge 0x20b6244 (level high enough) -> b 0x20b6244
 # Heap watch (runtime/heap_watch.c): the game's heap allocations leave every out-of-memory path through one
 # instruction. sead::ExpHeap (main+0xb6e8e4, vtable main+0x45b7450 slot +0x30): `mov x19, xzr`, x19 the heap, x23 the
 # size asked for; host call at page +0xec0. sead::FrameHeap (main+0x2a29864, vtable main+0x45b7578 slot +0x30):
@@ -1716,3 +1758,173 @@ set ragdoll TOTK_RAGDOLL_SITES 0
 site ragdoll main e473b8 39408274 @call:main+472be90 2a0103f4   # ldrb w20, [x19, #0x20] -> host call, mov w20, w1
 site ragdoll main 1d7453c aa1803e0 94a6de59   # mov x0, x24 -> bl page+0xea0
 site ragdoll main 1d74a4c 910003e1 94a6dd19   # mov x1, sp -> bl page+0xeb0
+
+# Texture pool placement inside TextureHeap. On 1.2.1, TexToGo's streaming manager (main+0xad3c70) links each texture
+# object by a signed 32-bit offset in 4-byte units from the manager itself (reach +-8 GiB; 1.4.3 has
+# the same in 8-byte units, +-16 GiB).
+# main+0xeb2994 creates its TextureHeap sub-heap with size 0 (taking all of ゲームグラフィックス), allocates the giant
+# NVN texture memory pool from the bottom (positive alignment), allocates the small CPU-side texture object heap
+# (x20+0x38) after it, and then calls adjust() to return the unused tail to ゲームグラフィックス. Growing TextureHeap past
+# ~7 GiB pushes the texture objects more than 8 GiB above the manager and wraps the 32-bit offset. Sizing the sub-heap
+# explicitly to pool A + pool B + 24 MiB (leaving the rest of ゲームグラフィックス free) and negating the NVN pool's
+# alignment (sead::ExpHeap::tryAlloc reverse direction) places the NVN pool at the top of the sub-heap and keeps the
+# small CPU-side texture objects at the bottom, right next to the manager. The runtime switches the set off unless the
+# growth is past 6400 MiB (runtime/resolution.c texplace_on). Appended last so every set above keeps its
+# number.
+set texplace TOTK_TEXPLACE_PATCH 1
+site texplace main eb29d4 aa1f03e0 a941aeaa 8b0b0140 d2a0300a 8b0a0000   # mov x0, xzr -> ldp x10, x11, [x21, #0x18]; add x0, x10, x11; movz x10, #0x180, lsl #16; add x0, x0, x10 (+24 MiB)
+site texplace main eb2a54 b9405102 b9405102 4b0203e2                    # ldr w2, [x8, #0x50] -> + neg w2, w2 (allocate NVN pool from top of TextureHeap)
+
+# Rupee and Poe popups (TOTK_HIDE_RUPEE_POPUP, TOTK_HIDE_POE_POPUP, QOL tab; runtime/gfx_present.c popup_sets_live
+# switches them live). The top-right counter (layout NumDisplay_00) opens by itself when a count changes: one function
+# per currency compares or takes the new count and asks for the counter with the currency's icon (main+0xb6778c; icon 1
+# Rupee in main+0xb61d6c, icon 8 MinusRupee, the Poes, in main+0x1a5fe64). Without that one call the count still
+# changes and an open counter still follows it. Shops, minigames and event scripts open the counter through
+# main+0x19b4d40 instead, so theirs stays. Appended last so every set above keeps its number.
+set hide_rupee_popup TOTK_HIDE_RUPEE_POPUP 0
+site hide_rupee_popup main b61e00 94001663 d503201f   # bl 0xb6778c -> nop
+set hide_poe_popup TOTK_HIDE_POE_POPUP 0
+site hide_poe_popup main 1a5fed4 97c41e2e d503201f   # bl 0xb6778c -> nop
+
+# Auto-attach (runtime/auto_attach.c; menu row "Auto-attach to arrows"): the material last attached to an arrow goes on
+# the next one. FRAME sits right after the armor sets' site in the sead main loop, PICK where the player's
+# EquipmentUser takes an attach request to the bow, SHOT where it books a shot, BOUND where the material goes on the
+# arrow. Appended last so every set above keeps its number.
+set auto_attach TOTK_AUTO_ATTACH 0
+site auto_attach main 2a27f48 f9407108 94740fee   # ldr x8, [x8, #0xe0] (main loop) -> bl page+0xf00
+site auto_attach main 1240278 f9414e68 94d3af26   # ldr x8, [x19, #0x298] -> bl page+0xf10
+site auto_attach main 15d65fc b9096268 94c55611   # str w8, [x19, #0x960] -> bl page+0xe40
+site auto_attach main 1736c84 52800021 94bfd473   # mov w1, #1 (hold step) -> bl page+0xe50
+
+# The larger Dream Home (runtime/dream_home.c; menu row "Bigger dream home"): 128 rooms at the building site in Tarrey
+# Town in place of 15. The first 15 room records stay in the controller, the others follow it as indices 32 to 144, so
+# an index test ends at 144; a count of rooms or connections in the save ends at 128 or 384. Each "before" site calls
+# the host function and then runs the game's own instruction. The save's tables grow with it (runtime/house_schema.c).
+# Appended last so every set above keeps its number.
+set dream_home TOTK_DREAM_HOME 0
+site dream_home main 124cb48 52825700 52916900   # the controller's size, 0x12b8 -> 0x8b48
+site dream_home main 124cb60 17fffff5 @call:main+472b400 17fffff5   # after its constructor
+site dream_home main 15a0134 71003d1f @call:main+472b5a0 71003d1f   # leaving the site: every room
+site dream_home main 159ed5c 71003d1f 7102011f   # load: rooms in the save
+site dream_home main 159ede4 f1003ebf f10202bf   # load: room index
+site dream_home main 159f274 71003d1f 7102011f   # load: ordinal
+site dream_home main 159f28c 9102a339 @call:main+472b640 9102a339   # load: next room
+site dream_home main 159f298 b9405a70 @call:main+472b490 14000092   # load: rooms of one type with the same ordinal
+site dream_home main 159f50c 7100b51f 7106011f   # load: connections in the save
+site dream_home main 159f598 7100391f @call:main+472b510 7102411f   # load: a connection's first room
+site dream_home main 159f5ac 7100393f @call:main+472b520 7102413f   # load: its second room
+site dream_home main 159f7b8 f127635f @call:main+472b600 f127635f   # load: make the actors
+site dream_home main 15a07b8 f12762df @call:main+472b5d0 f12762df   # actor requests that finished
+site dream_home main 15a0a90 f12762ff @call:main+472b5e0 f12762ff   # actors to request
+site dream_home main 159fdcc 7100383f 7102403f   # remove: room index
+site dream_home main 159fdf0 39408288 @call:main+472b480 1400002d   # remove: no room is placed
+site dream_home main 15a1810 71003d1f 7102011f   # save: rooms
+site dream_home main 15a1854 f1003ebf f10202bf   # save: room index
+site dream_home main 15a1898 9102a2f7 @call:main+472b620 9102a2f7   # save: next room
+site dream_home main 15a18c8 7100b51f 7106011f   # save: connections
+site dream_home main 15a1934 7100383f 7102403f   # save: a connection's first room
+site dream_home main 15a1940 7100391f 7102411f   # save: its second room
+site dream_home main 15a1950 f9400320 @call:main+472b530 f9400320   # save: first room, as saved
+site dream_home main 15a196c 14000009 @call:main+472b530 14000009   # save: second room, as saved
+site dream_home main 15a1c5c a9be7bfd @call:main+472b470 a9be7bfd   # remove all
+site dream_home main 15a1e30 39408268 @call:main+472b4d0 37000ba0   # a room of ours in the shop's area
+site dream_home main 15a1e34 360000a8 14000059   # ... and the next object
+site dream_home main 15a2390 71003d1f @call:main+472b5b0 71003d1f   # is an actor part of a room
+site dream_home main 15a28f0 a9ba7bfd @call:main+472b460 d65f03c0   # is a room in the building area
+site dream_home main 15a29f8 7100385f 7102405f   # room index of that test
+site dream_home main 15a2d6c f1003ebf @call:main+472b610 f1003ebf   # rooms left in the shop's area
+site dream_home main 15a0ff8 d10143ff @call:main+472b410 d65f03c0   # add a room
+site dream_home main 15a7e14 39408008 @call:main+472b420 d65f03c0   # rooms
+site dream_home main 1fd6918 b9405809 @call:main+472b430 d65f03c0   # rooms of a type
+site dream_home main 15a1518 a9be7bfd @call:main+472b440 d65f03c0   # every actor is there
+site dream_home main 15a6908 a9be7bfd @call:main+472b450 d65f03c0   # is there a picture room
+site dream_home main 15a6074 39408288 @call:main+472b4e0 940000eb   # picture room by ordinal: refresh
+site dream_home main 15a6078 36000168 140000da   # ... done
+site dream_home main 15a4eb4 39408288 @call:main+472b4e0 14000009   # picture room by ordinal: camera
+site dream_home main 15a58a0 39408268 @call:main+472b4f0 37f817a8   # picture room by ordinal: picture request
+site dream_home main 15a58a4 360001e8 14000008   # ... found
+site dream_home main 15a5c08 39408268 @call:main+472b4f0 37f818a8   # picture room by ordinal: picture changed
+site dream_home main 15a5c0c 36000208 14000008   # ... found
+site dream_home main 15a6434 7100383f 7102403f   # picture room index
+site dream_home main 15a0d18 71003adf 710242df   # picture room index
+site dream_home main 1401b04 39408268 @call:main+472b4a0 1400027d   # step: every preview is there
+site dream_home main 1401b38 39408268 @call:main+472b4b0 3400f368   # step: is a room placed
+site dream_home main 1401b3c 2a2803e8 1400003b   # ... yes
+site dream_home main 1401d30 f1003e9f @call:main+472b540 f1003e9f   # step: previews to actors
+site dream_home main 1402518 71003d1f @call:main+472b590 71003d1f   # step: actors to wait for
+site dream_home main 14025ec 71003d1f @call:main+472b5b0 71003d1f   # step: actors to previews
+site dream_home main 140261c 71003d3f 7102453f   # step: a connection's first room
+site dream_home main 1402628 71003d1f 7102451f   # step: its second room
+site dream_home main 1403444 71003d1f @call:main+472b5c0 71003d1f   # step: previews to make
+site dream_home main 1403a80 71003d1f @call:main+472b5c0 71003d1f   # step: rooms in the building area
+site dream_home main 1403c70 39408268 @call:main+472b4c0 140000de   # step: the two rooms of a connection
+site dream_home main 140405c 71003d1f @call:main+472b5b0 71003d1f   # step: connections of the next room
+site dream_home main 1b299ec 528001e1 52801001   # the room counter's limit
+
+# The player looks at the free camera with the head (runtime/photo_look.c head_pass_hook). The skeleton's world-matrix
+# pass (main+0x80f2c, a virtual method, x0 the skeleton) runs over the bones parent first; at its entry the animation
+# has written the frame's local poses, so the hook turns the Head bone's local rotation there and the pass carries the
+# turn to the face, the eyes, the hair and the armour pieces. The runtime switches the set on while the setting is
+# "head". Appended last so every set above keeps its number.
+set photolook TOTK_PHOTO_LOOK_SITES 0
+site photolook main 80f2c a941a009 @call:main+472bd70 a941a009   # ldp x9, x8, [x0, #0x18] -> host call, the ldp
+
+# The inventory shows every effect of an armour piece (runtime/armor_effects.c). The game's lists read one effect per
+# piece (RSDB/PouchActorInfo ArmorEffectType) while a piece may have several (ArmorEffect in its ArmorParam). list: the
+# rows beside Link are collected (x19 the Pouch_00 screen, the collected rows a ring at x29-0x60) and about to be shown;
+# the hook puts in the other effects of the worn pieces. ZGW's plugin hooks the instruction before, so this one sees the
+# rows after it. frame: the screen's update, once a frame; the hook reads where the armour grid's cells are for the
+# icons drawn over them (runtime/ui/armor_effects_ui.cpp). Both run the original after the call. Appended last so every
+# set above keeps its number.
+set armor_effects TOTK_ARMOR_EFFECTS_SITES 1
+site armor_effects main 1b0eb10 a9097fff @call:main+472bd80 a9097fff   # list: stp xzr, xzr, [sp, #0x90]
+site armor_effects main 1b0dbf8 f9435e61 @call:main+472bd90 f9435e61   # frame: ldr x1, [x19, #0x6b8]
+
+# The animation player (runtime/anim_player.c), on 1.2.1 and 1.4.3: where an actor's animation controller hands its list
+# of clips to the function that puts them on the skeleton. x19 is the controller. The runtime switches the set on when an animation is first
+# played. Appended last so every set above keeps its number.
+set anim_player TOTK_ANIM_SITES 0
+site anim_player main 643d34 f9407e75 @call:main+472bdc0 f9407e75   # ldr x21, [x19, #0xf8]
+
+# Fairies and arrow materials (native_cheats.c). A fairy that helps Link stays in the pouch; a fairy never helps him; a
+# material put on an arrow is not taken from the pouch, so that same one is not given back either when the bow is lowered
+# without a shot (runtime/player_cheats.c).
+# Appended last so every set above keeps its number.
+set native_fairies TOTK_CHEAT_FAIRIES 0
+site native_fairies main 1701718 97d77078 d503201f   # the call that takes the used fairy out of the pouch
+set native_no_fairy TOTK_CHEAT_NO_FAIRY 0
+site native_no_fairy main e48134 2a0003e8 2a1f03e8   # "a fairy can help": no
+set native_arrow_materials TOTK_CHEAT_ARROW_MATERIALS 0
+site native_arrow_materials main 1736c68 97d69b24 @call:main+472b2c0 d503201f   # one less in the pouch as it goes on the arrow
+site native_arrow_materials main 17370b4 97d6a78e @call:main+472b2d0 d503201f   # one more as it comes off unused
+site native_arrow_materials main 16ce76c 97d849e0 @call:main+472b2d0 d503201f   # one more as the bow is put away: a Zonai capsule
+site native_arrow_materials main 16ce8dc 97d84984 @call:main+472b2d0 d503201f   # and any other material
+
+# Link and enemies (runtime/player_cheats.c, the Cheats tab's group). Each set is on only while something needs it; the
+# hidden settings here are only the generator's.
+set player_life TOTK_PLAYER_LIFE_SITE 0
+site player_life main 64b490 b918ea69 @call:main+472b280 b918ea69   # str w9, [x19, #0x18e8]: the frame's damage
+set player_stamina TOTK_PLAYER_STAMINA_SITE 0
+site player_stamina main 9e6528 aa1403e0 @call:main+472b290 aa1403e0   # mov x0, x20: before the stamina update
+set damage_dealt TOTK_DAMAGE_DEALT_SITE 0
+site damage_dealt main 9fa178 bd009a60 @page:x8 bd42f101 1e210800 bd009a60   # str s0, [x19, #0x98]: times the float at page+0x2f0
+set player_drop TOTK_PLAYER_DROP_SITE 0
+site player_drop main cd74e8 94001904 @call:main+472b2a0 d503201f   # bl removeItem of each material Link lets go of
+site player_drop main 1a66454 97cdc978 @call:main+472b2b0 d503201f   # bl removeItem by index: a weapon dropped from the inventory
+site player_drop main 1a66d4c 97cdc73a @call:main+472b2b0 d503201f   # bl removeItem by index: a bow dropped from the inventory
+site player_drop main 1a674e0 97cdc555 @call:main+472b2b0 d503201f   # bl removeItem by index: a shield dropped from the inventory
+
+# ZGW's pose menu in the ability wheel's Map slot (runtime/zgw_wheel.c). In the wheel's screen: the picture's path in x8
+# before its load, the lookup of the Map slot's name and the write of the name (x2 the message), and the choice (w8 the
+# slot's index, x19 the screen). The runtime switches the set with the patch's row in the Mods tab. Appended last so
+# every set above keeps its number.
+set zgw_wheel TOTK_ZGW_WHEEL_SITES 0
+site zgw_wheel main 1b1e198 f81f83a8 @call:main+472b770 f81f83a8   # stur x8, [x29, #-8]: the picture
+site zgw_wheel main 1b1e3d0 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1edd8 a900a7e8 @call:main+472b780 a900a7e8   # stp x8, x9: the message "MAP" is looked up
+site zgw_wheel main 1b1e414 aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ee1c aa1f03e4 @call:main+472b790 aa1f03e4   # mov x4, xzr: the name is written
+site zgw_wheel main 1b1ef1c 3100051f @call:main+472b7a0 3100051f   # cmn w8, #1: the choice
+
+# No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
+hook none

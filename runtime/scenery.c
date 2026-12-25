@@ -880,6 +880,53 @@ int pack_zs_rewrite(const char *what, const void *in, size_t n, const void *zsdi
     return repack_with(what, in, n, zsdic, zsdic_n, out, out_n, rewrite_patch, &r);
 }
 
+// pack_zs_replace's patch: each member at the end, one after the other.
+typedef struct { const PackMember *members; int count; } Replace;
+
+static int replace_patch(uint8_t **raw, size_t *rn, const Dicts *d, void *ctx) {
+    (void)d;
+    const Replace *r = ctx;
+    for (int i = 0; i < r->count; i++) {
+        const PackMember *m = &r->members[i];
+        size_t size;
+        uint8_t *pack = scenery_sarc_replace(*raw, *rn, m->name, m->data, m->n, &size);
+        if (!pack) {
+            rt_log("  it has no %s; left as it is", m->name);
+            return 0;
+        }
+        free(*raw);
+        *raw = pack;
+        *rn = size;
+    }
+    return 1;
+}
+
+int pack_zs_replace(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+                    size_t *out_n, const PackMember *members, int count) {
+    Replace r = {members, count};
+    *out = NULL;
+    return repack_with(what, in, n, zsdic, zsdic_n, out, out_n, replace_patch, &r);
+}
+
+// zs_rewrite's patch: the caller's, which may put a new buffer in raw.
+typedef struct {
+    int (*patch)(uint8_t **raw, size_t *size, void *ctx);
+    void *ctx;
+} Regrow;
+
+static int regrow_patch(uint8_t **raw, size_t *rn, const Dicts *d, void *ctx) {
+    (void)d;
+    Regrow *r = ctx;
+    return r->patch(raw, rn, r->ctx);
+}
+
+int zs_rewrite(const char *what, const void *in, size_t n, const void *zsdic, size_t zsdic_n, void **out,
+               size_t *out_n, int (*patch)(uint8_t **raw, size_t *size, void *ctx), void *ctx) {
+    Regrow r = {patch, ctx};
+    *out = NULL;
+    return repack_with(what, in, n, zsdic, zsdic_n, out, out_n, regrow_patch, &r);
+}
+
 // sky: the pack is Bootup, where sky biomes applies too.
 static int build(const char *what, const char *const *dirs, size_t ndirs, int sky, const void *in, size_t n,
                  const void *zsdic, size_t zsdic_n, void **out, size_t *out_n) {

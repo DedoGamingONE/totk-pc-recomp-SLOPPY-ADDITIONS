@@ -70,7 +70,7 @@ slow-mo** at 15-200 % time scale; and **photo-mode bokeh DoF** with f-stop, focu
 bokeh gain. *Measure focus distance* locks the manual focus onto what is in the centre of the frame; *Reset focus
 distance* returns it to 8 m, and *Link* as the focus mode keeps the focus on him while the free camera is on.
 
-The camera can also travel with Link (`freecam_follow`), keep aiming at him (`freecam_look_at`), circle him by itself
+The camera can also travel with Link (`freecam_follow`), keep aiming at him (`freecam_look_at`), have the player look back at it with the eyes or the head and eyes (`freecam_player_look`), circle him by itself
 (`freecam_orbit_speed`), keep its height (`freecam_level_flight`), sway as if held by hand (`freecam_sway`) and keep his
 size while zooming (`freecam_dolly_zoom`). What a photo is, from the self-timer to its shape, is in
 [controls.md](controls.md#screenshots).
@@ -207,6 +207,85 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
 - **Caveats:** beyond the shadow maps' reach the air counts as lit. Clouds do not cast into the maps, so cloud shadows
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
+
+### Volumetric fog
+
+Fog that lies over the ground and that light shines into (`runtime/vk_vfog.c`, shaders `vfog_march.comp` and
+`vfog_apply.comp`). The game's own fog is a colour laid over things by their distance and has its own *Fog* setting;
+both can be on.
+
+- At a quarter of the scene's size each pixel walks its view ray: 32 steps through the first 160 m, finer near the
+  camera, then 8 long ones up to 4 km. Each step adds the light the fog there scatters and takes away what it hides.
+  The result is laid over the finished scene at full size, water and transparent things included, with a blur that
+  respects depth edges.
+- The fog is thickest at the ground and thins with height. The ground is the height the character stands at, followed
+  slowly, so a valley and a sky island each have theirs.
+- Its light: the game's environment cube from around, the sun or moon through the game's four shadow cascades
+  (stronger looking toward it), the [placed lights](#placed-lights) and the game's own torches, lanterns and fires. In a cave or a house the cascades keep the sun
+  out, so light stands in the opening only.
+- The lamps come from the game's own light draws (`runtime/vk_gamelights.c`; what they hold is in
+  [pipeline.md](pipeline.md)): position, reach, colour and, for the nearer ones, a coarse cube of the distances to the
+  walls around them, which keeps the glow on its side of a wall. The 12 nearest the camera light the fog. A lamp fades
+  toward the distance of the first one left out and over a quarter of a second, so none pops in or out. A lamp's glow grows with less
+  than its strength, or a cave torch, fourteen times a wall lamp, would drown the cave.
+- **On:** *Volumetric fog* on **Graphics → Sky and weather**: strength (`vfog`), height (`vfog_height`), clear distance
+  (`vfog_start`), sunlight in the fog (`vfog_sun`), lamps in the fog (`vfog_lamps`) and a tint (`vfog_tint`, `vfog_hue`). `vfog_debug = 1` shows the
+  fog's light alone, `2` writes the lamps to the log once a second. All live.
+- **Cost:** 0.10 ms at 2560x1440 (a 2133x1199 scene) on an RTX 4090, 0.18 ms with 12 of the game's lamps in it.
+- **Caveats:** lamps far from the camera carry no wall distances and can glow through a wall. Beyond the shadow maps'
+  reach the fog counts as sunlit.
+
+### Cloud shadows
+
+The game lets the shadows of drifting clouds pass over the land, but only in clear weather. *Cloud shadows*
+(`cloud_shadows`, percent) sets the number it does that with while the land is lit (`runtime/vk_skycolor.c`). 0 leaves
+the game alone. Up to 100 the shadows also show under a cloudy sky; from 100 to 150 they get darker and wider in every
+weather. It never makes them weaker than the game has them. Live. **Graphics → Sky and weather**, Clouds.
+
+### Sky color and environment color
+
+Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
+All live.
+
+- **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
+  up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
+  reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
+- **Environment color** (`env_brightness`, `env_saturation`, `env_tint`, `env_hue`) changes the sunlight or moonlight and
+  the light in the shade. Lamps, fires and glowing things keep their colours. The light in the shade is changed as the
+  lighting starts and put back once the scene is drawn, because the game measures it for its exposure: left in, the
+  change was measured each frame and grew.
+- **Cost:** 0.04 ms on an RTX 4090 with the sky, the environment and the cloud shadows all changed; nothing at the defaults.
+- **Caveats:** the fog layers' colours are also those of cave fog and of the murk under water, so the sky's settings
+  reach those too.
+
+### Particles
+
+Small things in the air round the camera, and water in the rain (`runtime/vk_particles.c`, `runtime/vk_rain_lens.c`).
+Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** page.
+
+- **Kinds:** fireflies (`particles_fireflies`), butterflies (`particles_butterflies`), falling leaves
+  (`particles_leaves`), ash and embers (`particles_ash`), snowflakes on top of the game's own (`particles_snow`), drops
+  on the lens (`rain_lens`) and water dripping from edges (`rain_drips`).
+- **When:** `particles_when = auto` follows the game (`runtime/world_state.c`): fireflies on dry nights, butterflies on
+  dry days, leaves where trees grow, ash round Death Mountain, snow while it snows, water while it rains and for a
+  while after. In caves and in the Depths they fade out by the game's own cave weather and the height; in houses each
+  one is hidden by the game's interior mask. `always` shows every kind that has an amount, at any time and place.
+- **How they move:** nothing is simulated or stored. A particle's place, turn and light follow from its number and a
+  clock, on a lattice that wraps round the camera, so they move the same at every frame rate, hold still in a pause and
+  slow down with slow motion. Drips are the exception: a compute pass looks for lower edges in the depth on screen and
+  keeps up to 1024 places water hangs from.
+- **Light and depth:** they take the sun or moon through the game's shadow maps and the sky from its environment cube,
+  and fade against the scene's depth. They are drawn before the bloom, so fireflies and embers glow.
+- **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
+  Drops on the lens are drawn after the upscaler, since they stand still on the screen.
+- **Placed particles** (`emitters = 1`, off by default): up to eight spots that give off fireflies, butterflies, leaves,
+  embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
+  (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
+  (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
+  The list is in `world-emitters.txt` beside `totk.exe`. They show at any time, in any weather, indoors too.
+- **Cost:** at 100 % with every kind on, 0.04 ms a frame for the particles and drips and 0.17 ms for the drops on the
+  lens, measured on the development PC at 1920x1080 with DLSS Quality (the pipeline profiler's *Particles* and *Rain on
+  the lens* rows). Nothing runs while every amount is 0 and no spot is placed.
 
 ### Placed lights
 
@@ -355,7 +434,7 @@ is too coarse for.
   restart; started with it on, the four values of `hwrt` and every level switch at once, and `off` idles it. The
   strength, softness and shadow reach are live.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
-  `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_lights` (default **1**,
+  `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_chars` (default **0**, live), `hwrt_lights` (default **1**,
   live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
   `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
   **1**, live) and `hwrt_gi`.
@@ -476,6 +555,24 @@ is too coarse for.
 - **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
   [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
   the pixels within its reach and turned toward it. The lights' own pass reads the answer.
+- **Detailed character shadows** (`hwrt_chars`, off by default, live; `hwrt_char_trace.comp`, `hwrt_char_filter.comp`,
+  `char_frame` in `runtime/vk_hwrt.c`). The main trace works at half size and starts its rays 5 to 10 cm off a surface,
+  its occlusion rays 30 cm off a character, so the shape of a body itself casts little. With this on, every full-size
+  pixel of a character within 28 m (fading from 18 m) gets its own rays from about a centimetre out: six toward the
+  sun and, where the mode has occlusion, eight for that. Near the terminator the first hit counts from farther out, up
+  to 30 cm, or the model's flat triangles would print themselves on its smooth shading; an occluder nearer than 30 cm
+  counts in part, down to 30 %, so that stacked layers of cloth, skin and hair darken without going black. Hair takes
+  no ray-traced occlusion.
+  The result **replaces** the game's shadow map on characters. The map holds the body itself in coarse texels, so it is
+  asked at a point moved toward the sun until it has left the body: what shades that point is the world, also where
+  the camera does not see it. The composite's character draws then read a full-size copy of the lighting target
+  (`vk_hwrt_char_draw`, own texture id `VK_MATL_SUN_ID`), with cel shading on or off. `hwrt_debug = 29` shows the two
+  terms on characters (red sun, green occlusion) and `hwrt_ab = nochars` switches the setting in the B blocks of an
+  A/B run. The "vk_hwrt: detailed character shadows" log line counts the frames and the draws that read the copy.
+  **Limits:** a roof less than about 2 m above a head that is out of the picture casts no shadow on it, and a creature
+  much larger than a person still gets the map's shadow of itself. **Cost:** three RGBA8 images of the scene's size
+  (66 MiB at 3200x1800, 95 MiB at 3840x2160); GPU time at 3840x2160 with DLAA on an RTX 4090 is
+  about 1.4 ms (1.2 to 1.6 over four runs) with a character filling the picture and 0.2 to 0.6 ms at the usual distance.
 - **Grass and flowers cast nothing.** Blades shading each other streaked the grass dark, and because they sway the
   streaks flickered whenever the camera moved. The capture knows which draws are the ground or grow on it (their
   position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
@@ -564,13 +661,13 @@ them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, *
 [menu.md](menu.md) lists what every tab holds, row by row. Grouped summary of what this fork adds:
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
-**14641152 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 6400 MiB
-all fit, and the game's heap grows with them (11670 MiB at that size). The texture heap extra counts twice, as the
-memory pool grows by twice its size. The memory the heap takes is committed on the PC, about 1 GB per GB of heap. The
+**37185536 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 16384 MiB
+fit within the budget, including up to 1024 MiB for mod patches. The texture heap extra counts twice in the
+budget, as it grows two heaps of the game's table, one inside the other. The game's memory pool grows by the extra once,
+plus the 13 % ZGW adds to it. That memory is committed on the PC, about 1 GB per GB of heap. The
 older, smaller limits stay where a plugin other than a ZGW build the port knows is built in: the heap is then held at
 3008 MiB and the budget is 990208 KiB, enough for a 2048 shadow map at 4K, because past about 3000 MiB of heap ZGW
-switches the game to a larger heap layout that does not fit beside the port's growth. On 1.4.3 the budget is 916480 KiB
-(not measured past that yet). The shadow map is fitted first and
+switches the game to a larger heap layout that does not fit beside the port's growth. On 1.4.3 the same texture budget applies to known layouts. Shadows and grass retain their 916480 KiB budget. The shadow map is fitted first and
 the grass range takes what is left beside it, so a pair that does not fit keeps the sharper shadow and shortens the grass rather than
 failing. Either cut is logged at start with the size that was asked for. The grass heap `草` declares no parent heap in
 the HeapDef, so the range itself is the only lever there is.
@@ -585,7 +682,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Colour ranges, split toning (SDR) | `color_red_hue` `color_red_sat` (also `yellow`, `green`, `cyan`, `blue`, `magenta`) `color_split_shadows` `color_split_shadow_hue` `color_split_highlights` `color_split_highlight_hue` `color_split_balance` `color_fade` |
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_clarity_limit` `color_auto_black` `color_auto_white` `color_auto_mid` `color_auto_time` `color_bloom` `color_bloom_threshold` `color_bloom_width` `color_vignette` `color_grain` `color_chromatic` |
-| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` |
+| Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_even` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_player_look` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` `freecam_aim_height` `freecam_walls` `freecam_readout` `freecam_flight_smooth` |
 | Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clean` `screenshot_hide_hud` |
 | Photo DoF | `dof_enable` `dof_style` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
@@ -593,7 +690,12 @@ the HeapDef, so the range itself is the only lever there is.
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
+| Cloud shadows | `cloud_shadows` |
+| Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
+| Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |
+| Placed particles | `emitters` `emitter_kind` `emitter_amount` `emitter_radius` `emitter_key` `emitter_pad` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |

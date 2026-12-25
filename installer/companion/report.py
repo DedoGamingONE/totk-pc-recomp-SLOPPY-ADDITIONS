@@ -11,8 +11,9 @@ In it (each file only when present, text only, every line redacted):
 
 Never: saves or backups, game files, the keys file or anything near it, profile files, screenshots, crash dumps,
 config.local.toml, and no path above the install folder. Redaction replaces the install folder with <install>, the
-home folder with <home>, the user name with <user>, the keys file's path and every *.keys file name with <keys>,
-32-hex-digit tokens (the length of a Switch key) with <hex32>, and e-mail addresses with <email>.
+home folder with <home>, the user name with <user>, the computer name with <computer>, the keys file's path and every
+*.keys file name with <keys>, 32-hex-digit tokens (the length of a Switch key) with <hex32>, and e-mail addresses with
+<email>. The game's own report (runtime/redact.c) follows the same rules: change both together.
 
 The zip is written to the Desktop (else the companion's folder) as TotK-report-<time>.zip; the page shows every file
 and its first lines before anything is written.
@@ -38,7 +39,7 @@ NEVER = re.compile(r'(\.keys|\.sav|\.dmp|config\.local\.toml|\.nsp|\.xci|\.nca)(
 
 
 class Redactor:
-    def __init__(self, install=None, home=None, user=None, keys=None):
+    def __init__(self, install=None, home=None, user=None, keys=None, computer=None):
         self.pairs = []
         for value, tag in ((keys, '<keys>'), (install, '<install>'), (home, '<home>')):
             if value:
@@ -46,16 +47,18 @@ class Redactor:
                 for form in {v, v.replace('\\', '/'), v.replace('/', '\\')}:
                     if len(form) > 3:
                         self.pairs.append((re.compile(re.escape(form), re.I), tag))
-        self.user = re.compile(r'(?<![\w])' + re.escape(user) + r'(?![\w])', re.I) if user and len(user) > 1 else None
+        self.names = [(re.compile(r'(?<![\w])' + re.escape(name) + r'(?![\w])', re.I), tag)
+                      for name, tag, least in ((user, '<user>', 2), (computer, '<computer>', 3))
+                      if name and len(name) >= least]
 
     def __call__(self, text):
         for pat, tag in self.pairs:
             text = pat.sub(tag, text)
         text = KEYS_NAME.sub('<keys>', text)
-        if self.user:
-            text = self.user.sub('<user>', text)
-        text = HEX32.sub('<hex32>', text)
-        return EMAIL.sub('<email>', text)
+        text = EMAIL.sub('<email>', text)   # before the names: one of them may be part of an address
+        for pat, tag in self.names:
+            text = pat.sub(tag, text)
+        return HEX32.sub('<hex32>', text)
 
 
 def default_redactor(install):
@@ -69,7 +72,8 @@ def default_redactor(install):
         keys = recent.read().get('keys')
     except Exception:
         pass
-    return Redactor(install=install, home=str(Path.home()), user=user, keys=keys)
+    return Redactor(install=install, home=str(Path.home()), user=user, keys=keys,
+                    computer=os.environ.get('COMPUTERNAME') or platform.node())
 
 
 def _tail(path, limit):
@@ -162,8 +166,9 @@ def collect(install, redact):
 README = """TotK Recomp problem report, made by the TotK Companion on {time}.
 
 It holds the game's last logs, the setup's mod and patch reports, the settings the port knows and a short system
-line. It holds no saves, no game files and no keys. Paths above the game folder, your user name, 32-digit hex values
-and e-mail addresses were replaced by <install>, <home>, <user>, <hex32> and <email> before this was written.
+line. It holds no saves, no game files and no keys. Paths above the game folder, your user name, the computer name, key
+files, 32-digit hex values and e-mail addresses were replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32>
+and <email> before this was written.
 
 Files:
 {files}

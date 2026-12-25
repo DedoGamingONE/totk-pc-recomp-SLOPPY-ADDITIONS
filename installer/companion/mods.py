@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from . import paths
-from .. import ini
+from .. import ini, romfslite
 
 TITLE = '0100F2C0115B6000'
 FORMS = ('{}', 'atmosphere/contents/' + TITLE + '/{}', 'contents/' + TITLE + '/{}', TITLE + '/{}')
@@ -143,12 +143,17 @@ def describe(path):
     romfs = next((r for r in (find_part(path, n) for n in ROMFS_NAMES) if r), None)
     exefs, cheats = find_part(path, 'exefs'), find_part(path, 'cheats')
     parts, code, patches = [], [], []
+    split = romfslite.parts_root(path)   # TKMM's RomfsLiteEX parts: the setup joins them into romfs
+    if split:
+        romfs = next((split / n for n in romfslite.PARTS_NAMES if (split / n).is_dir()), split / romfslite.JOINING)
     if romfs and _has_file(romfs):
         parts.append('romfs')
     if exefs:
         for e in sorted(exefs.iterdir()):
             n = e.name.lower()
             if e.is_file() and (n.startswith('subsdk') or n == 'main') and '.' not in n:
+                if split and n != 'main' and romfslite.plugin_kind(e):
+                    continue   # UltraCam or WiiXLaunch, which the join takes out
                 code.append(e.name)
             elif e.is_file() and n.endswith(('.ips', '.pchtxt')):
                 patches.append(e)
@@ -219,7 +224,7 @@ def recognise(root, install, game_version):
     """(verdict, reasons): 'ok', 'untested' or 'refused' for one mod root (a folder or a .tkcl file)."""
     root = Path(root)
     names = [root.name.lower()]
-    if root.is_dir():
+    if root.is_dir() and not romfslite.parts_root(root):   # TKMM adds UltraCam to that export; the join takes it out
         names += [p.relative_to(root).as_posix().lower() for p in root.rglob('*')]
     for key, why in BAD.items():
         if any(key in n for n in names):
@@ -455,7 +460,7 @@ def find_roots(base):
             roots.append(d)          # one mod with options: its option folders are not mods of their own
             dirnames[:] = []
             continue
-        if any(find_part(d, n) for n in ROMFS_NAMES + ('exefs', 'cheats')) or \
+        if any(find_part(d, n) for n in ROMFS_NAMES + romfslite.PARTS_NAMES + ('exefs', 'cheats')) or \
                 (d / 'atmosphere' / 'exefs_patches').is_dir():
             if d.name.lower() not in ROMFS_NAMES + ('exefs', 'cheats'):
                 roots.append(d)
@@ -644,7 +649,8 @@ def options(install, name):
     stored = _mod_options(install).get(name)
     chosen = effective(groups, stored)
     return {'name': name, 'title': mod.get('name') or name, 'version': mod.get('version') or '',
-            'groups': groups, 'custom': stored is not None, 'chosen': chosen}
+            'groups': groups, 'custom': stored is not None, 'chosen': chosen,
+            'rebuild': (_mods_keys(install).get('mods_rebuild') or '').lower() != 'off'}
 
 
 def effective(groups, stored):
@@ -667,7 +673,8 @@ def effective(groups, stored):
 
 def set_options(install, name, chosen):
     """Store the chosen options of one archive in mods_options; chosen None restores the author's defaults. Refuses
-    ids the archive does not have, two in a single-choice group and none in a required group."""
+    ids the archive does not have, two in a single-choice group and none in a required group. Works while the game
+    runs: it reads the key only at its start."""
     info = options(install, name)
     if any(ch in name for ch in '|=,\r\n'):
         raise Refused(f'{name} contains a separator of mods_options. Rename it first')
@@ -690,16 +697,40 @@ def set_options(install, name, chosen):
         stored[name] = [i for i in dict.fromkeys(chosen)]
     have = set(_entries(mods_dir(install)))
     value = '|'.join(f'{n}={",".join(ids)}' for n, ids in stored.items() if n in have)
-    path = ini_path(install)
-    try:
-        text = path.read_text(encoding='utf-8')
-    except FileNotFoundError:
-        text = ''
-    text = ini.set_key(text, 'mods_options', value, section='mods')
-    tmp = path.with_name(path.name + '.companion-tmp')
-    tmp.write_text(text, encoding='utf-8', newline='')
-    os.replace(tmp, path)
+    _store_shared(install, 'mods_options', value)
+    # The game does not start the same rebuild twice after a failed or cancelled one (runtime/cheats.c
+    # rebuild_if_needed). Saving options asks for the merge, so let the next start try it.
+    (Path(install) / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
     return options(install, name)
+
+
+def _store_shared(install, key, value, tries=5, settle=0.1):
+    """Write one [mods] key while the game may be running. The game writes only the keys changed in its own menu, each
+    time into the file as it is then (runtime/cfg.c cfg_save_to), so both can write it. Only two writes at the same
+    moment could undo each other: start again when the file changed before ours, and look again after it."""
+    path = ini_path(install)
+    tmp = path.with_name(path.name + '.companion-tmp')
+
+    def read():
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return b''
+    for _ in range(tries):
+        try:
+            before = read()
+            text = ini.set_key(before.decode('utf-8'), key, value, section='mods')
+            tmp.write_text(text, encoding='utf-8', newline='')
+            if read() != before:
+                continue
+            os.replace(tmp, path)
+            time.sleep(settle)
+            if (_mods_keys(install).get(key) or '') == value:
+                return
+        except PermissionError:   # Windows: the game has the file open at this moment
+            time.sleep(settle)
+    tmp.unlink(missing_ok=True)
+    raise Refused('totk.ini could not be written. Try again')
 
 
 def pack_installed(install, name):

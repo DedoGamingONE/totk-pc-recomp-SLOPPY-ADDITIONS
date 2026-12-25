@@ -11,8 +11,8 @@ and how to install it.
 | [TotK Companion](companion.md) | [Edit saves](companion.md#edit-a-save), [configure mods](companion.md#mod-options), explore temple floors and preview reports |
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Lock focus with F5 or [teleport to the free camera](settings-gallery.md#teleport-to-the-camera) with T |
 | [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
-| [Settings gallery](settings-gallery.md) | All 21 F1 pages on `main` and the [1.7.3 release gallery](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.7.3/docs/settings-gallery.md) |
-| [What's in 1.7.3](../README.md#whats-in-173) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [Settings gallery](settings-gallery.md) | All 21 F1 pages on `main` and the [1.8.0 release gallery](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.8.0/docs/settings-gallery.md) |
+| [What's in 1.8.0](../README.md#whats-in-180) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
 | [Menu themes](settings-gallery.md#menu-themes) and [backgrounds](settings-gallery.md#menu-backgrounds) | Pick a colour theme or your own colours and font, or a picture of your own with fit, brightness and blur |
@@ -47,6 +47,7 @@ What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.m
 |---|---|
 | [architecture.md](architecture.md) | How the Switch ARM64 program becomes a native x86-64 one: the pipeline and the upstream projects |
 | [building.md](building.md) | Toolchain, setup, the extract, lift and link steps, build variants and the checks |
+| [native-functions.md](native-functions.md) | Running our own C in place of a game function: the patch line, the switch, the check of both versions and its limits |
 | [maxwell.md](maxwell.md) | The Maxwell / NVN GPU behaviour the Vulkan renderer must match, and the TotK bugs other ports fixed |
 | [graphics-suite-devlog.md](graphics-suite-devlog.md) | How the fork's graphics suite was built: milestones, measurements, dated findings and open faults |
 | [cheats-native.md](cheats-native.md) | How the native cheat switches were found and reviewed, site by site |

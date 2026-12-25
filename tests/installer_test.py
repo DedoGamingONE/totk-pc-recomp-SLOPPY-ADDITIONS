@@ -1383,9 +1383,46 @@ class PluginsStaleTest(unittest.TestCase):
                               '(first main+0x3ad6eb8 87a00000 -> 823c0000)\n')
         self.assertEqual(self.planned(), ['lift', 'compile'])
 
+    def test_skipped_mod_code_runs_the_lift_and_the_compile(self):
+        steps.note_skipped(self.ctx, {'warn.plugins_skipped': 'x'}, crashed=False)
+        self.assertEqual(self.planned(), ['lift', 'compile'])
+        steps.note_skipped(self.ctx, {'warn.plugins_skipped': 'x'}, crashed=False)   # again the same: accepted
+        self.assertEqual(self.planned(), [])
+
     def test_empty_stale_file_keeps_the_build(self):
         self.stale.write_text('')
         self.assertEqual(self.planned(), [])
+
+
+class ToolLogTest(unittest.TestCase):
+    """steps.run_tool keeps a log per run of a tool, and those of the Setup run before."""
+
+    def test_logs(self):
+        with tempfile.TemporaryDirectory() as d:
+            tool = Path(d) / 'gen.py'
+            tool.write_text('import sys; print("said", sys.argv[1])')
+            logs = Path(d) / 'work' / 'logs'
+
+            def setup_run(*words):
+                ctx = SimpleNamespace(temp=Path(d) / 'work', layout=SimpleNamespace(python=sys.executable, root=Path(d)),
+                                      reporter=Reporter(out=io.StringIO()))
+                for word in words:
+                    self.assertEqual(steps.run_tool(ctx, 'lift', tool, [word])[0], 0)
+
+            def read(folder):
+                return {p.name: p.read_text().strip() for p in folder.glob('*.log')}
+            setup_run('a', 'b', 'c')
+            first = {'lift-gen.log': 'said a', 'lift-gen-2.log': 'said b', 'lift-gen-3.log': 'said c'}
+            self.assertEqual(read(logs), first)
+            (logs / 'lift-gen_other.log').write_text('kept')
+            setup_run('d')
+            self.assertEqual(read(logs), {'lift-gen.log': 'said d', 'lift-gen_other.log': 'kept'})
+            self.assertEqual(read(logs / 'previous'), first)
+            setup_run('e')
+            self.assertEqual(read(logs / 'previous'), {'lift-gen.log': 'said d'})
+
+    def test_processor_name(self):
+        self.assertNotIn(steps.processor_name(), ('', 'unknown'))
 
 
 class LiftRunTest(unittest.TestCase):
@@ -1527,10 +1564,115 @@ class LiftRunTest(unittest.TestCase):
         self.assertIn('unsupported', steps.plugins_status(self.ctx).read_text())
         self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
 
+    def plugin_crash(self, failures):
+        self.plugin_setup('plugin')
+        run = steps.run_tool
+        attempts = []
+
+        def crash(ctx, step, script, args, *rest):
+            if script.name == 'build_game.py':
+                attempts.append((step, args))
+                if len(attempts) <= failures:
+                    log = ctx.temp / f'{step}-build_game.log'
+                    log.write_text('build_game: 9 generated files in 1 modules (main), 9 jobs\nclang-23: error: clang frontend command failed due to signal (use -v to see invocation)\n')
+                    return 1, log
+            return run(ctx, step, script, args, *rest)
+
+        with mock.patch.object(steps, 'run_tool', crash):
+            steps.Lift().run(self.ctx)
+        return attempts
+
+    def test_plugin_compile_recovers_from_one_clang_crash(self):
+        attempts = self.plugin_crash(1)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(list(attempts[1][1]), [*attempts[0][1], '--jobs', 4])   # half the first try's
+        self.assertIn('warn.unsteady_build', self.ctx.reporter.out.getvalue())
+        self.assertIn('--plugins', self.calls[-2][1])
+        self.assertTrue(steps.plugins_status(self.ctx).is_file())
+        self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
+    def test_repeated_clang_crash_still_skips_plugins(self):
+        self.assertEqual(len(self.plugin_crash(3)), 2)
+        self.assertNotIn('--plugins', self.calls[-2][1])
+        self.assertIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
+    def skipped(self):
+        return json.loads(steps.skipped_file(self.ctx).read_text(encoding='utf-8'))
+
+    def test_skipped_plugins_are_tried_again_until_the_failure_repeats(self):
+        self.plugin_setup('plugin')
+        self.fail = {'build_game.py'}
+        steps.Lift().run(self.ctx)
+        self.assertTrue(steps.code_skipped(self.ctx))
+        steps.Lift().run(self.ctx)   # the next Setup run fails the same way: the mod cannot be built
+        self.assertFalse(steps.code_skipped(self.ctx))
+        self.ctx.keys['lift'] = 'other mods'
+        steps.Lift().run(self.ctx)
+        self.assertTrue(steps.code_skipped(self.ctx))
+        self.fail = set()
+        steps.Lift().run(self.ctx)
+        self.assertFalse(steps.skipped_file(self.ctx).exists())
+
+    def test_plugins_skipped_after_a_crash_are_always_tried_again(self):
+        self.plugin_crash(99)
+        self.assertTrue(steps.code_skipped(self.ctx))
+        before = self.skipped()
+        steps.note_skipped(self.ctx, before['reasons'], crashed=True)
+        self.assertEqual(self.skipped(), before)
+
+    def test_random_lift_failure_keeps_the_mods_code(self):
+        self.plugin_setup('plugin')
+        run, failed = steps.run_tool, []
+
+        def once(ctx, step, script, args, *rest):
+            if script.name == 'gen.py' and not failed:
+                failed.append(1)
+                log = ctx.temp / 'first.log'
+                log.write_text("TypeError: 'int' object is not an iterator\n")
+                return 1, log
+            return run(ctx, step, script, args, *rest)
+
+        with mock.patch.object(steps, 'run_tool', once):
+            steps.Lift().run(self.ctx)
+        out = self.ctx.reporter.out.getvalue()
+        self.assertIn('--plugins', self.calls[-2][1])
+        self.assertNotIn('skipped', out)
+        self.assertIn('warn.unsteady_build', out)
+        self.assertIn('first.log', out)
+        self.assertFalse(steps.skipped_file(self.ctx).exists())
+
+    def test_worker_crash_the_lift_recovered_from_warns(self):
+        run = steps.run_tool
+
+        def recovered(ctx, step, script, args, *rest):
+            code, log = run(ctx, step, script, args, *rest)
+            if script.name == 'gen.py':
+                log.write_text('emit: recovered from 1 failure that did not repeat\n')
+            return code, log
+
+        with mock.patch.object(steps, 'run_tool', recovered):
+            steps.Lift().run(self.ctx)
+        self.assertEqual(self.ctx.reporter.out.getvalue().count('warn.unsteady_build'), 1)
+
+    def test_lift_that_keeps_crashing_names_the_pc_and_no_mod(self):
+        run = steps.run_tool
+
+        def crash(ctx, step, script, args, *rest):
+            if script.name == 'gen.py':
+                log = ctx.temp / 'gen.log'
+                log.write_text('emit: gave up: worker processes keep crashing\n')
+                return 1, log
+            return run(ctx, step, script, args, *rest)
+
+        with mock.patch.object(steps, 'run_tool', crash), self.assertRaises(steps.InstallError) as e:
+            steps.Lift().run(self.ctx)
+        self.assertEqual(e.exception.id, 'lift.crashed')
+
     def test_failed_plugin_build_warns(self):
         self.plugin_setup('plugin')
         self.fail = {'build_game.py'}
         steps.Lift().run(self.ctx)
+        self.assertEqual([n for n, _ in self.calls].count('build_game.py'), 1)
         self.assertNotIn('--plugins', self.calls[-2][1])
         self.assertFalse(steps.plugins_status(self.ctx).is_file())
         self.assertIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
@@ -1548,6 +1690,39 @@ class LiftRunTest(unittest.TestCase):
         # exefs_plugins.py still receives the plain patches-exefs.txt, not the stale plugin block
         self.assertEqual(exefs[exefs.index('--patches') + 1], str(self.ctx.temp / 'patches-exefs.txt'))
         self.assertNotIn('--pre-init-plugins', last)
+
+    def test_plugin_stage_keeps_calls_to_post_init_stubs(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'site mod_1 main 1000 d503201f @call:plugin0+58040 d503201f\n',
+            encoding='utf-8')
+        steps.Lift().run(self.ctx)
+        self.assertIn('--pre-init-plugins', self.calls[1][1])
+        self.assertIn('@call:plugin0+58040', (self.ctx.temp / 'patches-service.txt').read_text(encoding='utf-8'))
+        self.assertEqual(self.calls[3][0], 'exefs_plugins.py')
+        self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
+
+    def test_plugin_stage_retries_failed_cached_link_once(self):
+        self.plugin_setup('plugin')
+        (self.ctx.temp / 'patches-plugins.txt').write_text(
+            'old base\n' + steps.PLUGIN_MARKER + 'entry main 1000\n', encoding='utf-8')
+        original = steps.run_tool
+        attempts = []
+
+        def fail_first_link(ctx, step, script, args, parse=None, cwd=None):
+            if Path(script).name == 'build_game.py':
+                attempts.append(1)
+                if len(attempts) == 1:
+                    return 1, ctx.temp / 'link.log'
+            return original(ctx, step, script, args, parse, cwd)
+
+        with mock.patch.object(steps, 'run_tool', fail_first_link):
+            steps.Lift().run(self.ctx)
+        self.assertEqual(len(attempts), 2)
+        self.assertIn('--pre-init-plugins', self.calls[1][1])
+        self.assertNotIn('--pre-init-plugins', self.calls[2][1])
+        self.assertEqual(self.calls[4][0], 'exefs_plugins.py')
+        self.assertNotIn('warn.plugins_skipped', self.ctx.reporter.out.getvalue())
 
     def test_plugin_stage_falls_back_when_stale_plugin_block_fails_gen(self):
         self.plugin_setup('plugin')
@@ -1590,6 +1765,7 @@ class LiftRunTest(unittest.TestCase):
         pfile.write_text(text, encoding='utf-8')
         tbl = rpatches.load(pfile, mods)
         tbl.for_pre_init_plugins({'plugin0'})
+        self.assertEqual(tbl.calls_into({'plugin0'}), {'plugin0': {0xc000}})
         self.assertEqual(tbl.plugins, {})
         self.assertEqual(tbl.origs_for('main', 0x7000000000), {0x7000000100})
         self.assertEqual(tbl.orig_entries('plugin0', dict((m, b) for m, b, _ in mods)), {})
@@ -1673,6 +1849,29 @@ class CompileLockedTest(unittest.TestCase):
             steps.Compile().run(self.ctx)
         self.assertEqual(e.exception.id, 'compile.failed')
 
+    CRASH = ('build_game: 421 generated files in 3 modules (main, subsdk0, sdk), 19 jobs\n'
+             'clang-23: error: clang frontend command failed due to signal (use -v to see invocation)\n')
+
+    def test_crashed_compiler_runs_once_more_with_half_the_jobs(self):
+        self.log_text, runs, run = self.CRASH, [], self.run_tool
+
+        def record(ctx, step, script, args, parse=None, cwd=None):
+            runs.append([str(a) for a in args])
+            return run(ctx, step, script, args, parse, cwd)
+        steps.run_tool = record
+        with self.assertRaises(steps.InstallError) as e:
+            steps.Compile().run(self.ctx)
+        self.assertEqual(e.exception.id, 'compile.crashed')
+        self.assertEqual(runs[1:], [runs[0] + ['--jobs', '9']])
+
+    def test_crash_signs(self):
+        log = Path(self.ctx.temp) / 'c.log'
+        nt = steps.os.name == 'nt'
+        for line, crashed in ((f'FAILED: [code={3221225477 if nt else 139}] obj/main_0001.o', True),
+                              ('FAILED: [code=1] obj/main_0001.o', False), ('ld.lld: error: undefined symbol: f_1', False)):
+            log.write_text(line + '\n', encoding='utf-8')
+            self.assertEqual(steps.compiler_crashed(log), crashed, line)
+
     def test_copies_crash_symbols_when_present(self):
         def fake_ok(ctx, step, script, args, parse=None, cwd=None):
             b = ctx.temp / 'build'
@@ -1691,6 +1890,8 @@ class CompileLockedTest(unittest.TestCase):
     def test_message_in_every_language(self):
         for path in sorted((ROOT / 'installer' / 'text').glob('*.json')):
             text = json.loads(path.read_text(encoding='utf-8'))
+            for id in ('lift.crashed', 'compile.crashed', 'warn.unsteady_build'):
+                self.assertIn('L.log', text[id].format(log='L.log', folder='F', game_exe='totk.exe'), path.name)
             self.assertIn('compile.exe_locked', text, path.name)
             self.assertIn('{path}', text['compile.exe_locked'], path.name)
             self.assertIn('{log}', text['compile.exe_locked'], path.name)
@@ -2124,6 +2325,29 @@ class KitCancellationTest(unittest.TestCase):
         items.start()
         self.addCleanup(uses.stop)
         self.addCleanup(items.stop)
+
+    def test_interrupted_swap_restores_the_installed_kit_before_copying(self):
+        old = self.kit.with_name(layouts.KIT + '.old')
+        self.kit.rename(old)
+        with mock.patch.object(steps.shutil, 'copy2', side_effect=OSError('disk full')):
+            with self.assertRaises(steps.InstallError) as error:
+                steps.Kit().run(self.ctx)
+        self.assertEqual(error.exception.id, 'kit.copy_failed')
+        self.assertEqual((self.kit / 'old-only.txt').read_text(), 'installed tools')
+        self.assertFalse(old.exists())
+
+    def test_blocked_recovery_keeps_the_backup_for_the_next_run(self):
+        old = self.kit.with_name(layouts.KIT + '.old')
+        self.kit.rename(old)
+        with mock.patch.object(steps.os, 'replace', side_effect=PermissionError('kit in use')), \
+             mock.patch.object(steps, 'KIT_RETRY_SECONDS', 0):
+            with self.assertRaises(steps.InstallError) as error:
+                steps.Kit().run(self.ctx)
+        self.assertEqual(error.exception.id, 'kit.in_use')
+        self.assertEqual((old / 'old-only.txt').read_text(), 'installed tools')
+        steps.Kit().run(self.ctx)
+        self.assertEqual((self.kit / 'VERSION').read_text(), 'new release')
+        self.assertFalse(old.exists())
 
     def test_cancel_during_publication_restores_the_installed_kit(self):
         replace = os.replace
@@ -2748,9 +2972,53 @@ class FontsTest(unittest.TestCase):
             return code, log
         steps.run_tool = run
 
+    def test_the_coop_mod_keeps_the_other_mods_in_the_order(self):
+        mods = self.dest / 'mods'
+        (mods / steps.COOP_PEER_MOD / 'romfs').mkdir(parents=True)
+        (mods / 'Folder' / 'romfs').mkdir(parents=True)
+        (mods / 'ZGW.tkcl').write_bytes(b'archive')
+        ini = self.dest / 'totk.ini'
+        ini.write_text('fullscreen = 1\n', encoding='utf-8')
+        steps.CoopPeer._put_first(self.dest)
+        self.assertEqual(steps.merge.read_ini_mods(self.dest)[0], [steps.COOP_PEER_MOD, 'ZGW.tkcl', 'Folder'])
+        ini.write_text(f'mods_order = Folder|{steps.COOP_PEER_MOD}|ZGW.tkcl\n', encoding='utf-8')   # the player's own order
+        steps.CoopPeer._put_first(self.dest)
+        self.assertEqual(steps.merge.read_ini_mods(self.dest)[0], ['Folder', steps.COOP_PEER_MOD, 'ZGW.tkcl'])
+
+    def test_coop_peer_only_in_a_setup_for_testing_online(self):
+        step, tool = steps.CoopPeer(), Path(self.tmp.name) / 'tools' / 'coop' / 'build_mod.py'
+        step._tool = lambda ctx: tool
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        tool.write_text('', encoding='utf-8')
+        self.ctx.state, self.ctx.keys = {'version': '1.4.3'}, {'extract': ''}
+        self.assertEqual(step.key(self.ctx), 'off')
+        (tool.parent / step.ONLINE_MARK).write_text('', encoding='utf-8')
+        self.assertNotEqual(step.key(self.ctx), 'off')
+
+    def test_coop_peer_shows_the_tab_once(self):
+        ini = self.dest / 'totk.ini'
+        self.dest.mkdir(parents=True, exist_ok=True)
+        steps.CoopPeer._show_tab(self.dest)
+        self.assertRegex(ini.read_text(encoding='utf-8'), r'(?m)^online_tab = 1$')
+        ini.write_text('online_tab = 0\n', encoding='utf-8')   # the player's own choice
+        steps.CoopPeer._show_tab(self.dest)
+        self.assertEqual(ini.read_text(encoding='utf-8'), 'online_tab = 0\n')
+
+    def test_the_coop_mod_is_merged_when_it_changed(self):
+        mods = self.dest / 'mods'
+        (mods / steps.COOP_PEER_MOD / 'romfs').mkdir(parents=True)
+        with mock.patch.object(steps.MergeMods, 'run') as run:
+            steps.CoopPeer._merge_again(self.ctx)   # alone: nothing to share a file with
+            run.assert_not_called()
+            (mods / 'ZGW.tkcl').write_bytes(b'archive')
+            for current, calls in ((True, 0), (False, 1)):
+                with mock.patch.object(steps.MergeMods, 'current', return_value=current):
+                    steps.CoopPeer._merge_again(self.ctx)
+                self.assertEqual(run.call_count, calls)
+
     def test_all_steps_order(self):
         self.assertEqual([s.id for s in steps.all_steps()],
-                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'lift', 'compile',
+                         ['check', 'kit', 'fonts', 'extract', 'merge_mods', 'zgw_skin', 'coop_peer', 'ground_bands', 'lift', 'compile',
                           'romfs_patches', 'prepare_shaders', 'pc_prompts', 'shapes', 'color_looks', 'dlss', 'fsr',
                           'cleanup'])
 

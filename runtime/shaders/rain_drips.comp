@@ -1,0 +1,72 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Where rain drips from (runtime/vk_particles.c): each run looks at one random place of the picture, walks down the
+// screen to the lower edge of the surface there, and hangs a drop on it when there is open air under that edge: eaves,
+// branches, rock overhangs, a horse's belly. The place goes into a ring of drops in the world, which particles_vs.vert
+// lets swell, let go and fall; the oldest one makes room. The number of runs a frame follows the time that passed, so
+// it drips as much at every frame rate.
+#include "particles.glsl"
+layout(local_size_x = 16) in;
+layout(binding = 1) uniform sampler2D u_depth;
+layout(binding = 4) uniform sampler2D u_interior;
+struct Drip { vec4 at; };
+layout(binding = 5, std430) buffer Drips { uint head; float inside; uint pad[2]; Drip d[]; } drips;
+
+uvec3 pcg3(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return v;
+}
+float depth_at(vec2 p) { return lin_z(texelFetch(u_depth, ivec2(p), 0).x); }
+vec3 view_at(vec2 p, float z) {
+    vec2 ndc = p * u.size.zw * 2.0 - 1.0;
+    return vec3(ndc.x * z / u.proj.x, -ndc.y * z / u.proj.y, -z);
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x == 0u) {   // the interior's share of the picture, slowly, for the rain on the lens
+        float s = 0.0;
+        if (u.time.z > 0.5)
+            for (int i = 0; i < 16; i++) s += textureLod(u_interior, (vec2(i % 4, i / 4) + 0.5) / 4.0, 0.0).g / 16.0;
+        drips.inside = clamp(drips.inside + (s - drips.inside) * min(u.dcam.w * 1.2, 1.0), 0.0, 1.0);
+    }
+    if (pc.box.z > 0.5 || gl_GlobalInvocationID.x >= uint(pc.box.x)) return;   // the frame's share of runs
+    vec3 r = vec3(pcg3(uvec3(gl_GlobalInvocationID.x, uint(pc.par.w), 77u)) >> 8u) / 16777216.0;
+    vec2 p = floor(r.xy * (u.size.xy - 2.0)) + 1.5;
+    float z = depth_at(p);
+    if (z < 1.2 || z > 45.0) return;
+    vec3 down = -vec3(u.view[0].y, u.view[1].y, u.view[2].y);   // the world's down, view space
+    vec3 V = view_at(p, z), W = V + down * 0.1;
+    if (W.z > -0.2) return;
+    vec2 sd = vec2(u.proj.x * W.x, -u.proj.y * W.y) / -W.z - vec2(u.proj.x * V.x, -u.proj.y * V.y) / -V.z;
+    sd *= u.size.xy;
+    if (length(sd) < 0.5) return;   // straight up or down: no edge to see
+    sd = normalize(sd);
+    float step_px = max(1.0, u.size.y / 1080.0);
+    vec2 at = p;
+    bool found = false;
+    for (int i = 0; i < 48 && !found; i++) {
+        vec2 q = at + sd * step_px;
+        if (any(lessThan(q, vec2(1.0))) || any(greaterThan(q, u.size.xy - 1.0))) return;
+        float zq = depth_at(q);
+        if (zq - z > max(0.45, 0.04 * z)) found = true;
+        else if (z - zq > max(0.3, 0.03 * z)) return;   // something nearer below: no edge
+        else at = q, z = zq;
+    }
+    if (!found) return;
+    // open air for 60 cm below the edge
+    vec3 E = view_at(at, z);
+    for (int i = 1; i <= 4; i++) {
+        vec3 F = E + down * (0.15 * float(i));
+        vec2 f = (vec2(u.proj.x * F.x, -u.proj.y * F.y) / -F.z * 0.5 + 0.5) * u.size.xy;
+        if (any(lessThan(f, vec2(0.0))) || any(greaterThanEqual(f, u.size.xy))) return;
+        if (depth_at(f) < -F.z + 0.2) return;
+    }
+    if (u.time.z > 0.5 && pc.par.z > 0.5 && textureLod(u_interior, at * u.size.zw, 0.0).g > 0.3) return;
+    vec3 rel = vec3(dot(vec3(u.view[0].x, u.view[1].x, u.view[2].x), E), dot(vec3(u.view[0].y, u.view[1].y, u.view[2].y), E),
+                    dot(vec3(u.view[0].z, u.view[1].z, u.view[2].z), E));
+    uint n = atomicAdd(drips.head, 1u) % uint(pc.box.y);
+    drips.d[n].at = vec4(rel + u.cam.xyz, u.time.x);
+}

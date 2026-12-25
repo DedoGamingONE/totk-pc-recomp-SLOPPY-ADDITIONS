@@ -3,8 +3,8 @@
 // The software keyboard has every language; the menu has every game language except Portugal's Portuguese
 // (English, Russian, Brazilian Portuguese, Simplified Chinese, Traditional Chinese, German, French, Spanish, Italian,
 // Dutch, Japanese, Korean), and Vietnamese.
-// The twelve non-English arrays live in ui_text_langs.c, with the macros every array shares in
-// ui_text_langs.h.
+// The twelve non-English arrays live in ui_text_langs.c, ui_text_langs_es_it.c, ui_text_langs_cjk.c and
+// ui_text_langs_vi.c, with the macros every array shares in ui_text_langs.h.
 #include <ctype.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -43,6 +43,128 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TRANSLATION_RELOAD_DESC] = "Reads the lang folder again, so your changes show without a restart.",
     [UI_MENU_TRANSLATION_OPEN] = "Open translation folder",
     [UI_MENU_TRANSLATION_OPEN_DESC] = "Shows the lang folder next to the game in the file manager.",
+    // The settings menu (ui/menu_dock.inc)
+    [UI_MENU_DOCK_TAB_START] = "Start",
+    [UI_MENU_DOCK_PAGE_RAY_TRACING] = "Ray tracing",
+    [UI_MENU_DOCK_PAGE_SKY_AND_WEATHER] = "Sky and weather",
+    [UI_MENU_DOCK_PAGE_EFFECTS] = "Effects",
+    [UI_MENU_DOCK_PAGE_GEAR] = "Gear",
+    [UI_MENU_DOCK_PAGE_INVENTORY] = "Inventory",
+    [UI_MENU_DOCK_PAGE_HUD] = "HUD",
+    [UI_MENU_DOCK_PAGE_MOUSE] = "Mouse",
+    [UI_MENU_DOCK_PAGE_WHEELS_AND_MAP] = "Wheels and map",
+    [UI_MENU_DOCK_PAGE_LIVE_MAP] = "Live map",
+    [UI_MENU_DOCK_PAGE_MENU_LOOK] = "Menu look",
+    [UI_MENU_DOCK_GRP_PICTURE] = "Picture",
+    [UI_MENU_DOCK_GRP_ON_SCREEN_COUNTER] = "On-screen counter",
+    [UI_MENU_DOCK_GRP_BENCHMARK] = "Benchmark",
+    [UI_MENU_DOCK_GRP_UPSCALING] = "Upscaling",
+    [UI_MENU_DOCK_GRP_SMOOTH_EDGES] = "Smooth edges",
+    [UI_MENU_DOCK_GRP_DLSS_FIXES] = "DLSS fixes",
+    [UI_MENU_DOCK_GRP_DEPTH_AND_BOUNCE] = "Depth and bounce",
+    [UI_MENU_DOCK_GRP_REFLECTIONS] = "Reflections",
+    [UI_MENU_DOCK_GRP_RADIANT_ARMOR] = "Radiant armor",
+    [UI_MENU_DOCK_GRP_SUN] = "Sun",
+    [UI_MENU_DOCK_GRP_GLOW] = "Glow",
+    [UI_MENU_DOCK_GRP_LENS_AND_FILM] = "Lens and film",
+    [UI_MENU_DOCK_GRP_BASICS] = "Basics",
+    [UI_MENU_DOCK_GRP_YOUR_PRESETS] = "Your presets",
+    [UI_MENU_DOCK_GRP_COLOR_BALANCE] = "Color balance",
+    [UI_MENU_DOCK_GRP_ONE_COLOR_AT_A_TIME] = "One color at a time",
+    [UI_MENU_DOCK_GRP_AUTOMATIC_CORRECTION] = "Automatic correction",
+    [UI_MENU_DOCK_GRP_OUTPUT] = "Output",
+    [UI_MENU_DOCK_GRP_TRAVEL] = "Travel",
+    [UI_MENU_DOCK_GRP_MENUS] = "Menus",
+    [UI_MENU_DOCK_GRP_LESS_CLUTTER] = "Less clutter",
+    [UI_MENU_DOCK_GRP_ITEM_CAMERA] = "Item camera",
+    [UI_MENU_DOCK_GRP_CAMERA_POSITION_PER_ARMOR_PART] = "Camera position per armor part",
+    [UI_MENU_DOCK_GRP_ON_SCREEN] = "On screen",
+    [UI_MENU_DOCK_GRP_POPUPS] = "Popups",
+    [UI_MENU_DOCK_GRP_STICKS] = "Sticks",
+    [UI_MENU_DOCK_GRP_MOTION] = "Motion",
+    [UI_MENU_DOCK_GRP_RUMBLE] = "Rumble",
+    [UI_MENU_DOCK_GRP_POINTER] = "Pointer",
+    [UI_MENU_DOCK_GRP_ULTRAHAND] = "Ultrahand",
+    [UI_MENU_DOCK_GRP_WEAPON_AND_QUICK_MENUS] = "Weapon and quick menus",
+    [UI_MENU_DOCK_GRP_MAP] = "Map",
+    [UI_MENU_DOCK_GRP_LENS] = "Lens",
+    [UI_MENU_DOCK_GRP_FLYING] = "Flying",
+    [UI_MENU_DOCK_GRP_FOLLOW_LINK] = "Follow Link",
+    [UI_MENU_DOCK_GRP_SLOW_MOTION] = "Slow motion",
+    [UI_MENU_DOCK_GRP_BUILT_IN_FIXES] = "Built-in fixes",
+    [UI_MENU_DOCK_GRP_DEVICE] = "Device",
+    [UI_MENU_DOCK_GRP_TURN_OFF_A_SOUND] = "Turn off a sound",
+    [UI_MENU_DOCK_GRP_BACKGROUND_PICTURE] = "Background picture",
+    [UI_MENU_DOCK_GRP_YOUR_OWN_COLORS] = "Your own colors",
+    [UI_MENU_DOCK_ROW_V_SYNC] = "V-Sync",
+    [UI_MENU_DOCK_ROW_UPSCALER] = "Upscaler",
+    [UI_MENU_DOCK_ROW_RENDER_SCALE] = "Render scale",
+    [UI_MENU_DOCK_ROW_LESS_SMEAR_ON_CHARACTERS] = "Less smear on characters",
+    [UI_MENU_DOCK_ROW_SMAA] = "SMAA",
+    [UI_MENU_DOCK_ROW_MSAA] = "MSAA",
+    [UI_MENU_DOCK_ROW_MSAA_SHADING] = "MSAA shading",
+    [UI_MENU_DOCK_ROW_GAME_S_OWN_FXAA] = "Game's own (FXAA)",
+    [UI_MENU_DOCK_ROW_DOWNSCALE_FILTER] = "Downscale filter",
+    [UI_MENU_DOCK_ROW_SHADOW_DISTANCE] = "Shadow distance",
+    [UI_MENU_DOCK_ROW_STRENGTH] = "Strength",
+    [UI_MENU_DOCK_ROW_REACH] = "Reach",
+    [UI_MENU_DOCK_ROW_RAY_TRACING_LEVEL] = "Ray tracing level",
+    [UI_MENU_DOCK_ROW_EXTRA_BLOOM] = "Extra bloom",
+    [UI_MENU_DOCK_ROW_THRESHOLD] = "Threshold",
+    [UI_MENU_DOCK_ROW_WIDTH] = "Width",
+    [UI_MENU_DOCK_ROW_COMPARE_WITH_THE_GAME_S_COLORS] = "Compare with the game's colors",
+    [UI_MENU_DOCK_ROW_EXPOSURE] = "Exposure",
+    [UI_MENU_DOCK_ROW_TEMPERATURE] = "Temperature",
+    [UI_MENU_DOCK_ROW_SHADOW_COLOR] = "Shadow color",
+    [UI_MENU_DOCK_ROW_HIGHLIGHT_COLOR] = "Highlight color",
+    [UI_MENU_DOCK_ROW_WALKING_SPEED] = "Walking speed",
+    [UI_MENU_DOCK_ROW_UNLIMITED_ULTRAHAND_PARTS] = "Unlimited Ultrahand parts",
+    [UI_MENU_DOCK_ROW_BIGGER_DREAM_HOME] = "Bigger dream home",
+    [UI_MENU_DOCK_ROW_LIGHTBAR_COLOR] = "Lightbar color",
+    [UI_MENU_DOCK_ROW_ROLL] = "Roll",
+    [UI_MENU_DOCK_ROW_MINIMAP] = "Minimap",
+    [UI_MENU_DOCK_ROW_TEMPERATURE_GAUGE] = "Temperature gauge",
+    [UI_MENU_DOCK_ROW_NOISE_METER] = "Noise meter",
+    [UI_MENU_DOCK_ROW_SENSOR] = "Sensor",
+    [UI_MENU_DOCK_ROW_GEAR_ICONS] = "Gear icons",
+    [UI_MENU_DOCK_ROW_POWER_ICON] = "Power icon",
+    [UI_MENU_DOCK_ROW_POES] = "Poes",
+    [UI_MENU_DOCK_ROW_PICKED_UP_ITEMS] = "Picked up items",
+    [UI_MENU_DOCK_ROW_ITEM_COUNTER] = "Item counter",
+    [UI_MENU_DOCK_ROW_SPARKLE_ON_ITEMS] = "Sparkle on items",
+    [UI_MENU_DOCK_ROW_QUEST_HINT_IN_SPEECH_BUBBLES] = "Quest hint in speech bubbles",
+    [UI_MENU_DOCK_HIDE] = "Hide",
+    [UI_MENU_DOCK_1_SETTING] = "1 setting",
+    [UI_MENU_DOCK_D_SETTINGS] = "%d settings",
+    [UI_MENU_DOCK_CHANGED] = ", %d changed",
+    [UI_MENU_DOCK_COMMON_SETTINGS] = "Common settings",
+    [UI_MENU_DOCK_CHANGED_BY_YOU] = "Changed by you",
+    [UI_MENU_DOCK_QUIT_DESC] = "Closes the game. Anything since your last save is lost.",
+    [UI_MENU_DOCK_QUIT_THE_GAME] = "Quit the game",
+    [UI_MENU_DOCK_RESTART_DESC] = "Closes the game and starts it again. Anything since your last save is lost.",
+    [UI_MENU_DOCK_RESTART_THE_GAME] = "Restart the game",
+    [UI_MENU_DOCK_HINT_TYPE] = "type a value",
+    [UI_MENU_DOCK_PAGE_RESET] = "Set this page back to default",
+    [UI_MENU_DOCK_PAGE_RESET_DESC] = "Sets what you changed on this page back to its default. The other pages stay as they are.",
+    [UI_MENU_DOCK_PAGE_RESET_CONFIRM] = "Settings changed on this page: %d. Set them back to default?",
+    [UI_MENU_MOUSE_AIM] = "Mouse speed with the bow drawn",
+    [UI_MENU_MOUSE_AIM_DESC] = "How fast the mouse turns the camera while you aim the bow, next to its normal speed. Lower is steadier.",
+    [UI_MENU_HWRT_DIST] = "Ray-traced shadow distance",
+    [UI_MENU_HWRT_DIST_DESC] = "How far a shadow ray looks for something that blocks the sun. Higher catches the shadows of tall and "
+        "distant things and costs more.",
+    [UI_MENU_DOCK_HIDDEN] = "Hidden",
+    [UI_MENU_DOCK_MORE] = "More",
+    [UI_MENU_DOCK_LESS] = "Less",
+    [UI_MENU_DOCK_SET_BACK] = "Set back",
+    [UI_MENU_DOCK_DEFAULT_S] = "Default: %s",
+    [UI_MENU_DOCK_NEEDS_A_RESTART] = "Needs a restart",
+    [UI_MENU_DOCK_HINT_PAGE] = "page",
+    [UI_MENU_DOCK_HINT_MORE] = "more",
+    [UI_MENU_DOCK_HOLD_S] = "hold %s",
+    [UI_MENU_DOCK_SEE_THE_GAME] = "see the game",
+    [UI_MENU_DOCK_BACK_TO_THE_GAME] = "Back to the game",
+    [UI_MENU_DOCK_1_CHANGE_NEEDS_A_RESTART] = "1 change needs a restart",
+    [UI_MENU_DOCK_D_CHANGES_NEED_A_RESTART] = "%d changes need a restart",
     [UI_MENU_TAB_SCREEN] = "Screen", [UI_MENU_TAB_COLOR] = "Color", [UI_MENU_TAB_CAMERA] = "Camera",
     [UI_MENU_GROUP_GRAPHICS] = "Graphics", [UI_MENU_GROUP_CAMERA] = "Camera", [UI_MENU_GROUP_SYSTEM] = "System", [UI_MENU_GROUP_EXTRAS] = "Extras",
     [UI_MENU_TAB_LIGHTING] = "Lighting", [UI_MENU_TAB_MATERIALS] = "Materials", [UI_MENU_TAB_AA] = "Anti-aliasing", [UI_MENU_TAB_FREECAM] = "Free camera", [UI_MENU_TAB_GENERAL] = "General",
@@ -204,7 +326,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHOT_SIZE] = "Photo size",
     [UI_MENU_SHOT_SIZE_DESC] =
         "Window saves what the screen shows. Game resolution saves the picture before it is fitted to the "
-        "window: with a game resolution above your screen (Display tab) the photo is larger than the screen. The "
+        "window: with a game resolution above your screen (Graphics, Screen) the photo is larger than the screen. The "
         "port's overlays are never on it.",
     [UI_MENU_SHOT_SIZE_WINDOW] = "Window",
     [UI_MENU_SHOT_SIZE_GAME] = "Game resolution",
@@ -223,8 +345,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "camera and put Link in place.",
     [UI_MENU_SHOT_CLEAN] = "Clean photos",
     [UI_MENU_SHOT_CLEAN_DESC] =
-        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. The game's HUD "
-        "is the row below.",
+        "Leaves the port's own overlays (the FPS counter, messages, the mods list) out of photos. Inventory+ screens "
+        "stay in. The game's HUD is the row below.",
     [UI_MENU_SHOT_HIDE_HUD] = "Hide HUD for the photo",
     [UI_MENU_SHOT_HIDE_HUD_DESC] =
         "Hides hearts, the map and other HUD for the moment a photo is taken, so a screenshot in normal play is "
@@ -244,6 +366,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CAM_LOOK_AT] = "Keep aiming at Link",
     [UI_MENU_CAM_LOOK_AT_DESC] =
         "The free camera turns by itself so Link stays in the middle of the picture, wherever you fly or he goes.",
+    [UI_MENU_CAM_PLAYER_LOOK] = "Look at the camera",
+    [UI_MENU_CAM_PLAYER_LOOK_DESC] =
+        "The player looks at the free camera: with the eyes, or by turning the head as well, and looks ahead again "
+        "when the camera goes behind. The eyes move on characters with movable eyes, such as ZGW's Zelda; Link's own "
+        "eyes are painted on and stay as they are.",
+    [UI_MENU_CAM_PLAYER_LOOK_EYES] = "Eyes",
+    [UI_MENU_CAM_PLAYER_LOOK_HEAD] = "Head and eyes",
     [UI_MENU_CAM_LEVEL] = "Level flight",
     [UI_MENU_CAM_LEVEL_DESC] =
         "Forward and back keep the camera's height even when it looks up or down. The triggers still raise and "
@@ -325,7 +454,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_AUTO] = "Center Auto-Focus", [UI_MENU_DOF_MANUAL] = "Manual Distance",
     [UI_MENU_DOF_DIST] = "Focus distance", [UI_MENU_DOF_DIST_DESC] = "Distance to the sharp focal plane in meters (used in Manual focus mode). Type a value and press Enter to set it exactly.",
     [UI_MENU_DOF_MEASURE] = "Measure focus distance",
-    [UI_MENU_DOF_MEASURE_DESC] = "Measures the distance from the camera to whatever is in the center of the frame, sets Focus distance to it and switches Focus mode to Manual, so the focus stays locked there while you move the camera. Depth of Field must be showing (with the free camera on, or set to Always). The Lock focus key (F5 by default, Keybinds tab) does the same without opening the menu.",
+    [UI_MENU_DOF_MEASURE_DESC] = "Measures the distance from the camera to whatever is in the center of the frame, sets Focus distance to it and switches Focus mode to Manual, so the focus stays locked there while you move the camera. Depth of Field must be showing (with the free camera on, or set to Always). The Lock focus key (F5 by default, Controls, Keybinds) does the same without opening the menu.",
     [UI_MENU_DOF_MEASURE_KEY] = "Lock focus key",
     [UI_MENU_DOF_MEASURE_KEY_DESC] = "A key or mouse button that measures the distance to the center of the frame and "
         "locks the Depth of Field focus there (Manual focus), as Measure focus distance on the Free camera tab does. "
@@ -357,7 +486,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                           "stay sharp. High and Ultra also find diagonal edges. Applies at once.",
     [UI_MENU_MSAA] = "Hardware MSAA",
     [UI_MENU_MSAA_DESC] = "Hardware multisample anti-aliasing (2x, 4x, 8x): draws the 3D scene with several samples a "
-                          "pixel, for clean geometry edges. The most expensive option on this tab (see the row at the "
+                          "pixel, for clean geometry edges. The most expensive option on this page (see the row at the "
                           "top). Works at native resolution or with supersampling, not while DLSS or FSR upscales. "
                           "Applies at once.",
     [UI_MENU_MSAA_BLOCKED] = "Off while DLSS or FSR upscales the 3D scene: they need it drawn with one sample a pixel.",
@@ -385,6 +514,60 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "Applies at once.",
     [UI_MENU_SSGI_BOUNCE] = "SSGI bounce intensity",
     [UI_MENU_SSGI_BOUNCE_DESC] = "How much bounced, colored light brightens shaded rock, walls and characters.",
+    [UI_MENU_GRP_VFOG] = "Volumetric fog",
+    [UI_MENU_GRP_SKYCOLOR] = "Sky color",
+    [UI_MENU_GRP_ENVCOLOR] = "Environment color",
+    [UI_MENU_VFOG] = "Volumetric fog",
+    [UI_MENU_VFOG_DESC] = "Fog that lies over the ground and that light shines into: the sun stands in it in shafts "
+                          "and lamps, fires and placed lights glow. The Fog setting is the game's own haze, which stays. 0 turns it "
+                          "off.",
+    [UI_MENU_VFOG_HEIGHT] = "Fog height",
+    [UI_MENU_VFOG_HEIGHT_DESC] = "How far up the fog reaches above the ground the character stands on, in meters. "
+                                 "Low values keep it at knee height; high values fill the valley.",
+    [UI_MENU_VFOG_START] = "Clear distance",
+    [UI_MENU_VFOG_START_DESC] = "How far from the camera the fog begins, in meters. 0 starts it right in front of "
+                                "you.",
+    [UI_MENU_VFOG_SUN] = "Sunlight in the fog",
+    [UI_MENU_VFOG_SUN_DESC] = "How strongly the sun and moon light the fog. Higher makes the shafts stand out; 0 "
+                              "leaves only the light of the sky.",
+    [UI_MENU_VFOG_LAMPS] = "Lamps in the fog",
+    [UI_MENU_VFOG_LAMPS_DESC] = "How strongly the game's own torches, lanterns and fires glow in the fog. The nearest "
+                                "ones do; 0 turns their glow off.",
+    [UI_MENU_VFOG_TINT] = "Fog tint",
+    [UI_MENU_VFOG_TINT_DESC] = "How strongly the fog takes the color below. 0 keeps the color of the light around "
+                               "it.",
+    [UI_MENU_VFOG_HUE] = "Fog tint: hue",
+    [UI_MENU_VFOG_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, "
+                              "180 cyan, 240 blue, 300 magenta.",
+    [UI_MENU_CLOUD_SHADOWS] = "Cloud shadows",
+    [UI_MENU_CLOUD_SHADOWS_DESC] = "Shadows of drifting clouds on the land. The game shows them only in clear weather; 0 leaves that as "
+                                   "it is. Up to 100 they also show under a cloudy sky; above 100 they are darker and wider "
+                                   "in every weather.",
+    [UI_MENU_SKY_BRIGHT] = "Sky brightness",
+    [UI_MENU_SKY_BRIGHT_DESC] = "How bright the sky and the haze over far land are. The shade on the land follows "
+                                "it a little, because the sky lights it. 100 is the game's own.",
+    [UI_MENU_SKY_SAT] = "Sky saturation",
+    [UI_MENU_SKY_SAT_DESC] = "How strong the colors of the sky and the haze are: 0 makes them gray, 100 is the "
+                             "game's own.",
+    [UI_MENU_SKY_TINT] = "Sky tint",
+    [UI_MENU_SKY_TINT_DESC] = "How strongly the sky and the haze take the color below. 0 keeps the game's colors; "
+                              "100 makes the whole sky that color.",
+    [UI_MENU_SKY_HUE] = "Sky tint: hue",
+    [UI_MENU_SKY_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
+    [UI_MENU_ENV_BRIGHT] = "Environment brightness",
+    [UI_MENU_ENV_BRIGHT_DESC] = "How bright sunlight, moonlight and the light in the shade are on the land and "
+                                "everything on it. Lamps, fires and glowing things stay as they are. 100 is the "
+                                "game's own.",
+    [UI_MENU_ENV_SAT] = "Environment saturation",
+    [UI_MENU_ENV_SAT_DESC] = "How strong the color of that light is: 0 makes it white, 100 is the game's own, more "
+                             "deepens sunsets and blue shade.",
+    [UI_MENU_ENV_TINT] = "Environment tint",
+    [UI_MENU_ENV_TINT_DESC] = "How strongly that light takes the color below. 0 keeps the game's colors; 100 lights "
+                              "the whole land in that color.",
+    [UI_MENU_ENV_HUE] = "Environment tint: hue",
+    [UI_MENU_ENV_HUE_DESC] = "The color of the tint as a place on the color wheel: 0 red, 60 yellow, 120 green, 180 "
+                             "cyan, 240 blue, 300 magenta.",
     [UI_MENU_HWRT] = "Hardware ray tracing (experimental)",
     [UI_MENU_HWRT_DESC] = "Experimental, off by default. Uses the GPU's ray tracing for ambient occlusion, sun shadows or both; "
                           "unlike the screen-space effects these also see objects off screen, and the shadows get "
@@ -413,6 +596,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GI_DESC] = "Light that sunlit ground and walls pass on to what is near them, gathered by light probes "
                            "around the camera. 100 % is the physical amount, which is subtle outdoors; higher values "
                            "exaggerate it. 0 % turns it off. Applies at once.",
+    [UI_MENU_RT_CHARS] = "Detailed character shadows",
+    [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
+                              "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
+                              "Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
@@ -666,7 +853,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FPS_LIMIT] = "Frame rate limit",
     [UI_MENU_FPS_LIMIT_DESC] = "The most frames per second the game draws: one of the usual rates or the monitor's "
                                "rate. Exact frame rate below takes any rate from 30 to 240. Above 60 is experimental "
-                               "and needs Game speed follows the clock (Mods tab, on by default).",
+                               "and needs Game speed follows the clock (Mods, Built-in fixes; on by default).",
     [UI_MENU_FPS_30] = "30 FPS", [UI_MENU_FPS_40] = "40 FPS", [UI_MENU_FPS_45] = "45 FPS",
     [UI_MENU_FPS_60] = "60 FPS",
     [UI_MENU_FPS_72] = "72 FPS",
@@ -681,7 +868,106 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                "number with the number keys and press Enter; Esc cancels. Left and right change it by "
                                "one. It sets the same limit as Frame rate limit above, which then shows it as Custom.",
     // under a number being typed in (option_rows.cpp opt_number_entry)
+    [UI_MENU_MATL_CEL_WARNING] = "Cel shading is currently on. Turn off Cel shading above to see PBR "
+                                 "materials.",
+    [UI_MENU_MATL_GRP_PREVIEW] = "Preview",
+    [UI_MENU_MATL_DEBUG] = "Material colour debug view",
+    [UI_MENU_MATL_DEBUG_DESC] = "Colours every mapped outfit and skin surface by its assigned material kind in 3D "
+                                "so you can verify which parts use Cloth, Leather, Metal, Silk, Latex, Gem, Glass, "
+                                "and so on.",
+    [UI_MENU_MATL_GRP_MATERIAL] = "Material",
+    [UI_MENU_MATL_KIND] = "Edit material",
+    [UI_MENU_MATL_KIND_DESC] = "Pick a material kind to tune live. Left and right step through materials; click or "
+                               "press A to open the full list.",
+    [UI_MENU_MATL_MODIFIED] = "modified",
+    [UI_MENU_MATL_PROPERTIES] = "%s properties",
+    [UI_MENU_MATL_ROUGH] = "Roughness",
+    [UI_MENU_MATL_HAIR_ROUGH_DESC] = "Overall matte-to-glossy surface spread of character hair. Higher is softer "
+                                     "and more matte.",
+    [UI_MENU_MATL_HAIR_STRAND] = "Coloured strand shine",
+    [UI_MENU_MATL_HAIR_STRAND_DESC] = "Strength of the hair-coloured anisotropic strand highlight band from the "
+                                      "sun and sky. 0 turns off strand highlights completely.",
+    [UI_MENU_MATL_HAIR_WHITE] = "White highlight",
+    [UI_MENU_MATL_HAIR_WHITE_DESC] = "Strength of the narrow white primary specular streak across the hair "
+                                     "strands. Keep low or 0 for matte hair.",
+    [UI_MENU_MATL_SHEEN] = "Grazing sheen",
+    [UI_MENU_MATL_HAIR_SHEEN_DESC] = "Soft coloured reflection along grazing angles and on the crown. Lower "
+                                     "removes plastic sheen on top of the head.",
+    [UI_MENU_MATL_HAIR_BACKLIT] = "Backlit scatter",
+    [UI_MENU_MATL_HAIR_BACKLIT_DESC] = "Strength of the coloured light scattering through hair when the sun is "
+                                       "behind the character.",
+    [UI_MENU_MATL_DIFFUSE] = "Diffuse brightness",
+    [UI_MENU_MATL_HAIR_DIFFUSE_DESC] = "Overall brightness multiplier on hair diffuse lighting.",
+    [UI_MENU_MATL_GLOW] = "Glow / Emissive",
+    [UI_MENU_MATL_HAIR_GLOW_DESC] = "Adds self-lit glow to hair (0 is off).",
+    [UI_MENU_MATL_ROUGH_DESC] = "Base microsurface roughness (0.02 = mirror smooth, 1.00 = completely matte). On "
+                                "mapped skin this shifts the overall gloss while keeping nose and lips oilier than "
+                                "cheeks.",
+    [UI_MENU_MATL_METALLIC] = "Metallic",
+    [UI_MENU_MATL_METALLIC_DESC] = "0 for non-metals (dielectrics), 1 for bare metals whose reflections take the "
+                                   "surface colour and diffuse goes dark.",
+    [UI_MENU_MATL_F0] = "Reflectance F0",
+    [UI_MENU_MATL_F0_DESC] = "Head-on dielectric reflectivity (0.02 matte cloth, 0.04 standard, 0.055 latex, 0.14 "
+                             "high-IOR gem).",
+    [UI_MENU_MATL_COAT] = "Clearcoat",
+    [UI_MENU_MATL_COAT_DESC] = "Second glossy coat layered over the base material (wet water film, latex polish, "
+                               "scales, crystal, glass, varnished leather).",
+    [UI_MENU_MATL_COAT_ROUGH] = "Clearcoat roughness",
+    [UI_MENU_MATL_COAT_ROUGH_DESC] = "Sharpness of the clearcoat highlight (0.04 glass/wet, 0.08 latex, 0.28 satin "
+                                     "leather polish).",
+    [UI_MENU_MATL_SHEEN_DESC] = "Edge brightness at grazing angles: velvety fuzz on fur and cloth, coloured luster "
+                                "on silk and scales, or a crisp rim on latex, glass and wet surfaces.",
+    [UI_MENU_MATL_SHEEN_POW] = "Sheen tightness",
+    [UI_MENU_MATL_SHEEN_POW_DESC] = "How tightly the sheen hugs the silhouette edge (2.0 wide fur/velvet, 5.0 "
+                                    "narrow silk or wet rim).",
+    [UI_MENU_MATL_SHEEN_TINT] = "Sheen colour tint",
+    [UI_MENU_MATL_SHEEN_TINT_DESC] = "0 gives a neutral white Fresnel rim (latex, glass, wet); 1 tints the sheen "
+                                     "with the surface colour (silk, fur, cloth, scales).",
+    [UI_MENU_MATL_DIFFUSE_DESC] = "Multiplier on diffuse albedo. Values below 1.0 darken porous or wet surfaces "
+                                  "(0.82 wet, 0.92 latex).",
+    [UI_MENU_MATL_SSR] = "SSR reflectivity",
+    [UI_MENU_MATL_SSR_DESC] = "How strongly Screen-Space Reflections mirror the world on this material when SSR is "
+                              "enabled in Lighting.",
+    [UI_MENU_MATL_GLOW_DESC] = "Self-lit glow added on top of lighting for glowing runes, gems, or trim.",
+    [UI_MENU_MATL_SCATTER] = "Subsurface scatter",
+    [UI_MENU_MATL_SCATTER_THIN_DESC] = "Strength of the backlit translucency glow through ears, nose wings and "
+                                       "fingers, plus terminator scatter (1.00 is default).",
+    [UI_MENU_MATL_SCATTER_DESC] = "Strength of skin-coloured subsurface scattering along the light-to-shadow edge "
+                                  "(1.00 is default).",
+    [UI_MENU_MATL_WRAP] = "Subsurface wrap",
+    [UI_MENU_MATL_WRAP_DESC] = "Subtle warm light wrap past the shadow terminator for translucent organics like "
+                               "ivory, bone, or jade.",
+    [UI_MENU_MATL_GRP_RESET] = "Reset",
+    [UI_MENU_MATL_RESET_ONE] = "Reset %s to defaults",
+    [UI_MENU_MATL_RESET] = "Reset",
+    [UI_MENU_MATL_AT_DEFAULT] = "Default",
+    [UI_MENU_MATL_RESET_ONE_DESC] = "Restores this material's sliders back to their built-in defaults and updates "
+                                    "materials.ini.",
+    [UI_MENU_MATL_RESET_ALL] = "Reset all materials to defaults",
+    [UI_MENU_MATL_RESET_ALL_VALUE] = "Reset all",
+    [UI_MENU_MATL_RESET_ALL_DESC] = "Restores every material (including Hair) back to built-in defaults and clears "
+                                    "overrides in materials.ini.",
+    [UI_MENU_MATL_SAVED_NOTE] = "Changes apply live and save automatically to materials.ini beside totk.ini.",
+    [UI_MENU_MATL_KIND_CLOTH] = "cloth",
+    [UI_MENU_MATL_KIND_LEATHER] = "leather",
+    [UI_MENU_MATL_KIND_SILK] = "silk",
+    [UI_MENU_MATL_KIND_METAL] = "metal",
+    [UI_MENU_MATL_KIND_FUR] = "fur",
+    [UI_MENU_MATL_KIND_SKIN] = "skin",
+    [UI_MENU_MATL_KIND_THIN_SKIN] = "thin",
+    [UI_MENU_MATL_KIND_RUBBER] = "rubber",
+    [UI_MENU_MATL_KIND_LATEX] = "latex",
+    [UI_MENU_MATL_KIND_PLASTIC] = "plastic",
+    [UI_MENU_MATL_KIND_GEM] = "gem",
+    [UI_MENU_MATL_KIND_GLASS] = "glass",
+    [UI_MENU_MATL_KIND_SCALES] = "scales",
+    [UI_MENU_MATL_KIND_WET] = "wet",
+    [UI_MENU_MATL_KIND_STONE] = "stone",
+    [UI_MENU_MATL_KIND_BONE] = "bone",
+    [UI_MENU_MATL_KIND_EMISSIVE] = "emissive",
+    [UI_MENU_MATL_KIND_HAIR] = "hair",
     [UI_MENU_ENTRY_HINT] = "type a number, Enter sets it",
+    [UI_MENU_ENTRY_NAME_HINT] = "type a name, Enter confirms it",
     [UI_MENU_FRAME_QUEUE] = "Frame queue",
     [UI_MENU_FRAME_QUEUE_DESC] = "The game starts a frame while the previous one waits for its turn on screen: far fewer "
                                  "dropped frames at the limit, up to one frame more input delay. Applies at once.",
@@ -693,6 +979,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_REALTIME_DESC] = "Steps the game by real time, so a slow frame does not slow the game down.",
     [UI_MENU_GARMENT_MOTION] = "Flowing garments",
     [UI_MENU_GARMENT_MOTION_DESC] = "Loose fabric folds as you move and reacts to wind, rain and water.",
+    [UI_MENU_CLOTH_LOOSE] = "Loose cloth",
+    [UI_MENU_CLOTH_LOOSE_DESC] = "Capes, hoods, scarves and skirts swing more from less movement, much like on Switch 2. At high values cloth can "
+                                 "pass through the body.",
     [UI_MENU_HIGHFPS_FIX] = "High frame rate fixes",
     [UI_MENU_HIGHFPS_FIX_DESC] = "Corrects physics that misbehave above 30 frames per second, and objects that stay see-through or invisible above 60.",
     [UI_MENU_CLIMB_FIX] = "Climbing speed fix",
@@ -746,6 +1035,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_PINNED] = "Pinned:",
     [UI_MENU_WARDROBE_PIN_CLEAR] = "Hold ZL   Unpin all",
     [UI_MENU_WARDROBE_PIN_EQUIP] = "ZR   Equip",
+    [UI_MENU_WARDROBE_PIN_SAVE] = "Hold ZR   Save as set",
     [UI_MENU_WARDROBE_NAV] = "Up / Down   Select      Left / Right   Page      L / R   Tabs",
     [UI_MENU_WARDROBE_KEYS] = "A   Equip       B / R3   Grid       +   Close",
     [UI_MENU_WARDROBE_GOLD] = "Gold marks worn pieces",
@@ -775,6 +1065,67 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PAGE_DESC] = "Use left and right to browse the results.",
     [UI_MENU_ARMOR_EXPAND] = "Expand or collapse this row. Pieces appear in head, body and leg order. A dash means no recognized piece.",
     [UI_MENU_ARMOR_ERROR] = "Could not save armor favorites.",
+    [UI_MENU_FUSE_HIDE_WEAPON] = "Hide what is fused to weapons",
+    [UI_MENU_FUSE_HIDE_WEAPON_DESC] = "The weapon in Link's hand or on his back keeps its own look; the fused material still "
+                                      "gives its power and effects. Magic rods keep showing their gem. Off by default. Game "
+                                      "versions 1.2.1 and 1.4.3.",
+    [UI_MENU_FUSE_HIDE_SHIELD] = "Hide what is fused to shields",
+    [UI_MENU_FUSE_HIDE_SHIELD_DESC] = "Link's shield keeps its own look; what is fused to it still works. Off by default. "
+                                      "Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DOCK_GRP_READOUTS] = "Extra readouts",
+    [UI_MENU_TAB_ACTORS] = "Actors",
+    [UI_MENU_ACTOR_WATCHER] = "Actor watcher",
+    [UI_MENU_ACTOR_WATCHER_DESC] = "A live list of everything the game has loaded around Link, on the Actors page: enemies, people, animals, weapons, items and objects, with their distance and health. Pick one to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ACTORS_FIND] = "Search by name",
+    [UI_MENU_ACTORS_ALL] = "All types",
+    [UI_MENU_ACTORS_ENEMIES] = "Enemies",
+    [UI_MENU_ACTORS_PEOPLE] = "People",
+    [UI_MENU_ACTORS_ANIMALS] = "Animals",
+    [UI_MENU_ACTORS_GEAR] = "Weapons and armor",
+    [UI_MENU_ACTORS_ITEMS] = "Items",
+    [UI_MENU_ACTORS_ZONAI] = "Zonai devices",
+    [UI_MENU_ACTORS_OBJECTS] = "Objects",
+    [UI_MENU_ACTORS_OTHER] = "Other",
+    [UI_MENU_ACTORS_COUNT] = "%d of %d actors",
+    [UI_MENU_ACTORS_COL_NAME] = "Name",
+    [UI_MENU_ACTORS_COL_DISTANCE] = "Distance",
+    [UI_MENU_ACTORS_COL_TYPE] = "Type",
+    [UI_MENU_ACTORS_COL_HEALTH] = "Health",
+    [UI_MENU_ACTORS_PICK_ONE] = "Pick an actor from the list to follow it on the screen and to change it.",
+    [UI_MENU_ACTORS_GONE] = "This actor is no longer loaded.",
+    [UI_MENU_ACTORS_PLACE] = "X %.1f  Y %.1f  Z %.1f, %.1f m from Link",
+    [UI_MENU_ACTORS_LET_GO] = "Stop following",
+    [UI_MENU_ACTORS_IS_LINK] = "Link and the gear he carries cannot be changed here.",
+    [UI_MENU_ACTORS_FREEZE] = "Freeze",
+    [UI_MENU_ACTORS_HIDE] = "Hide",
+    [UI_MENU_ACTORS_DELETE] = "Delete",
+    [UI_MENU_ACTORS_DELETE_NOTE] = "Takes it out of the world. The game may place it again when you come back later.",
+    [UI_MENU_ACTORS_MOVE] = "Move to",
+    [UI_MENU_ACTORS_MOVE_THERE] = "Move it there",
+    [UI_MENU_ACTORS_PLACE_NOW] = "Fill in where it is now",
+    [UI_MENU_ACTORS_TO_LINK] = "Bring it to Link",
+    [UI_MENU_ENEMY_HEALTH] = "Enemy health",
+    [UI_MENU_ENEMY_HEALTH_DESC] = "Shows the health of every enemy near Link above its head, as a bar, as numbers or both. It also shows through walls. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_READOUT_BAR] = "Bar",
+    [UI_MENU_READOUT_NUMBER] = "Numbers",
+    [UI_MENU_READOUT_BOTH] = "Bar and numbers",
+    [UI_MENU_ENEMY_HEALTH_RANGE] = "Enemy health distance",
+    [UI_MENU_ENEMY_HEALTH_RANGE_DESC] = "How far from Link an enemy may be for its health to show, in metres.",
+    [UI_MENU_DAMAGE_METER] = "Damage per second",
+    [UI_MENU_DAMAGE_METER_DESC] = "During a fight, shows how much health enemies near Link lose per second, with the total and the last hit. It goes away five seconds after the last hit. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_HUD_DAMAGE_UNIT] = "per second",
+    [UI_HUD_DAMAGE_TOTAL] = "%.0f total, last %d",
+    [UI_MENU_STAMINA_BAR] = "Stamina bar",
+    [UI_MENU_STAMINA_BAR_DESC] = "Always shows Link's stamina at the left of the screen, as a bar, as numbers or both. One full wheel is 100; extra yellow stamina is shown apart. The game's own wheel stays. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DURABILITY_HUD] = "Durability always visible",
+    [UI_MENU_DURABILITY_HUD_DESC] = "Always shows the uses left on the weapon, bow and shield Link carries. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_HUD_WEAPON] = "Weapon",
+    [UI_HUD_BOW] = "Bow",
+    [UI_HUD_SHIELD] = "Shield",
+    [UI_MENU_AUTO_ATTACH] = "Auto-attach to arrows",
+    [UI_MENU_AUTO_ATTACH_DESC] = "After a shot, puts the material you last attached on the next arrow too. Every arrow "
+                                 "still uses one from your pouch. Pick another material to switch, or remove it to stop. "
+                                 "It also stops when you run out. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_DURABILITY_MULT] = "Weapon durability",
     [UI_MENU_DURABILITY_MULT_DESC] = "Weapons, bows and shields wear out this many times slower and still break; 1× is the "
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
@@ -862,13 +1213,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
                                 "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
                                 "the stamp menu. Game version 1.2.1.",
+    [UI_MENU_MAP_ZGW_CHESTS] = "ZGW chests on the map",
+    [UI_MENU_MAP_ZGW_CHESTS_DESC] = "Shows a chest on the Purah Pad's map at each of ZGW's own chests you have opened, "
+                                    "on the layer it is on. Chests you have not opened stay hidden. Nothing is written "
+                                    "to your save.",
+    [UI_MENU_MAP_ZGW_CHESTS_NO_LIST] = "Needs the ZGW chest list from the companion: open the companion's Map tab once "
+                                       "with your ZGW chosen as its source, then come back here.",
+    [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
+    [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
+                                  "each instead of about five. The loading in between stays the same.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
                                  "(Depths over a route down to the Depths). Game versions 1.2.1 and 1.4.3. Off is "
                                  "vanilla Ascend. Based on Ultimate Ascend (MIT).",
     [UI_MENU_QOL_DESCEND_BY_MOD] = "Off: the mod %s changes the same game code, so the built-in Descend stays off while "
-                                   "that mod is on. Turn the mod off on the Mods tab and restart to use Descend.",
+                                   "that mod is on. Turn the mod off under Mods and restart to use Descend.",
     [UI_MENU_QOL_DESCEND_NO_DATA] = "Off: the built-in Descend could not store its data in the game's code at start "
                                     "(totk.log says why), so it stays off.",
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Not available: the built-in Descend is built for game versions 1.2.1 and 1.4.3 only.",
@@ -888,6 +1248,113 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PLAY_TIME_DESC] = "Time in the game over all runs, counted while the game window has the focus and the game "
                                "draws frames. Kept in playtime.txt in the profile folder, next to the saves.",
     [UI_MENU_PLAY_TIME_HM] = "%llu h %02u min", [UI_MENU_PLAY_TIME_SESSION] = "this run: %s",
+    [UI_MENU_COOP_CHARACTER] = "Character",
+    [UI_MENU_COOP_CHARACTER_DESC] = "Who you play as. The game draws the character in Link's place, with your weapons, "
+                                    "armour bonuses and moves working as usual (she keeps her own outfit). A new choice "
+                                    "applies when you restart the game. In online co-op the other players see you as her too.",
+    [UI_MENU_COOP_CHARACTER_DRESS] = "Zelda (royal dress)",
+    [UI_MENU_TAB_ONLINE] = "Online",
+    [UI_MENU_COOP_PAGE_ROOM] = "Room",
+    [UI_MENU_COOP_PAGE_PLAYERS] = "Players",
+    [UI_MENU_COOP_PAGE_YOU] = "You",
+    [UI_MENU_COOP_PAGE_VOICE] = "Voice chat",
+    [UI_MENU_COOP_PAGE_TOGETHER] = "Playing together",
+    [UI_MENU_COOP_PAGE_TRADING] = "Trading",
+    [UI_MENU_COOP_PAGE_CONNECTION] = "Connection",
+    [UI_MENU_COOP_GRP_IN_ROOM] = "In this room",
+    [UI_MENU_COOP_GRP_SPEAKING] = "Your microphone",
+    [UI_MENU_COOP_GRP_LISTENING] = "Hearing the others",
+    [UI_MENU_COOP_GRP_SHARED] = "Shared by everyone",
+    [UI_MENU_COOP_GRP_BETWEEN] = "Between players",
+    [UI_MENU_COOP_NOBODY] = "The other players show up here once you are in a room together.",
+    [UI_MENU_GRP_COOP_EMOTES] = "Emotes",
+    [UI_MENU_COOP_MODE] = "Co-op mode",
+    [UI_MENU_COOP_MODE_DESC] = "Off plays normal single player. Host starts a co-op session inside this game for up to 3 "
+                               "guests. Join connects to a host or a standalone co-op server. Takes effect at the next start.",
+    [UI_MENU_COOP_MODE_OFF] = "Off",
+    [UI_MENU_COOP_MODE_HOST] = "Host",
+    [UI_MENU_COOP_MODE_JOIN] = "Join",
+    [UI_MENU_COOP_HOST] = "Server address",
+    [UI_MENU_COOP_HOST_DESC] = "IPv4 address or hostname of the host or co-op server to join (for example 127.0.0.1 or a "
+                               "Tailscale address). Takes effect at the next start.",
+    [UI_MENU_COOP_PORT] = "Port",
+    [UI_MENU_COOP_PORT_DESC] = "TCP port for hosting or joining a co-op session (default 5578). Takes effect at the next start.",
+    [UI_MENU_COOP_PASSWORD] = "Room password",
+    [UI_MENU_COOP_PASSWORD_DESC] = "Optional password checked when players join. Leave empty for an open room. Sent as a "
+                                   "hash, never logged. Takes effect at the next start.",
+    [UI_MENU_COOP_PASSWORD_CLEAR] = "Clear room password",
+    [UI_MENU_COOP_PASSWORD_CLEAR_DESC] = "Remove the saved room password so the session accepts players without one.",
+    [UI_MENU_COOP_LOCAL_ONLY] = "Local-only host (127.0.0.1)",
+    [UI_MENU_COOP_LOCAL_ONLY_DESC] = "When hosting, listen only on 127.0.0.1 so only games on this PC can connect. Turn "
+                                     "off for LAN or VPN play. Takes effect at the next start.",
+    [UI_MENU_COOP_COLOR] = "Name color",
+    [UI_MENU_COOP_COLOR_DESC] = "The color of your name and map marker in the other games. Pick it below, or enter six hex digits such as 58D5FF.",
+    [UI_MENU_COOP_AUTO] = "Use automatic color",
+    [UI_MENU_COOP_AUTO_DESC] = "Restore white text and a map marker based on your name.",
+    [UI_MENU_COOP_CHAT] = "Room chat",
+    [UI_MENU_COOP_CHAT_DESC] = "Enter a message and press Enter to send it to whoever you are talking to.",
+    [UI_MENU_COOP_CHAT_KEY] = "Type a message",
+    [UI_MENU_COOP_CHAT_KEY_DESC] = "Opens a line to type in while you play. Enter sends, Esc leaves. Works only while another player is in the room.",
+    [UI_MENU_COOP_LOCAL_KEY] = "Local chat on/off",
+    [UI_MENU_COOP_LOCAL_KEY_DESC] = "Text and voice reach only players within 60 m. Press again to talk to everyone.",
+    [UI_MENU_COOP_PRIVATE_KEY] = "Private chat on/off",
+    [UI_MENU_COOP_PRIVATE_KEY_DESC] = "Text and voice reach only one player. Each press picks the next player, and after the last one you talk to everyone again.",
+    [UI_MENU_COOP_TEAM_KEY] = "Team chat on/off",
+    [UI_MENU_COOP_TEAM_KEY_DESC] = "Text and voice reach only your team. Press again to talk to everyone.",
+    [UI_MENU_COOP_QUICK_PAD] = "Ready-made messages button",
+    [UI_MENU_COOP_QUICK_PAD_DESC] = "Gamepad combo that opens a short list of messages such as Help and Come here: up and down choose, A sends, B leaves. It goes to whoever you are talking to. Works only while another player is in the room.",
+    [UI_MENU_COOP_LOCAL_PAD] = "Local chat button",
+    [UI_MENU_COOP_PRIVATE_PAD] = "Private chat button",
+    [UI_MENU_COOP_TEAM_PAD] = "Team chat button",
+    [UI_MENU_COOP_TEAM] = "Team",
+    [UI_MENU_COOP_TEAM_DESC] = "Players of the same team cannot hurt each other in duels. Your name and map marker take the team's color, and the team has its own chat.",
+    [UI_MENU_COOP_TEAM_NONE] = "No team",
+    [UI_MENU_COOP_TEAM_RED] = "Red",
+    [UI_MENU_COOP_TEAM_BLUE] = "Blue",
+    [UI_MENU_COOP_TEAM_GREEN] = "Green",
+    [UI_MENU_COOP_TEAM_YELLOW] = "Yellow",
+    [UI_MENU_COOP_MIC] = "Microphone",
+    [UI_MENU_COOP_MIC_DESC] = "Voice input while holding Right Ctrl. If this microphone disconnects, transmission stops.",
+    [UI_MENU_COOP_OUTPUT] = "Voice output",
+    [UI_MENU_COOP_OUTPUT_DESC] = "Where you hear other players. Change game audio separately in Sound.",
+    [UI_MENU_COOP_RESCUE] = "Teammate rescue (experimental)",
+    [UI_MENU_COOP_RESCUE_DESC] = "Everyone in a player-hosted room must enable this. Stand within 3 m for 3 seconds to revive a fallen teammate within 30 seconds.",
+    [UI_MENU_COOP_TRADING] = "Material trading (experimental)",
+    [UI_MENU_COOP_TRADING_DESC] = "Everyone who trades must enable this. Offer stackable materials from your pouch, review the offer, and both players confirm before items move. Keep backups until this has been tested in your setup.",
+    [UI_MENU_COOP_DUEL] = "Player duels (experimental)",
+    [UI_MENU_COOP_DUEL_DESC] = "Other players' melee strikes and arrows hurt and knock back this Link; shields block and nobody dies. Both players must enable it to hit each other.",
+    [UI_MENU_COOP_BUMP] = "Player bumping (experimental)",
+    [UI_MENU_COOP_BUMP_DESC] = "Other players' copies block this Link so you can bump into each other. Both players must enable it for mutual bumping.",
+    [UI_MENU_COOP_ARROWS] = "Arrows to other players",
+    [UI_MENU_COOP_ARROWS_DESC] = "Point to teammates who are out of view, with their name and distance.",
+    [UI_MENU_COOP_PROGRESS] = "Shared progress (experimental)",
+    [UI_MENU_COOP_PROGRESS_DESC] = "Quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good: back it up first. Everyone must enable it.",
+    [UI_MENU_COOP_PARTY_HUD] = "Party HUD",
+    [UI_MENU_COOP_PARTY_HUD_DESC] = "Show teammate hearts, distance and activity. Older players may have no health reading.",
+    [UI_MENU_COOP_PING_HUD] = "Ping display",
+    [UI_MENU_COOP_PING_HUD_DESC] = "Show every player's ping to the room during play, yours included, with a warning for high ping, lag spikes or a connection that stopped responding. Problems only stays hidden until something is wrong.",
+    [UI_MENU_COOP_PING_OFF] = "Off",
+    [UI_MENU_COOP_PING_PROBLEMS] = "Problems only",
+    [UI_MENU_COOP_PING_ALWAYS] = "Always",
+    [UI_MENU_COOP_PROXIMITY] = "Proximity voice",
+    [UI_MENU_COOP_PROXIMITY_DESC] = "Fade incoming voices from 10 to 60 metres. Everyone still receives your transmission.",
+    [UI_MENU_COOP_MIC_GAIN] = "Microphone gain",
+    [UI_MENU_COOP_MIC_GAIN_DESC] = "Manual input gain in percent, applied before auto gain, compression and the limiter.",
+    [UI_MENU_COOP_AGC] = "Auto gain",
+    [UI_MENU_COOP_AGC_DESC] = "Adjust microphone gain toward a steady speech level. Helps quiet and loud microphones.",
+    [UI_MENU_COOP_COMPRESSOR] = "Compressor",
+    [UI_MENU_COOP_COMPRESSOR_DESC] = "Reduce loud peaks before the always-on limiter to keep speech even.",
+    [UI_MENU_COOP_ACTIVATION] = "Voice activation",
+    [UI_MENU_COOP_ACTIVATION_DESC] = "Open your mic during focused gameplay and transmit above the threshold. Off uses Right Ctrl only.",
+    [UI_MENU_COOP_THRESHOLD] = "Voice threshold",
+    [UI_MENU_COOP_THRESHOLD_DESC] = "Minimum average mic level as a percentage of full scale. Lower values pick up quieter sounds.",
+    [UI_MENU_COOP_GATE] = "Background noise gate",
+    [UI_MENU_COOP_GATE_DESC] = "Reduce quiet background audio between words. Uses the voice threshold.",
+    [UI_MENU_COOP_VOICE] = "Voice chat",
+    [UI_MENU_COOP_VOICE_DESC] = "Listen to the room and hold Right Ctrl during gameplay to talk. Use headphones.",
+    [UI_MENU_COOP_NAME] = "Player name",
+    [UI_MENU_COOP_NAME_DESC] = "Name shown above your character to the other players in the session.",
+    [UI_CHAR_RESTART] = "Your character changes when you restart the game",
     [UI_MENU_MODS_BUILTIN] = "Built into the port", [UI_MENU_MODS_INSTALLED] = "Installed mods",
     [UI_MENU_MODS_NONE] = "No mods yet. Unpack a mod into the mods folder, one folder per mod with its romfs folder "
                           "inside, and restart the game. TKMM can export its merged mods into a folder there too.",
@@ -897,7 +1364,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "corner lists the mods in use, with the files each one serves, and the switched-on "
                                   "mods the game could not use. Off hides it.",
     [UI_MODS_OVERLAY_TITLE] = "Mods in use: %d", [UI_MODS_OVERLAY_NONE] = "No mods in use",
-    [UI_MODS_OVERLAY_OFF] = "%s: not used, see the Mods tab", [UI_MODS_OVERLAY_FILES] = "%u files",
+    [UI_MODS_OVERLAY_OFF] = "%s: not used, see Mods in the menu", [UI_MODS_OVERLAY_FILES] = "%u files",
     [UI_MODS_OVERLAY_MORE] = "+%d more",
     [UI_MENU_MODS_OPEN_DESC] = "Shows the folder the game loads mods from. It is created if it is missing.",
     [UI_MENU_MODS_ROW_DESC] = "Game files it replaces: %u. New files it adds: %u.",
@@ -911,9 +1378,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                             "below uses the rest of it.",
     [UI_MENU_MODS_EXEFS_LATER] = "This mod patches the game code (exefs). The game builds the patches in when it "
                                  "starts next (a rebuild of a few minutes); until then the whole mod stays off.",
-    [UI_MENU_MODS_CHEATS] = "Cheats: %d. Switch them on the Cheats tab.",
+    [UI_MENU_MODS_CHEATS] = "Cheats: %d. Switch them under Game, Cheats.",
     [UI_MENU_MODS_CHEATS_FILE] = "Cheats for this game version are read at start from cheats\\%s in this mod.",
     [UI_MENU_MODS_BAD_NAME] = "The folder name contains |, which the mod list uses between names. Rename the folder.",
+    [UI_MENU_MODS_PARTS_LATER] = "TKMM exported this mod in parts (RomfsLiteEX). The game joins them the next time it "
+                                 "starts, with a rebuild of a few minutes if the mod has code; it stays off until then.",
     [UI_MENU_MODS_PACKED] = "This is a packed archive (.zip, .7z or .rar), which the game cannot read. Unpack it into "
                             "a folder of its own in the mods folder, so that romfs sits directly in that folder "
                             "(mods\\ModName\\romfs), then move the archive out of the mods folder and restart the game. A TKMM .tkcl file "
@@ -975,6 +1444,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HUD_HIDE_GEAR_DESC] = "Hide the d-pad icons for the weapon, shield and material in the top-left corner. The d-pad menus still open. Restart to apply.",
     [UI_MENU_HUD_HIDE_ABILITY] = "Hide power icon",
     [UI_MENU_HUD_HIDE_ABILITY_DESC] = "Hide the current ability (power) icon by the L button in the top-left corner. The ability wheel still opens. Restart to apply.",
+    [UI_MENU_GRP_PICKUP_POPUPS] = "Pickup popups",
+    [UI_MENU_HIDE_RUPEE_POPUP] = "Hide rupee popup",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "The rupee counter no longer pops up in the top-right corner when your rupees "
+                                      "change. You still get the rupees, and the small name line stays "
+                                      "(Hide item pickup popup hides that). Applies at once.",
+    [UI_MENU_HIDE_POE_POPUP] = "Hide Poe popup",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "The Poe counter no longer pops up in the top-right corner when your Poes change. "
+                                    "You still get the Poes, and the small name line stays "
+                                    "(Hide item pickup popup hides that). Applies at once.",
+    [UI_MENU_HUD_HIDE_PICKUP] = "Hide item pickup popup",
+    [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Hide the item name and picture shown after picking something up. The window for "
+                                     "an item you find for the first time stays. Restart to apply.",
+    [UI_MENU_HUD_HIDE_COUNTER] = "Hide all counters",
+    [UI_MENU_HUD_HIDE_COUNTER_DESC] = "Hide the top-right counter for everything: rupees, Poes, Korok seeds, keys, "
+                                      "points and minigame scores, also in shops. To hide only rupees or Poes, use "
+                                      "the switches above. Restart to apply.",
     [UI_MENU_HIDE_ITEM_SPARKLE] = "Hide item sparkle",
     [UI_MENU_HIDE_ITEM_SPARKLE_DESC] = "Removes the sparkle on items lying on the ground. The items stay where they are "
                                        "and can still be picked up. Applies after a restart.",
@@ -1016,30 +1501,34 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_INSTALLED_GROUP] = "Installed texture packs",
     [UI_MENU_TP_NONE] = "No pack found. A texture pack contains TexToGo textures and a heap table that "
                         "grows the texture heap, as packs made for the emulators' 8 GB memory option have.",
-    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The port grows the game's memory by "
-                             "up to twice that. Other mods keep any textures they replace. Switching "
-                             "it applies at the next start. The Mods tab has its load order and conflicts.",
+    [UI_MENU_TP_PACK_DESC] = "Its heap table requests %llu MiB more for textures. The game's memory grows by that much, a little more with ZGW. Other mods keep any textures they replace. Switching it applies at the next start. Mods, Installed mods has its load order and conflicts.",
     [UI_MENU_TP_OVERRIDDEN] = "Other mods took %u of this pack's files at startup: an ordinary mod's files win over a texture pack's whatever the load order. A or a click opens the pack on Mods, which names the mods that took them.",
     [UI_MENU_TP_MEMORY_GROUP] = "Memory",
     [UI_MENU_TP_HEAP] = "Extra texture heap",
-    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve "
-                             "more space for textures. The game can commit up to twice this amount in extra memory. "
-                             "Return to 0 when you no longer need it.",
-    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 7 GB more PC memory and much more video memory. Texture "
-                               "compression keeps its textures at a quarter of the video memory.",
+    [UI_MENU_TP_HEAP_DESC] = "0 uses the largest increase requested by an enabled pack. Set a higher value to reserve more space for textures. The game takes this much extra PC memory, a little more with ZGW, even when textures do not fill it. Return to 0 when you no longer need it.",
+    [UI_MENU_TP_MEMORY_NOTE] = "A 4K pack takes about 6 GB more PC memory and much more video memory. Texture compression keeps its textures at a quarter of the video memory.",
     [UI_MENU_TP_HEAP_OK] = "At this start the texture heap got all %llu MiB asked for.",
     [UI_MENU_TP_HEAP_SHORT] = "At this start the texture heap got %llu of the %llu MiB asked for: %llu MiB short. "
                               "Textures that do not fit make the game start its Blood Moon again and again.",
+    [UI_MENU_TP_HEAP_USE] = "Textures now use %llu of %llu MiB of texture memory, %llu MiB at most so far.",
     [UI_MENU_TP_SHORT_BUDGET] = "The resolution, shadow map and grass range leave no more room. Lower one of them "
                                 "and restart.",
     [UI_MENU_TP_SHORT_SLIDER] = "Extra texture heap is above 0, and its limit also cut the pack's own request. "
                                 "Set it to 0 and restart.",
-    [UI_MENU_TP_SHORT_POOL32] = "This is the most game 1.2.1 can give: 6400 MiB, as the game's texture memory "
-                                "allocator reaches 8 GiB. With TOTK_POOL64_PATCH=0 it keeps all texture memory under "
+    [UI_MENU_TP_SHORT_POOL32] = "With TOTK_POOL64_PATCH=0 the game keeps all texture memory under "
                                 "4 GiB (3072 MiB with ZGW, 3584 MiB without).",
+    [UI_MENU_TP_SHORT_LIMIT] = "This is the most extra texture memory the game can use at this start.",
+    [UI_MENU_TP_SHORT_MEMORY] = "This PC could not spare the rest of Extra texture heap at this start; packs still got all they ask for. Lower the slider, or close other programs and restart.",
+    [UI_MENU_TP_LOW_MEMORY] = "This PC has little memory left for the enabled texture packs. If the game stutters or closes, close other programs or turn a pack off.",
     [UI_MENU_MUTE_DIALOGUE_CUE] = "Mute dialogue clicks",
     [UI_MENU_MUTE_DIALOGUE_CUE_DESC] = "Silences the click when you press A to go on to the next line of a conversation "
                                        "and the sound when you choose a reply. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_REFILL] = "Mute heart refill sounds",
+    [UI_MENU_MUTE_HEART_REFILL_DESC] = "Silences the sound of hearts filling up, extra hearts and broken hearts coming "
+                                       "back. Applies after a restart.",
+    [UI_MENU_MUTE_HEART_LOSS] = "Mute heart loss sounds",
+    [UI_MENU_MUTE_HEART_LOSS_DESC] = "Silences the sound of hearts broken by gloom. The low-health alarm stays. Applies "
+                                     "after a restart.",
     [UI_MENU_AUDIO_CHANNELS] = "Speakers",
     [UI_MENU_AUDIO_CHANNELS_DESC] = "Stereo or 5.1 surround output. Automatic picks 5.1 when the Windows speaker setup "
                                     "has six or more channels. Applies after a restart.",
@@ -1117,7 +1606,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "PlayStation controller attack (Y) is □, jump (X) △, A ○ and B ×. Xbox (A bottom): A on the bottom button (×), "
         "attack on the top one (△). Western (A bottom, attack left): A on × and B on ○, attack on □ and jump on △. "
         "Buttons remapped below move with the layout. The game's prompts follow the layout from "
-        "the next start with Button prompts (Controls tab) set to Xbox or PlayStation; a remapped button keeps the "
+        "the next start with Button prompts (Controls, Controller) set to Xbox or PlayStation; a remapped button keeps the "
         "prompt of its Switch button.",
     [UI_MENU_PROMPTS] = "Button prompts",
     [UI_MENU_PROMPTS_DESC] = "Which controller's buttons the game's prompts show. Nintendo: the game's own. Xbox: LB, "
@@ -1179,7 +1668,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "save is lost. Game version 1.4.3 only.",
     [UI_GAME_EXIT_CLOSING] = "Closing the game...",
     [UI_MENU_QUICKSAVE] = "Quick save and load",
-    [UI_MENU_QUICKSAVE_DESC] = "One key saves the game at once and another loads that save (set on the Keybinds tab: F6 and F7 by default, as in Half-Life), with no menu on the screen. Keyboard and mouse keys only, game 1.4.3 only. Quick save asks the game for one of its own autosaves, so it replaces the oldest autosave (the manual save stays), keeps a copy of it as the quick save (the quicksave folder of the profile) and shows \"Game saved\" at the top of the picture. Quick load holds the picture on \"Loading the quick save\" while it goes through the game's load list out of sight, and the game loads the quick save (about 5 s). Where the game would not make an autosave itself (a cutscene, a dialogue), nothing is saved and the line says so.",
+    [UI_MENU_QUICKSAVE_DESC] = "One key saves the game at once and another loads that save (set under Controls, Keybinds: F6 and F7 by default, as in Half-Life), with no menu on the screen. Keyboard and mouse keys only, game 1.4.3 only. Quick save asks the game for one of its own autosaves, so it replaces the oldest autosave (the manual save stays), keeps a copy of it as the quick save (the quicksave folder of the profile) and shows \"Game saved\" at the top of the picture. Quick load holds the picture on \"Loading the quick save\" while it goes through the game's load list out of sight, and the game loads the quick save (about 5 s). Where the game would not make an autosave itself (a cutscene, a dialogue), nothing is saved and the line says so.",
     [UI_MENU_TAB_DISPLAY] = "Display",
     [UI_MENU_TAB_PERFORMANCE] = "Performance",
     [UI_MENU_TAB_IMAGE] = "Image quality",
@@ -1234,7 +1723,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TP_VIEW_CONFLICT] = "Files taken by other mods",
     [UI_MENU_QUICKSAVE_V143] = "Needs game 1.4.3: this game version has no quick save.",
     [UI_MENU_QUICKSAVE_KEYS] = "Quick save / load keys",
-    [UI_MENU_QUICKSAVE_KEYS_DESC] = "The keys quick save and quick load listen to. Opens the Keybinds tab on the quick save key, where both are changed.",
+    [UI_MENU_QUICKSAVE_KEYS_DESC] = "The keys quick save and quick load listen to. Opens Keybinds on the quick save key, where both are changed.",
     [UI_MENU_QUICKSAVE_KEY] = "Quick save key",
     [UI_MENU_QUICKLOAD_KEY] = "Quick load key",
     [UI_MENU_QUICKSAVE_KEY_DESC] = "The key that starts quick save or quick load; F6 and F7 by default, as in Half-Life. Select the cell and press any key or mouse button; Delete leaves that one without a key. While quick save is on, the two keys do nothing else (a note shows when a binding also uses the key). totk.ini takes any key name of the bindings (quicksave_key, quickload_key).",
@@ -1270,7 +1759,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_DESC] = "Lets a combo or a key below detach the view from Link and fly it. Off by default: "
         "with it off the game's camera code runs as shipped. Takes effect after a restart. "
         "Game versions 1.2.1 and 1.4.3.",
-    [UI_MENU_FREECAM_OFF_NOTE] = "Turn on Free camera on Camera & photo, then restart",
+    [UI_MENU_FREECAM_OFF_NOTE] = "Turn on Free camera under Camera, then restart",
     [UI_MENU_FREECAM_PAD] = "Free camera combo",
     [UI_MENU_FREECAM_PAD_DESC] = "Gamepad buttons pressed together that step the view through three stages: it leaves "
         "Link and flies, it stays where it was left while Link plays on, and it comes back. While it flies the game "
@@ -1294,6 +1783,124 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FREECAM_WARP_KEY] = "Teleport to camera key",
     [UI_MENU_FREECAM_WARP_KEY_DESC] = "A key that does the same while the free camera flies: Link goes to where the camera is and "
         "the free camera switches off. T by default.",
+    [UI_MENU_FREECAM_SLOW_PAD] = "Slow camera button",
+    [UI_MENU_FREECAM_SLOW_PAD_DESC] = "Hold it while the free camera flies to move, turn, roll and zoom at a fifth of the "
+        "speed, for exact framing. L and R still halve and double the flight speed itself. Default: the left stick's "
+        "click.",
+    [UI_MENU_FREECAM_SLOW_KEY] = "Slow camera key",
+    [UI_MENU_FREECAM_SLOW_KEY_DESC] = "A key that does the same while you hold it, for the mouse as well. Left Shift by "
+        "default.",
+    [UI_FREECAM_SPEED] = "Camera speed: %.4g m/s",
+    [UI_MENU_FREECAM_BACK_PAD] = "Camera back to Link combo",
+    [UI_MENU_FREECAM_BACK_PAD_DESC] = "While the free camera flies: the view jumps back to Link and you fly on from there. Zoom and "
+        "roll stay. Default: both triggers held and the left face button pressed.",
+    [UI_MENU_FREECAM_BACK_KEY] = "Camera back to Link key",
+    [UI_MENU_FREECAM_BACK_KEY_DESC] = "A key that does the same while the free camera flies. H by default.",
+    [UI_MENU_FREECAM_UNDO_PAD] = "Undo teleport combo",
+    [UI_MENU_FREECAM_UNDO_PAD_DESC] = "While the free camera flies: puts Link back where he stood before the last Teleport to camera. "
+        "It works once per teleport, until he travels or a place loads. Default: both triggers held and "
+        "the right face button pressed.",
+    [UI_MENU_FREECAM_UNDO_KEY] = "Undo teleport key",
+    [UI_MENU_FREECAM_UNDO_KEY_DESC] = "A key that does the same, with the free camera on or off. U by default.",
+    [UI_MENU_FREECAM_PATH_ADD_PAD] = "Add path keyframe combo",
+    [UI_MENU_FREECAM_PATH_ADD_PAD_DESC] = "While the free camera flies: adds the current view to the camera path, as Add spline keyframe "
+        "does. Default: both triggers held and D-pad up pressed.",
+    [UI_MENU_FREECAM_PATH_ADD_KEY] = "Add path keyframe key",
+    [UI_MENU_FREECAM_PATH_ADD_KEY_DESC] = "A key that does the same while the free camera flies. K by default.",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD] = "Play / stop path combo",
+    [UI_MENU_FREECAM_PATH_PLAY_PAD_DESC] = "While the free camera flies: plays the camera path, or stops it where it is. Default: both "
+        "triggers held and the top face button pressed.",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY] = "Play / stop path key",
+    [UI_MENU_FREECAM_PATH_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. P by default.",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD] = "Next saved view combo",
+    [UI_MENU_FREECAM_VIEW_NEXT_PAD_DESC] = "While the free camera flies: goes to your next saved view, one after the other. Default: both "
+        "triggers held and D-pad right pressed.",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY] = "Next saved view key",
+    [UI_MENU_FREECAM_VIEW_NEXT_KEY_DESC] = "A key that does the same while the free camera flies. V by default.",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD] = "Save view combo",
+    [UI_MENU_FREECAM_VIEW_SAVE_PAD_DESC] = "While the free camera flies: saves the current view in the first empty slot. It never replaces "
+        "a view; do that on the Free camera page. Default: both triggers held and D-pad down pressed.",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY] = "Save view key",
+    [UI_MENU_FREECAM_VIEW_SAVE_KEY_DESC] = "A key that does the same while the free camera flies. B by default.",
+    [UI_MENU_CAM_WARP_UNDO] = "Undo teleport",
+    [UI_MENU_CAM_WARP_UNDO_DESC] = "Puts Link back where he stood before the last Teleport to camera. It works once per teleport, "
+        "until he travels or a place loads.",
+    [UI_MENU_CAM_PATH_EVEN] = "Even speed",
+    [UI_MENU_CAM_PATH_EVEN_DESC] = "On: the camera keeps one speed along the whole path, however far apart the keyframes are, and "
+        "slows down only for sharp turns and fast zooms. Two keyframes in the same spot make a pause. "
+        "Off: every stretch between two keyframes takes the same time.",
+    [UI_FREECAM_UNDONE] = "Link is back where he was",
+    [UI_FREECAM_UNDO_NONE] = "No teleport to undo",
+    [UI_FREECAM_KEY_ADDED] = "Keyframe %.0f added",
+    [UI_FREECAM_PATH_FULL] = "The path is full: 64 keyframes",
+    [UI_FREECAM_PATH_SHORT] = "Add at least two keyframes first",
+    [UI_FREECAM_VIEW_NOW] = "View %.0f",
+    [UI_FREECAM_VIEW_NONE] = "No saved views yet",
+    [UI_FREECAM_VIEW_KEPT] = "Saved as view %.0f",
+    [UI_FREECAM_VIEW_FULL] = "All five views are in use. Replace one on the Free camera page.",
+    [UI_MENU_FREECAM_LOCK_PAD] = "Lock on to a character combo",
+    [UI_MENU_FREECAM_LOCK_PAD_DESC] = "While the free camera flies: locks on to the character in the middle of the picture, as Lock "
+        "on to a character does. Press it again to go back to Link. Default: both triggers held and "
+        "D-pad left pressed.",
+    [UI_MENU_FREECAM_LOCK_KEY] = "Lock on to a character key",
+    [UI_MENU_FREECAM_LOCK_KEY_DESC] = "A key that does the same while the free camera flies. L by default.",
+    [UI_MENU_FREECAM_FLIGHT_REC_PAD] = "Record flight combo",
+    [UI_MENU_FREECAM_FLIGHT_REC_PAD_DESC] = "While the free camera flies: starts recording the flight, and ends it when pressed again. "
+        "Default: both triggers held and the right stick clicked.",
+    [UI_MENU_FREECAM_FLIGHT_REC_KEY] = "Record flight key",
+    [UI_MENU_FREECAM_FLIGHT_REC_KEY_DESC] = "A key that does the same while the free camera flies. O by default.",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_PAD] = "Replay flight combo",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_PAD_DESC] = "While the free camera flies: plays the recorded flight, or stops it where it is. Default: both "
+        "triggers held and the left stick clicked.",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_KEY] = "Replay flight key",
+    [UI_MENU_FREECAM_FLIGHT_PLAY_KEY_DESC] = "A key that does the same while the free camera flies. I by default.",
+    [UI_MENU_CAM_LOCK] = "Lock on to a character",
+    [UI_MENU_CAM_LOCK_DESC] = "Point the free camera at a person, enemy, animal or horse and press this. Follow, aim, orbit, "
+        "dolly zoom and automatic focus then work on that character instead of Link; with follow and "
+        "orbit off, the camera aims at it. Press it again to go back to Link. It ends when the "
+        "character is gone or the free camera switches off.",
+    [UI_MENU_CAM_AIM_HEIGHT] = "Aim height",
+    [UI_MENU_CAM_AIM_HEIGHT_DESC] = "Moves the point the camera aims at, orbits and focuses on up or down, for Link and for a "
+        "character you locked on to.",
+    [UI_MENU_CAM_WALLS] = "Stop at walls and ground",
+    [UI_MENU_CAM_WALLS_DESC] = "On: the free camera slides along walls, ground and objects instead of flying through them. It "
+        "only knows what the game has loaded around Link, so far away from him it still flies through. "
+        "Camera paths, saved views and recorded flights ignore it, and water never stops it.",
+    [UI_MENU_CAM_READOUT] = "Flight readout",
+    [UI_MENU_CAM_READOUT_DESC] = "Shows the speed, field of view, tilt, height and distance to Link or to the character you "
+        "locked on to while the free camera flies. It hides while a path or a flight plays and is never "
+        "in a screenshot.",
+    [UI_MENU_GRP_FLIGHT] = "Recorded flight",
+    [UI_MENU_FLIGHT_STAT] = "Flight",
+    [UI_MENU_FLIGHT_STAT_NONE] = "None recorded",
+    [UI_MENU_FLIGHT_STAT_LEN] = "%.1f s",
+    [UI_MENU_FLIGHT_STAT_DESC] = "The last flight you recorded. It is kept in freecam-flight.txt next to the game until you "
+        "record another one.",
+    [UI_MENU_FLIGHT_REC] = "Record a flight",
+    [UI_MENU_FLIGHT_REC_DESC] = "Records every move of the free camera as you fly it, up to five minutes. Press it again to "
+        "stop. It replaces the last flight; standing still at the start and the end is cut off.",
+    [UI_MENU_FLIGHT_PLAY] = "Replay the flight",
+    [UI_MENU_FLIGHT_PLAY_DESC] = "The camera flies the recorded flight again, at the same place and speed. Press it again to "
+        "stop it there.",
+    [UI_MENU_FLIGHT_ON] = "Recording",
+    [UI_MENU_FLIGHT_PLAYING] = "Playing",
+    [UI_MENU_CAM_FLIGHT_SMOOTH] = "Smooth the replay",
+    [UI_MENU_CAM_FLIGHT_SMOOTH_DESC] = "Evens out shaky steering in the replay: the higher, the softer the turns. 0 plays the flight "
+        "exactly as you flew it. The recording itself stays as it is.",
+    [UI_FREECAM_LOCKED] = "Locked on: %s",
+    [UI_FREECAM_LOCK_LINK] = "Back to Link",
+    [UI_FREECAM_LOCK_NONE] = "No character in the middle of the picture",
+    [UI_FREECAM_LOCK_GONE] = "The character is gone, back to Link",
+    [UI_FREECAM_FLIGHT_REC] = "Recording the flight",
+    [UI_FREECAM_FLIGHT_DONE] = "Flight recorded: %.1f s",
+    [UI_FREECAM_FLIGHT_EMPTY] = "The camera did not move, nothing recorded",
+    [UI_FREECAM_FLIGHT_NONE] = "No recorded flight yet",
+    [UI_FREECAM_NEEDED] = "Switch the free camera on first",
+    [UI_READOUT_SPEED] = "Speed %.4g m/s",
+    [UI_READOUT_FOV] = "Field of view %.0f°",
+    [UI_READOUT_TILT] = "Tilt %+.0f°",
+    [UI_READOUT_HEIGHT] = "Height %.0f m",
+    [UI_READOUT_LINK] = "Link %.1f m",
     [UI_MENU_HUD_TOGGLE_AUTO] = "Hide HUD with free camera",
     [UI_MENU_HUD_TOGGLE_AUTO_DESC] = "On: the HUD hides while the free camera is on and comes back when it leaves. "
                                      "Off leaves the HUD alone. The hide / show HUD hotkey works either way, and Hide "
@@ -1309,9 +1916,193 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
     [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
         "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_TAB_POSES] = "Poses",
+    [UI_MENU_ANIM_GRP_PLAY] = "Animation",
+    [UI_MENU_ANIM_KIND] = "Kind",
+    [UI_MENU_ANIM_KIND_DESC] = "Shows only the animations whose name starts with this word: Nml for everyday moves, Sword, Bow, Climb, Eat and so on.",
+    [UI_MENU_ANIM_KIND_ALL] = "All",
+    [UI_MENU_ANIM_FIND] = "Find an animation",
+    [UI_MENU_ANIM_FIND_DESC] = "Type part of a name, such as wait or sword, to shorten the list below. Choose a kind to see all of it again.",
+    [UI_MENU_ANIM_PICK] = "Animation",
+    [UI_MENU_ANIM_PICK_DESC] = "Link's own animations, read from your game and its mods. Pick one from the list to play it, or step left and right through them while one plays. You still control him: he slides along if you move.",
+    [UI_MENU_ANIM_PLAY] = "Play",
+    [UI_MENU_ANIM_PLAY_DESC] = "Plays the animation chosen above from its start.",
+    [UI_MENU_ANIM_STOP] = "Stop",
+    [UI_MENU_ANIM_STOP_DESC] = "Link goes back to the game's own animation.",
+    [UI_MENU_ANIM_LOOP] = "Repeat",
+    [UI_MENU_ANIM_LOOP_DESC] = "On: the animation plays over and over until you stop it. Off: it plays once, then Link goes back to the game's own.",
+    [UI_MENU_ANIM_SPEED] = "Speed",
+    [UI_MENU_ANIM_SPEED_DESC] = "How fast the animation plays. 100 % is the game's own speed.",
+    [UI_MENU_ANIM_PAUSE] = "Pause",
+    [UI_MENU_ANIM_PAUSE_DESC] = "Holds the pose Link is in now, for a photo. The world goes on.",
+    [UI_MENU_ANIM_FRAME] = "Frame",
+    [UI_MENU_ANIM_FRAME_DESC] = "Goes to one moment of the animation and pauses there. Step left and right to find the best pose.",
+    [UI_MENU_ANIM_FACE] = "Expression",
+    [UI_MENU_ANIM_FACE_DESC] = "Holds one of Link's expressions, on its own or with an animation. Pick The game's own to release it.",
+    [UI_MENU_ANIM_FACE_GAME] = "The game's own",
+    [UI_MENU_ANIM_FAVORITE] = "Save as favorite",
+    [UI_MENU_ANIM_FAVORITE_DESC] = "Saves the animation chosen above. The favorite animation key and button (Keybinds) play it and stop it again.",
+    [UI_MENU_ANIM_NO_IDLE] = "No idle fidgeting",
+    [UI_MENU_ANIM_NO_IDLE_DESC] = "Link stands still instead of yawning, stretching or shaking his hand when you leave him alone. He still breathes.",
+    [UI_MENU_ANIM_KEY] = "Favorite animation key",
+    [UI_MENU_ANIM_KEY_DESC] = "A key or mouse button that plays your favorite animation (Camera, Poses), or stops the one that plays. None by default; while it is set it presses no other button.",
+    [UI_MENU_ANIM_PAD] = "Favorite animation button",
+    [UI_MENU_ANIM_PAD_DESC] = "Gamepad combo that plays your favorite animation or stops the one that plays, as the key does. The game does not see the combo's buttons while they are held together. Off by default.",
+    [UI_MENU_ANIM_NO_SAVE] = "Load a save to see the animations",
+    [UI_MENU_ANIM_NOTHING_PLAYS] = "No animation plays",
+    [UI_MENU_ANIM_NOT_FOUND] = "No animation has this in its name",
+    [UI_ANIM_NO_FAVORITE] = "No favorite animation yet: pick one under Camera, Poses",
     [UI_MENU_RAGDOLL_KEY] = "Ragdoll key",
     [UI_MENU_RAGDOLL_KEY_DESC] = "A key or mouse button that makes Link go limp and tumble. It does no damage by itself, "
         "and he gets up on his own. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_KEY] = "Hood up / down key",
+    [UI_MENU_HOOD_KEY_DESC] = "A key or mouse button that lowers or raises the Hylian Hood, in play, as Cece in Hateno Village "
+        "does. None by default. Game 1.2.1 and 1.4.3.",
+    [UI_MENU_HOOD_PAD] = "Hood up / down button",
+    [UI_MENU_HOOD_PAD_DESC] = "Gamepad combo that lowers or raises the Hylian Hood, as the key does. The game does not see "
+        "the combo's buttons while they are held together. Off by default.",
+    [UI_MENU_HOOD_NONE] = "Only the Hylian Hood can be lowered",
+    [UI_MENU_PAUSE_KEY] = "Pause the world key",
+    [UI_MENU_PAUSE_KEY_DESC] = "A key or mouse button that freezes the world: Link, enemies, physics, weather, effects and "
+        "sound. The free camera and this menu keep working. Press it again to go on. Off by default.",
+    [UI_MENU_PAUSE_PAD] = "Pause the world button",
+    [UI_MENU_PAUSE_PAD_DESC] = "Gamepad buttons pressed together that freeze the world, as the key does. The game does not "
+        "see them. Off by default.",
+    [UI_MENU_PAUSE_NOW] = "Pause the world",
+    [UI_MENU_PAUSE_NOW_DESC] = "Freezes Link, enemies, physics, weather, effects and sound where they are. The free camera "
+        "and this menu keep working. Press it again to go on. It ends by itself when a place loads. A key and a gamepad "
+        "button for it are on the Keybinds page.",
+    [UI_PAUSE_ON] = "World paused", [UI_PAUSE_OFF] = "World running",
+    [UI_PAUSE_NOT_NOW] = "The world cannot be paused right now",
+    [UI_MENU_GRP_MENU_CAM] = "Camera while this menu is open",
+    [UI_MENU_MENU_CAM] = "Show Link beside the menu",
+    [UI_MENU_MENU_CAM_DESC] = "While this menu is open in play, the camera moves in front of Link and back when you close "
+        "it. Off by default.",
+    [UI_MENU_MENU_CAM_SIDE] = "Sideways",
+    [UI_MENU_MENU_CAM_SIDE_DESC] = "How far Link stands right of the middle; below 0 he stands left of it.",
+    [UI_MENU_MENU_CAM_HEIGHT] = "Camera height",
+    [UI_MENU_MENU_CAM_HEIGHT_DESC] = "Moves the camera up or down from Link's chest.",
+    [UI_MENU_MENU_CAM_DISTANCE] = "Distance",
+    [UI_MENU_MENU_CAM_DISTANCE_DESC] = "How far the camera is in front of Link; below 0 it is behind him. It comes nearer "
+        "when a wall is in the way.",
+    [UI_MENU_MENU_CAM_FOV] = "Field of view",
+    [UI_MENU_MENU_CAM_FOV_DESC] = "How wide this camera sees. A small angle brings Link closer without bending the picture.",
+    [UI_MENU_MENU_CAM_BLUR] = "Background blur",
+    [UI_MENU_MENU_CAM_BLUR_DESC] = "Blurs what is behind Link while this camera shows him. 0 is off.",
+    [UI_MENU_MENU_CAM_HUD] = "Hide the game's HUD",
+    [UI_MENU_MENU_CAM_HUD_DESC] = "Hides hearts, the map and icons while this camera shows Link.",
+    [UI_MENU_GRP_TELEPORT] = "Teleport", [UI_MENU_GRP_TP_PLACES] = "Your places",
+    [UI_TELEPORT_NOT_NOW] = "Link cannot teleport right now",
+    [UI_MENU_TP_PLACE] = "Place",
+    [UI_MENU_TP_PLACE_DESC] = "Your saved places. Choosing one fills in the three numbers below. They are in teleports.txt "
+        "next to the game, one line each, so you can edit or share the list.",
+    [UI_MENU_TP_EAST] = "East / west",
+    [UI_MENU_TP_EAST_DESC] = "The first number under the minimap. Type it in, with a minus for the west.",
+    [UI_MENU_TP_NORTH] = "North / south",
+    [UI_MENU_TP_NORTH_DESC] = "The second number under the minimap. Type it in, with a minus for the south.",
+    [UI_MENU_TP_HEIGHT] = "Height",
+    [UI_MENU_TP_HEIGHT_DESC] = "The third number under the minimap. Link lands on the floor nearest to this height. Sky "
+        "islands are above 600, the Depths below 0.",
+    [UI_MENU_TP_GO] = "Teleport",
+    [UI_MENU_TP_GO_DESC] = "Takes Link to the three numbers above: at once when it is near, with a loading screen when it is "
+        "far.",
+    [UI_MENU_TP_BACK] = "Go back",
+    [UI_MENU_TP_BACK_DESC] = "Takes Link back to where he was before the last teleport from this page.",
+    [UI_MENU_TP_SAVE] = "Save this spot",
+    [UI_MENU_TP_SAVE_DESC] = "Adds the spot where Link stands to your places.",
+    [UI_MENU_TP_NAME] = "Name",
+    [UI_MENU_TP_NAME_DESC] = "The chosen place's name. Press Enter or A, type a new one and press Enter.",
+    [UI_MENU_TP_DELETE] = "Delete this place",
+    [UI_MENU_TP_DELETE_DESC] = "Takes the chosen place off your list.",
+    [UI_MENU_GRP_ACTOR_PATHS] = "Actors on a path",
+    [UI_MENU_ACTOR_WHO] = "Actor",
+    [UI_MENU_ACTOR_WHO_DESC] = "Who gets the path: the actor you spawned last (Cheats), Link, or the creature or person nearest "
+        "to the middle of the free camera's picture.",
+    [UI_MENU_ACTOR_SPAWNED] = "The last spawned one",
+    [UI_MENU_ACTOR_CENTRE] = "In the middle of the picture",
+    [UI_MENU_ACTOR_GROUND] = "Stay on the ground",
+    [UI_MENU_ACTOR_GROUND_DESC] = "On: the actor travels on the floor below the path. Off: at the path's own height.",
+    [UI_MENU_ACTOR_GIVE] = "Give this path to the actor",
+    [UI_MENU_ACTOR_GIVE_DESC] = "The actor keeps a copy of the camera path as it is now and travels along it whenever a "
+        "camera path plays. Then clear the path and record the camera's own. Up to 8 actors.",
+    [UI_MENU_ACTOR_PLAY] = "Play / stop the actors",
+    [UI_MENU_ACTOR_PLAY_DESC] = "Lets the actors travel along their paths without the camera.",
+    [UI_MENU_ACTOR_FORGET] = "Forget the actors' paths",
+    [UI_MENU_ACTOR_FORGET_DESC] = "The actors stay where they are and are the game's again.",
+    [UI_ACTOR_PATH_GIVEN] = "The actor has the path",
+    [UI_ACTOR_PATH_NOBODY] = "No such actor here",
+    [UI_ACTOR_PATH_FULL] = "8 actors have a path already",
+    [UI_MENU_GRP_KEYFRAME] = "Keyframe",
+    [UI_MENU_GRP_WHOLE_PATH] = "The whole path",
+    [UI_MENU_GRP_PATH_FILES] = "Saved paths",
+    [UI_MENU_PATH_TOTAL] = "%d keyframes, %.1f s",
+    [UI_MENU_PATH_PAUSE] = "Pause the path",
+    [UI_MENU_PATH_PAUSE_DESC] = "Stops the camera where it is on the path, and lets it go on from there.",
+    [UI_MENU_PATH_PAUSED] = "Paused",
+    [UI_MENU_PATH_RUNNING] = "Playing",
+    [UI_MENU_PATH_AT] = "Position",
+    [UI_MENU_PATH_AT_DESC] = "Puts the camera at any second of the path. While the path plays it goes on from there.",
+    [UI_MENU_PATH_END] = "At the end",
+    [UI_MENU_PATH_END_DESC] = "What the camera does after the last keyframe. Fly on: it is yours to fly again. Hold the last "
+        "frame: it stands still until you stop the path. Back to the game: the free camera switches off.",
+    [UI_MENU_PATH_END_FLY] = "Fly on",
+    [UI_MENU_PATH_END_HOLD] = "Hold the last frame",
+    [UI_MENU_PATH_END_GAME] = "Back to the game",
+    [UI_MENU_PATH_LOCK] = "Keep looking at",
+    [UI_MENU_PATH_LOCK_DESC] = "While the path plays, the camera keeps aiming at the path's root point or at Link instead of "
+        "where the keyframes looked.",
+    [UI_MENU_PATH_LOCK_ROOT] = "Root point",
+    [UI_MENU_PATH_LOCK_LINK] = "Link",
+    [UI_MENU_PATH_DRAW] = "Draw the path",
+    [UI_MENU_PATH_DRAW_DESC] = "Shows the path as a line in the world while the free camera is on, with its numbered keyframes "
+        "and a blue diamond at the root point. It is hidden while the path plays, and never in a "
+        "screenshot.",
+    [UI_MENU_PATH_BAR] = "Timeline bar",
+    [UI_MENU_PATH_BAR_DESC] = "Shows the path's time, its keyframes and where the camera is on it at the bottom of the "
+        "picture while the free camera is on.",
+    [UI_MENU_KEY] = "Keyframe",
+    [UI_MENU_KEY_DESC] = "The keyframe the rows below work on. Choosing one from the list takes the camera there.",
+    [UI_MENU_KEY_ITEM] = "%d, at %.1f s",
+    [UI_MENU_KEY_GO] = "Go to this keyframe",
+    [UI_MENU_KEY_GO_DESC] = "Takes the camera to this keyframe's view.",
+    [UI_MENU_KEY_PLAY] = "Play to the next keyframe",
+    [UI_MENU_KEY_PLAY_DESC] = "Plays only the stretch from this keyframe to the next one.",
+    [UI_MENU_KEY_FROM] = "Play from here",
+    [UI_MENU_KEY_FROM_DESC] = "Plays the path from this keyframe to the end.",
+    [UI_MENU_KEY_TIME] = "Time to the next keyframe",
+    [UI_MENU_KEY_TIME_DESC] = "How long the camera takes from this keyframe to the next one. At 0 the length of the whole "
+        "path decides.",
+    [UI_MENU_KEY_TIME_OWN] = "Automatic (%.1f s)",
+    [UI_MENU_KEY_CURVE] = "Movement to the next keyframe",
+    [UI_MENU_KEY_CURVE_DESC] = "Smooth: flows through the keyframes without a stop. Even: one speed. Slow start, slow stop and "
+        "slow start and stop ease the way. Stay, then cut: the camera waits here and jumps to the next "
+        "keyframe.",
+    [UI_MENU_KEY_SMOOTH] = "Smooth",
+    [UI_MENU_KEY_LINEAR] = "Even",
+    [UI_MENU_KEY_EASE_IN] = "Slow start",
+    [UI_MENU_KEY_EASE_OUT] = "Slow stop",
+    [UI_MENU_KEY_EASE_BOTH] = "Slow start and stop",
+    [UI_MENU_KEY_HOLD] = "Stay, then cut",
+    [UI_MENU_KEY_SET] = "Replace with the current view",
+    [UI_MENU_KEY_SET_DESC] = "This keyframe takes the camera's view as it is now. Its time and movement stay.",
+    [UI_MENU_KEY_INSERT] = "Insert the current view after it",
+    [UI_MENU_KEY_INSERT_DESC] = "Adds the camera's view as a new keyframe between this one and the next.",
+    [UI_MENU_KEY_UP] = "Move earlier",
+    [UI_MENU_KEY_UP_DESC] = "Swaps this keyframe with the one before it.",
+    [UI_MENU_KEY_DOWN] = "Move later",
+    [UI_MENU_KEY_DOWN_DESC] = "Swaps this keyframe with the one after it.",
+    [UI_MENU_KEY_DEL] = "Remove this keyframe",
+    [UI_MENU_KEY_DEL_DESC] = "Takes this keyframe out of the path.",
+    [UI_MENU_PATH_MOVE_DESC] = "Moves the whole path, keyframes and root point, by this many meters.",
+    [UI_MENU_PATH_TURN] = "Turn",
+    [UI_MENU_PATH_TURN_DESC] = "Turns the whole path about its root point. Without one it turns about its middle.",
+    [UI_MENU_PATH_BRING] = "Bring the path here",
+    [UI_MENU_PATH_BRING_DESC] = "Moves and turns the whole path so that it starts at the camera and in the direction it looks.",
+    [UI_MENU_PATH_ROOT_LINK] = "Root point at Link",
+    [UI_MENU_PATH_ROOT_LINK_DESC] = "Sets the point the path turns about, and can keep looking at, to where Link is now.",
+    [UI_MENU_PATH_ROOT_SET] = "Set",
+    [UI_MENU_PATH_ROOT_CAM] = "Root point at the camera",
+    [UI_MENU_PATH_ROOT_CAM_DESC] = "Sets that point to where the camera is now.",
     [UI_MENU_RAGDOLL_PAD] = "Ragdoll button",
     [UI_MENU_RAGDOLL_PAD_DESC] = "Gamepad combo that makes Link go limp and tumble, as the key does. The game does not "
         "see the combo's buttons while they are held together. Off by default.",
@@ -1493,7 +2284,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COMPANION_STATUS_UNAVAILABLE] = "Unavailable",
     [UI_MENU_COMPANION_MAP] = "Open map",
     [UI_MENU_COMPANION_MAP_DESC] = "Opens the interactive Compendium map in the Companion. Enable Coordinates feed "
-                                   "below to follow Link live.",
+                                   "(Live map) to follow Link live.",
     [UI_MENU_COMPANION_SAVES] = "Manage saves",
     [UI_MENU_COMPANION_SAVES_DESC] = "Opens the Companion's Saves page to inspect, back up, import or export your "
                                      "save files.",
@@ -1672,7 +2463,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COPY_INFO] = "Copy system info",
     [UI_MENU_COPY_INFO_DESC] = "Copies GPU, driver, CPU, RAM and changed settings to the clipboard.",
     [UI_MENU_COPY_INFO_DONE] = "Copied", [UI_MENU_ACTION_FAILED] = "did not work",
-    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every tab, the key and button bindings included. Dream Home Limit++ stays as it is: turning it off with more rooms than the game allows can damage the save, so only its own row changes it.",
+    [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every page, the key and button bindings included. Bigger dream home stays as it is, because a house with more than 15 rooms needs it: only its own row changes it.",
     [UI_MENU_RESET_CONFIRM] = "Reset every setting to its default?", [UI_MENU_RESET_YES] = "Reset",
     [UI_MENU_RESET_NO] = "Cancel",
 
@@ -1698,13 +2489,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_DOWN] = "bilinear (FSR only enlarges)",
     [UI_MENU_TAB_CHEATS] = "Cheats",
     [UI_MENU_TAB_QOL] = "Quality of life",
-    [UI_MENU_DREAM_HOME] = "Dream Home Limit++",
-    [UI_MENU_DREAM_HOME_DESC] = "Allows 128 rooms and stocks 99 of most room types. Restart required. Back up your save first. "
-                                "Keep this on for expanded homes. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME] = "Bigger dream home",
+    [UI_MENU_DREAM_HOME_DESC] = "Your house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most "
+                                "rooms. Restart required. Keep this on once you have more than 15 rooms: with it off, the "
+                                "game drops the rest. Leave Ultrahand part unlimited on for large builds.",
+    [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
+                                   "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
+    [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
+    [UI_MENU_QOL_AUTOBUILD_LOOK_DESC] = "Parts Autobuild makes from Zonaite show their own colors instead of green; the glue "
+                                        "between them stays green. You can no longer tell them from real parts, and they "
+                                        "still vanish like Zonaite copies. "
+                                        "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
     [UI_MENU_CHEATS_NONE] = "No cheats for this game version. A mod's cheats are an Atmosphere cheat file in its "
                             "cheats folder, named after the game's build: mods\\<mod>\\cheats\\%s. Restart the game to "
                             "read them. For cheats that change the game's code, the game rebuilds itself at start (a "
@@ -1779,10 +2578,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_PATCH] = "Patch: %s",
     [UI_MENU_MODS_PATCH_DESC] = "A fix the setup made from your own copy of the mod above. It loads directly above that "
                                 "mod, whatever the order. Applies at the next start.",
+    [UI_MENU_MODS_POSE_WHEEL] = "ZGW poses on the ability wheel",
+    [UI_MENU_MODS_POSE_WHEEL_DESC] = "The Map slot of the ability wheel (hold L) becomes ZGW and opens ZGW's pose menu. "
+                                     "There, A picks and B leaves. The map still opens with Minus. Applies at once.",
+    [UI_MENU_MODS_POSE_PLAY] = "ZGW poses in normal play",
+    [UI_MENU_MODS_POSE_PLAY_DESC] = "Your character holds the body pose you picked in ZGW's pose menu whenever you stand still, "
+                                    "not only in the selfie camera. Pick the pose again to stop. Applies at once.",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
-                                   "(Lighting tab). It is used only when the game starts with Cel shading off, so "
+                                   "(Graphics, Cel shading). It is used only when the game starts with Cel shading off, so "
                                    "switching Cel shading takes it in or out at the next start.",
     [UI_MENU_CEL_SHADING_PATCH_RESTART] = "ZGW's Zelda changes apply after restart",
     [UI_MENU_MODS_EXEFS_SKIPPED] = "%u of its code patch files (exefs) cannot be applied and are left out: the rest of "
@@ -1816,7 +2621,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_FALL] = "No fall damage", [UI_MENU_NATIVE_FALL_DESC] = "Falls never hurt or knock you down while this is on. Turn it off and falling hurts again.",
     [UI_MENU_NATIVE_STEALTH] = "Stealth mode", [UI_MENU_NATIVE_STEALTH_DESC] = "Enemies do not notice you while this is on. Turn it off and they see you again.",
     [UI_MENU_NATIVE_AMIIBO] = "Unlimited amiibo", [UI_MENU_NATIVE_AMIIBO_DESC] = "Each amiibo can be scanned again on the same day while this is on, instead of once a day. Turn it off and the daily limit returns.",
-    [UI_MENU_NATIVE_DAMAGE] = "Damage multiplier", [UI_MENU_NATIVE_DAMAGE_DESC] = "Multiplies the damage your weapons deal: 2x, 4x, 10x or 30x. Only one multiplier is active at a time.",
     [UI_MENU_NATIVE_GLIDER] = "Glider speed", [UI_MENU_NATIVE_GLIDER_DESC] = "Multiplies the paraglider's forward speed: 1.5x, 2x or 3x.",
     [UI_MENU_NATIVE_PICKUP] = "Item pickup multiplier", [UI_MENU_NATIVE_PICKUP_DESC] = "Picks up several of an item at once: 2x, 4x or 8x.",
     [UI_MENU_NATIVE_AMIIBO_DROPS] = "Amiibo rare drops", [UI_MENU_NATIVE_AMIIBO_DROPS_DESC] = "Guaranteed: every amiibo scan gives its rare drop (a paraglider fabric, armour or a weapon). Fabrics only: the rare drop is always a paraglider fabric you do not have yet; when you have its fabric, the amiibo gives its usual large drop instead.",
@@ -1842,6 +2646,37 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NATIVE_ZONAI_LIMIT] = "Remove Zonai spawn limit", [UI_MENU_NATIVE_ZONAI_LIMIT_DESC] = "Removes the 21-device world spawn limit for Zonai devices.",
     [UI_MENU_NATIVE_BLOOD_MOON] = "Instant Blood Moon", [UI_MENU_NATIVE_BLOOD_MOON_DESC] = "Triggers a Blood Moon on the next world check. Turn off again after it fires.",
     [UI_MENU_NATIVE_SHIELD_SURF] = "Zero shield-surf friction", [UI_MENU_NATIVE_SHIELD_SURF_DESC] = "Shield surfing loses no speed to friction, with every shield, modded ones included. Slopes, collisions and other forces still act on you.",
+    [UI_MENU_NATIVE_MASK] = "Majora's Mask everywhere", [UI_MENU_NATIVE_MASK_DESC] = "Monsters that would fall for Majora's Mask see you and leave you alone, as if you wore it. Hit one and it fights back. Bosses still attack.",
+    [UI_MENU_CHEAT_ANIMALS] = "Animals ignore Link", [UI_MENU_CHEAT_ANIMALS_DESC] = "Birds, deer, boar, fish, blupees and other wildlife do not notice you, so they do not run away. Farm animals and dogs ignore you too. Hits, fire and blasts still scare them; bears, wolves, horses and cuccos act as usual.",
+    [UI_MENU_NATIVE_FAIRIES] = "Infinite fairies", [UI_MENU_NATIVE_FAIRIES_DESC] = "A fairy that saves Link stays in your pouch.",
+    [UI_MENU_NATIVE_NO_FAIRY] = "Fairies do not save Link", [UI_MENU_NATIVE_NO_FAIRY_DESC] = "Link is defeated when his hearts run out, even with fairies in your pouch. The fairies stay there.",
+    [UI_MENU_NATIVE_ARROW_MATERIALS] = "Infinite arrow materials", [UI_MENU_NATIVE_ARROW_MATERIALS_DESC] = "A material you put on an arrow is not taken from your pouch. You need at least one of it. Works with Auto-attach to arrows.",
+    [UI_MENU_LINK_GROUP] = "Link and enemies",
+    [UI_MENU_LINK_NO_SAVE] = "Load a save first.",
+    [UI_MENU_LINK_DEALT] = "Damage dealt",
+    [UI_MENU_LINK_DEALT_DESC] = "Multiplies the damage Link deals. Attack meals and armour bonuses still count. 1x is the game's own damage.",
+    [UI_MENU_LINK_TAKEN] = "Damage taken",
+    [UI_MENU_LINK_TAKEN_DESC] = "Multiplies the damage Link takes. At 0x nothing hurts him, though hits still knock him back. 1x is the game's own damage.",
+    [UI_MENU_LINK_REGEN] = "Slow healing",
+    [UI_MENU_LINK_REGEN_DESC] = "Link heals by himself out of combat: this many quarter hearts a second. Hearts broken by gloom stay broken. 0 is off.",
+    [UI_MENU_LINK_REGEN_DELAY] = "Healing starts after",
+    [UI_MENU_LINK_REGEN_DELAY_DESC] = "How long after the last hit, by Link or by an enemy, the slow healing starts.",
+    [UI_MENU_LINK_HEARTS] = "Hearts now",
+    [UI_MENU_LINK_HEARTS_DESC] = "Sets Link's hearts, in quarters. Hearts broken by gloom cannot be filled this way.",
+    [UI_MENU_LINK_MAX_HEARTS] = "Heart containers",
+    [UI_MENU_LINK_MAX_HEARTS_DESC] = "Sets how many hearts Link has at most, from 3 to 40. This is saved with your game. The change does not give Lights of Blessing back or take them.",
+    [UI_MENU_LINK_STAMINA] = "Stamina now",
+    [UI_MENU_LINK_STAMINA_DESC] = "Sets how full Link's stamina is, in wheels.",
+    [UI_MENU_LINK_MAX_STAMINA] = "Stamina wheels",
+    [UI_MENU_LINK_MAX_STAMINA_DESC] = "Sets how much stamina Link has at most, from 1 to 3 wheels in steps of a fifth. This is saved with your game.",
+    [UI_MENU_LINK_HEAL] = "Heal Link",
+    [UI_MENU_LINK_HEAL_DESC] = "Fills Link's hearts and stamina. Hearts broken by gloom stay broken.",
+    [UI_MENU_LINK_KILL] = "Defeat Link",
+    [UI_MENU_LINK_KILL_DESC] = "Link loses all his hearts at once, as if hit. A fairy can still help him unless fairies are turned off below.",
+    [UI_MENU_LINK_ENEMIES] = "Defeat all enemies nearby",
+    [UI_MENU_LINK_ENEMIES_DESC] = "Defeats every enemy that is loaded around Link; they leave their usual items. Story bosses, Phantom Ganon and the dragons are left alone, because their fights go in steps.",
+    [UI_MENU_LINK_DROP] = "Copies of dropped items",
+    [UI_MENU_LINK_DROP_DESC] = "When you drop a material Link holds, or a weapon, bow or shield from the inventory, this many extra copies appear in front of him. Copied weapons are new and keep what is fused to them, but not their bonus. 0 is off.",
     [UI_MENU_NATIVE_ATTACK_SPEED] = "Attack speed", [UI_MENU_NATIVE_ATTACK_SPEED_DESC] = "Multiplies melee attack animation speed (1.5x or 2x).",
     [UI_MENU_NATIVE_DAY_LENGTH] = "Day length", [UI_MENU_NATIVE_DAY_LENGTH_DESC] = "Slows the world clock so days last 2x, 3x or 4x longer (ignored while Time stop is on).",
     [UI_MENU_WORLD_GROUP] = "World",
@@ -1857,6 +2692,114 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_WEATHER_THUNDER_RAIN] = "Thunder and rain", [UI_MENU_WORLD_WEATHER_SUNSHOWER] = "Sunshower",
     [UI_MENU_WORLD_BLOOD_SKY] = "Blood Moon sky",
     [UI_MENU_WORLD_BLOOD_SKY_DESC] = "Tints the sky the Blood Moon's red, as on the night before one rises. Only the look changes: no Blood Moon happens and no enemies return. 0 % turns it off.",
+    [UI_MENU_SPAWN_GROUP] = "Spawn",
+    [UI_MENU_SPAWN_CATEGORY] = "Category",
+    [UI_MENU_SPAWN_CATEGORY_DESC] = "The kind of actor the Actor row lists. The names are the game's own, from your game files.",
+    [UI_MENU_SPAWN_ACTOR] = "Actor",
+    [UI_MENU_SPAWN_ACTOR_DESC] = "What Spawn makes. Press A to pick from the whole list.",
+    [UI_MENU_SPAWN_NAME] = "Actor name",
+    [UI_MENU_SPAWN_NAME_DESC] = "Type an actor's internal name (such as Enemy_Lynel_Dark), or its shown name when that is one word, and press Enter to spawn it with the settings above. Shift gives capitals and, with minus, the underscore. A name the list does not know is spawned as typed: actors outside the list can do nothing, misbehave or crash the game.",
+    [UI_MENU_SPAWN_COUNT] = "How many",
+    [UI_MENU_SPAWN_COUNT_DESC] = "How many actors one spawn makes, in rows of ten. Many strong enemies at once slow the game down.",
+    [UI_MENU_SPAWN_DISTANCE] = "Distance",
+    [UI_MENU_SPAWN_DISTANCE_DESC] = "How far in front of Link or the free camera the actors appear, in metres.",
+    [UI_MENU_SPAWN_WEAPON] = "Weapon",
+    [UI_MENU_SPAWN_WEAPON_DESC] = "The weapon a spawned enemy holds. Not every enemy can hold every kind (a Lizalfos uses no shield).",
+    [UI_MENU_SPAWN_SHIELD] = "Shield",
+    [UI_MENU_SPAWN_SHIELD_DESC] = "The shield a spawned enemy carries.",
+    [UI_MENU_SPAWN_BOW] = "Bow",
+    [UI_MENU_SPAWN_BOW_DESC] = "The bow a spawned enemy carries.",
+    [UI_MENU_SPAWN_FUSE] = "Fuse",
+    [UI_MENU_SPAWN_FUSE_DESC] = "A material or weapon fused onto the spawned weapon, or onto the weapon a spawned enemy holds.",
+    [UI_MENU_SPAWN_GO] = "Spawn now",
+    [UI_MENU_SPAWN_GO_DESC] = "Makes the chosen actor with these settings. The spawn-again key (Keybinds, Insert by default) repeats the last spawn in play.",
+    [UI_MENU_SPAWN_REMOVE] = "Take away spawned actors",
+    [UI_MENU_SPAWN_REMOVE_DESC] = "Removes every actor the spawner made that is still in the world. Actors that were picked up, defeated or unloaded are already gone.",
+    [UI_MENU_SPAWN_NONE] = "None",
+    [UI_MENU_SPAWN_ALIVE] = "%d spawned actors in the world",
+    [UI_MENU_SPAWN_ST_MADE] = "Last: made %s x%d",
+    [UI_MENU_SPAWN_ST_REFUSED] = "Last: the game did not make %s (code %d)",
+    [UI_MENU_SPAWN_ST_NO_SAVE] = "Last: load a save first, then spawn %s",
+    [UI_MENU_SPAWN_ST_REMOVED] = "Last: took away %d actors",
+    [UI_MENU_SPAWN_ST_NO_MANAGER] = "Last: the game cannot make %s right now",
+    [UI_MENU_SPAWN_GIVE] = "Add to inventory",
+    [UI_MENU_SPAWN_GIVE_DESC] = "Puts the chosen piece of armor straight into your inventory. The rows for number, distance and gear do not apply to armor. A piece you already carry is not added twice.",
+    [UI_MENU_SPAWN_ST_GIVEN] = "Last: put %s in your inventory",
+    [UI_MENU_SPAWN_ST_HAVE] = "Last: you already have %s",
+    [UI_MENU_SPAWN_ST_FULL] = "Last: no room in your inventory for %s",
+    [UI_MENU_SPAWN_NO_LIST] = "The game's text could not be read, so there is no list. Typed actor names still work.",
+    [UI_MENU_SPAWN_UNAVAILABLE] = "Not available on this game version",
+    [UI_MENU_SPAWN_CAT_ENEMIES] = "Enemies",
+    [UI_MENU_SPAWN_CAT_WEAPONS] = "Weapons",
+    [UI_MENU_SPAWN_CAT_BOWS] = "Bows and arrows",
+    [UI_MENU_SPAWN_CAT_SHIELDS] = "Shields",
+    [UI_MENU_SPAWN_CAT_FOOD] = "Roasted and frozen food",
+    [UI_MENU_SPAWN_CAT_MATERIALS] = "Materials",
+    [UI_MENU_SPAWN_CAT_ZONAI] = "Zonai devices",
+    [UI_MENU_SPAWN_CAT_ANIMALS] = "Animals and horses",
+    [UI_MENU_SPAWN_CAT_ARMOR] = "Armor",
+    [UI_MENU_SPAWN_CAT_OBJECTS] = "Objects",
+    [UI_MENU_SPAWN_CAT_MODS] = "Other actors from mods",
+    [UI_MENU_SPAWN_SIZE] = "Size",
+    [UI_MENU_SPAWN_SIZE_DESC] = "How big the actors are, against their usual size. Very large or very small ones can move oddly or get stuck.",
+    [UI_MENU_SPAWN_PLACE] = "Where",
+    [UI_MENU_SPAWN_PLACE_DESC] = "In front of Link, in front of the free camera where it looks (in front of Link while it is off), or at map coordinates you type. A place far from Link is not loaded, so the actors fall or vanish there.",
+    [UI_MENU_SPAWN_PLACE_LINK] = "In front of Link",
+    [UI_MENU_SPAWN_PLACE_CAMERA] = "At the free camera",
+    [UI_MENU_SPAWN_PLACE_SPOT] = "At coordinates",
+    [UI_MENU_SPAWN_SPOT] = "Coordinates",
+    [UI_MENU_SPAWN_SPOT_DESC] = "Type the three numbers the game's map shows, with spaces between them: east, north, height.",
+    [UI_MENU_SPAWN_SPOT_LINK] = "Use Link's position",
+    [UI_MENU_SPAWN_SPOT_LINK_DESC] = "Fills in the coordinates of the place where Link stands now.",
+    [UI_MENU_SPAWN_OFF_RIGHT] = "Move right",
+    [UI_MENU_SPAWN_OFF_RIGHT_DESC] = "Shifts the spawn to the right, or to the left below 0. At coordinates: east and west.",
+    [UI_MENU_SPAWN_OFF_UP] = "Move up",
+    [UI_MENU_SPAWN_OFF_UP_DESC] = "Shifts the spawn up, or down below 0.",
+    [UI_MENU_SPAWN_OFF_FORWARD] = "Move forward",
+    [UI_MENU_SPAWN_OFF_FORWARD_DESC] = "Shifts the spawn further away, or closer below 0. At coordinates: north and south.",
+    [UI_MENU_SPAWN_HEALTH] = "Health",
+    [UI_MENU_SPAWN_HEALTH_DESC] = "The health of a spawned enemy or animal. 0 leaves it its own.",
+    [UI_MENU_SPAWN_DROP] = "Drops",
+    [UI_MENU_SPAWN_DROP_DESC] = "What a spawned enemy leaves behind when it is defeated, in place of its usual loot.",
+    [UI_MENU_SPAWN_VALUE] = "Custom value",
+    [UI_MENU_SPAWN_VALUE_DESC] = "Type a value the game's own placed actors can carry, as Name=Value (such as Drop__DropTable=NoDrop), and press Enter. true or false, a whole number, a number with a point or a name. Name= takes it out again. A value the actor does not know does nothing; a wrong one can misbehave or crash the game.",
+    [UI_MENU_SPAWN_VALUE_BAD] = "That is not a value: type Name=Value, up to 12 of them.",
+    [UI_MENU_SPAWN_VALUES_CLEAR] = "Clear custom values",
+    [UI_MENU_SPAWN_VALUES_CLEAR_DESC] = "Takes out all the custom values listed above.",
+    [UI_MENU_SPAWN_OTHER] = "%s (not in the list)",
+    [UI_MENU_SPAWN_SETUPS] = "Saved spawn setups",
+    [UI_MENU_SPAWN_SETUP_LOAD] = "Load a setup",
+    [UI_MENU_SPAWN_SETUP_LOAD_DESC] = "Fills in the rows of the Spawn group from a saved setup. Spawn now then makes it.",
+    [UI_MENU_SPAWN_SETUP_SAVE] = "Save this setup",
+    [UI_MENU_SPAWN_SETUP_SAVE_DESC] = "Keeps everything chosen in the Spawn group as a small text file in the spawns folder of your profile.",
+    [UI_MENU_SPAWN_SETUP_NAME] = "Save under a name",
+    [UI_MENU_SPAWN_SETUP_NAME_DESC] = "Type a name and press Enter to save the setup under it. A setup of the same name is replaced.",
+    [UI_MENU_SPAWN_SETUP_DELETE] = "Delete the setup",
+    [UI_MENU_SPAWN_SETUP_DELETE_DESC] = "Deletes the setup shown under Load a setup.",
+    [UI_MENU_SPAWN_SETUP_LOADED] = "Loaded %s",
+    [UI_MENU_SPAWN_SETUP_PARTLY] = "Loaded %s, without the gear this game does not have now",
+    [UI_MENU_SPAWN_SETUP_BAD] = "%s is damaged at line %d, so nothing was loaded",
+    [UI_MENU_SPAWN_SETUP_SAVED] = "Saved %s",
+    [UI_MENU_SPAWN_SETUP_NOT_SAVED] = "%s could not be saved",
+    [UI_MENU_SPAWN_SETUP_DELETED] = "Deleted %s",
+    [UI_MENU_RANDOM_GROUP] = "Randomizer",
+    [UI_MENU_RANDOM_NOTE] = "Works on the overworld and the Depths from the next start. Use a save you do not mind losing.",
+    [UI_MENU_RANDOM_ENEMIES] = "Random enemies",
+    [UI_MENU_RANDOM_ENEMIES_DESC] = "Each ordinary enemy becomes another ordinary one, and flying ones another flyer. Camps stay camps. Story and quest enemies, shrines and dungeons keep their own.",
+    [UI_MENU_RANDOM_BOSSES] = "Random bosses",
+    [UI_MENU_RANDOM_BOSSES_DESC] = "Each roaming Hinox, Talus, Frox and Lynel becomes another of them. Story bosses keep their places.",
+    [UI_MENU_RANDOM_ITEMS] = "Random items",
+    [UI_MENU_RANDOM_ITEMS_DESC] = "Mushrooms, plants and fruit in the wild become others, and so do the ores, arrows, rupees and monster parts in chests and crates. One-off treasures stay where they are.",
+    [UI_MENU_RANDOM_WEAPONS] = "Random weapons",
+    [UI_MENU_RANDOM_WEAPONS_DESC] = "Weapons, bows and shields lying around, in chests and in enemies' hands become others of the same kind. Rare ones stay where they are.",
+    [UI_MENU_RANDOM_SIZES] = "Random sizes",
+    [UI_MENU_RANDOM_SIZES_DESC] = "Enemies, bosses, mushrooms, plants and fruit get a random size, from half to double.",
+    [UI_MENU_RANDOM_SEED] = "Seed",
+    [UI_MENU_RANDOM_SEED_DESC] = "The number the changes are drawn from. The same number gives the same world at every start; another one gives another world.",
+    [UI_MENU_SPAWN_AGAIN_KEY] = "Spawn again",
+    [UI_MENU_SPAWN_AGAIN_KEY_DESC] = "The key that spawns the actor spawner's last setup again (Cheats, Spawn).",
+    [UI_MENU_SPAWN_AGAIN_PAD] = "Spawn again",
+    [UI_MENU_SPAWN_AGAIN_PAD_DESC] = "The gamepad combo that spawns the actor spawner's last setup again (Cheats, Spawn).",
     [UI_MENU_GRP_SHADOWS] = "Shadows",
     [UI_MENU_GRP_AO] = "Ambient occlusion",
     [UI_MENU_GRP_SSR] = "Screen-space reflections",
@@ -1872,7 +2815,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_WLIGHT] = "Placed lights",
     [UI_MENU_WLIGHT] = "Placed lights",
     [UI_MENU_WLIGHT_DESC] = "Lets you set down up to four lights in the world. They stay where you put them, also "
-                            "after a restart. Press the Place light key (F3 by default, Keybinds tab) to set one "
+                            "after a restart. Press the Place light key (F3 by default, Controls, Keybinds) to set one "
                             "above the character; press it again while standing at a light to take that one away. "
                             "With the free camera on, the light goes where the camera is. A fifth light replaces "
                             "the oldest.",
@@ -1898,12 +2841,76 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_COUNT] = "%d of 4 placed",
     [UI_MENU_WLIGHT_KEY] = "Place light key",
     [UI_MENU_WLIGHT_KEY_DESC] = "A key or mouse button that sets a light down above the character (at the free "
-        "camera while that is on), or takes away the light standing there (Lighting tab, Placed lights). F3 by "
+        "camera while that is on), or takes away the light standing there (Graphics, Lighting, Placed lights). F3 by "
         "default; while it is set it presses no other button.",
     [UI_MENU_WLIGHT_PAD] = "Place light button",
     [UI_MENU_WLIGHT_PAD_DESC] = "Gamepad button or combo that sets down or takes away a placed light, as the key "
         "above does; buttons by position joined with +. none by default. Changes while the game runs.",
     [UI_MENU_WLIGHT_PLACED] = "Light placed (%.0f of 4)", [UI_MENU_WLIGHT_REMOVED] = "Light removed (%.0f left)",
+    [UI_MENU_GRP_PARTICLES] = "Particles",
+    [UI_MENU_GRP_PART_AIR] = "In the air",
+    [UI_MENU_GRP_PART_RAIN] = "In the rain",
+    [UI_MENU_PART_WHEN] = "When they show",
+    [UI_MENU_PART_WHEN_DESC] =
+        "Automatic follows the time, the weather and the place: fireflies on dry nights, butterflies on dry days, "
+        "leaves where trees grow, embers around Death Mountain, snow while it snows, water while it rains. Nothing "
+        "falls or flies in caves, in houses and in the Depths. Always shows whatever has an amount below, everywhere.",
+    [UI_MENU_PART_AUTO] = "Automatic",
+    [UI_MENU_PART_ALWAYS] = "Always",
+    [UI_MENU_PART_FIREFLIES] = "Fireflies",
+    [UI_MENU_PART_FIREFLIES_DESC] = 
+        "Small glowing insects that drift over the ground at night and blink. 100 is a warm summer night; 0 turns "
+        "them off.",
+    [UI_MENU_PART_BUTTERFLIES] = "Butterflies",
+    [UI_MENU_PART_BUTTERFLIES_DESC] = "Butterflies in a few colors that flutter about by day. 0 turns them off.",
+    [UI_MENU_PART_LEAVES] = "Falling leaves",
+    [UI_MENU_PART_LEAVES_DESC] = "Leaves that tumble down and blow with the wind. 0 turns them off.",
+    [UI_MENU_PART_ASH] = "Ash and embers",
+    [UI_MENU_PART_ASH_DESC] = "Flakes of ash and glowing embers in the air. 0 turns them off.",
+    [UI_MENU_PART_SNOW] = "Snowflakes",
+    [UI_MENU_PART_SNOW_DESC] = "Snow around the camera, on top of the snow the game draws itself. 0 turns it off.",
+    [UI_MENU_RAIN_LENS] = "Drops on the lens",
+    [UI_MENU_RAIN_LENS_DESC] = 
+        "Beads of water on the camera lens while it rains, and drops that run down it. They dry when the rain stops"
+        " or you take shelter. 0 turns them off.",
+    [UI_MENU_RAIN_DRIPS] = "Dripping edges",
+    [UI_MENU_RAIN_DRIPS_DESC] = 
+        "Water that drips from the edges of roofs, rocks, branches and characters while it rains and for a while "
+        "after. 0 turns it off.",
+    [UI_MENU_GRP_EMITTER] = "Placed particles",
+    [UI_MENU_EMITTER] = "Placed particles",
+    [UI_MENU_EMITTER_DESC] = 
+        "Lets you set down up to eight spots in the world that give off particles, at any time and in any weather. "
+        "They stay where you put them, also after a restart. Use the button below or the Place particles key "
+        "(Controls, Keybinds). A ninth replaces the oldest.",
+    [UI_MENU_EMITTER_KIND] = "New spot: particles",
+    [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_EMBERS] = "Embers",
+    [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
+    [UI_MENU_EMITTER_AMOUNT_DESC] = 
+        "How many particles the next spot you place gives off. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_RADIUS] = "New spot: reach",
+    [UI_MENU_EMITTER_RADIUS_DESC] = 
+        "How far the particles of the next spot you place spread, in meters. Spots already placed keep theirs.",
+    [UI_MENU_EMITTER_PLACE] = "Place or remove a spot here",
+    [UI_MENU_EMITTER_PLACE_DESC] = 
+        "Does what the Place particles key does: sets a spot down at the character's feet (at the free camera while"
+        " that is on), or takes away the spot that is there.",
+    [UI_MENU_EMITTER_CLEAR] = "Remove all placed particles",
+    [UI_MENU_EMITTER_CLEAR_DESC] = "Takes away every spot you placed.",
+    [UI_MENU_EMITTER_COUNT] = "%d of 8 placed",
+    [UI_MENU_EMITTER_KEY] = "Place particles key",
+    [UI_MENU_EMITTER_KEY_DESC] = 
+        "A key or mouse button that sets down a spot that gives off particles, or takes away the one that is there,"
+        " while Placed particles is on (Graphics, Particles). None by default; while it is set it presses no other "
+        "button.",
+    [UI_MENU_EMITTER_PAD] = "Place particles button",
+    [UI_MENU_EMITTER_PAD_DESC] = 
+        "Gamepad button or combo that sets down or takes away a particle spot, as the key above does; buttons by "
+        "position joined with +. none by default. Changes while the game runs.",
+    [UI_MENU_EMITTER_PLACED] = "Particles placed (%.0f of 8)",
+    [UI_MENU_EMITTER_REMOVED] = "Particles removed (%.0f left)",
     [UI_MENU_MOTION_BLUR] = "Motion blur",
     [UI_MENU_MOTION_BLUR_DESC] = "Blurs the world along the camera's movement when you turn or run, as a film camera "
                                  "does. Link and other characters stay sharp. 50 is a film camera's look; 0 turns "
@@ -1952,9 +2959,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SCENERY_CLOUD_SIZE_DESC] = "How big each cloud is. Restart required.",
     [UI_MENU_SCENERY_CLOUD_SPEED] = "Cloud speed",
     [UI_MENU_SCENERY_CLOUD_SPEED_DESC] = "How fast the clouds drift. 0 stops them. Restart required.",
-    [UI_MENU_SCENERY_CLOUD_HIGH] = "Clouds among the sky islands",
-    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer so clouds also drift past the sky islands, not only "
-                                        "over the surface. Restart required.",
+    [UI_MENU_SCENERY_CLOUD_HIGH] = "Higher clouds",
+    [UI_MENU_SCENERY_CLOUD_HIGH_DESC] = "Raises the cloud layer higher above the land. Restart required.",
     [UI_MENU_SCENERY_SKY_BIOMES] = "Sky biomes",
     [UI_MENU_SCENERY_SKY_BIOMES_DESC] = "Gives each sky island the climate of the land below it, with that land's "
                                         "weather and light, as the Hebra and Gerudo skies already have. Off: most sky "
@@ -1982,7 +2988,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_LANGUAGE] = "Language",
     [UI_MENU_GRP_PRESENCE] = "Presence",
     [UI_MENU_GRP_BUILD] = "Build",
-    [UI_MENU_KEYBINDS_NOTE] = "Set on the Keybinds tab",
+    [UI_MENU_KEYBINDS_NOTE] = "Set under Controls, Keybinds",
     [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "Fullscreen is on, so the window size is not used; turn Fullscreen off to pick "
                                        "one.",
     [UI_MENU_WINDOW_SIZE_TYPED] = "Custom window size",
@@ -2060,7 +3066,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "the list; pick one to load it.",
     [UI_MENU_VERSION_LABEL] = "Version",
     [UI_MENU_VERSION_NOTE] = "Copy system info has the rest",
-    [UI_MENU_VERSION_DESC] = "The port build and the game update in use. Copy system info (Advanced tab, Diagnostics) "
+    [UI_MENU_VERSION_DESC] = "The port build and the game update in use. Copy system info (System, Problem reports) "
                              "puts them with the GPU, driver and Vulkan details for a bug report.",
     [UI_MENU_FIXED_MENU] = "Settings menu",
     [UI_MENU_FIXED_MENU_DESC] = "Opens and closes this menu. The keys are fixed; the gamepad combo follows the "
@@ -2070,7 +3076,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FIXED_FULLSCREEN_DESC] = "Switches borderless fullscreen on and off and saves it in totk.ini. A fixed "
                                       "key.",
     [UI_MENU_FIXED_FLIGHT_DESC] = "Writes the flight recorder's last frames to the log folder, while the flight "
-                                  "recorder is on (Advanced tab). A fixed key.",
+                                  "recorder is on (System, Advanced). A fixed key.",
     [UI_MENU_QUIT_CONFIRM] = "Close the game? Progress since the last save is lost.",
     [UI_MENU_GRP_MENU_BG] = "Menu background",
     [UI_MENU_MENU_BG] = "Background image",
@@ -2089,7 +3095,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_BG_RELOAD_DESC] = "Reads the backgrounds folder again, for pictures added while the game runs.",
     [UI_MENU_MENU_BG_EMPTY] = "No pictures in the backgrounds folder yet",
     [UI_MENU_THEME] = "Menu theme",
-    [UI_MENU_THEME_DESC] = "Colour palette for the F1 settings menu: Default (black pyramid: charcoal stone on royal blue with gold accents), Zonai (deep slate with emerald and gold), Sheikah (midnight navy with cyan and amber), Blood Moon (obsidian with crimson and warm ivory), Light (warm parchment with dark ink), Ryan Keijzer (the channel logo: outline black and hair brown with the logo's teal), or Custom (your own colours from the rows below). Applies at once.",
+    [UI_MENU_THEME_DESC] = "Colour palette for the F1 settings menu. Default (black pyramid: charcoal stone on royal blue with gold accents), Zonai (deep slate with emerald and gold), Sheikah (midnight navy with cyan and amber), Blood Moon (obsidian with crimson and warm ivory), Light (warm parchment with dark ink), Ryan Keijzer (the channel logo: outline black and hair brown with the logo's teal), or Custom (your own colours from the rows below). Applies at once.",
     [UI_MENU_THEME_DEFAULT] = "Default",
     [UI_MENU_THEME_ZONAI] = "Zonai",
     [UI_MENU_THEME_SHEIKAH] = "Sheikah",
@@ -2203,8 +3209,47 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_PREVIEW] = "Try on armor",
     [UI_MENU_ARMOR_PREVIEW_DESC] = "On the armor tab, Link in the inventory shows the piece under the cursor before you "
                                    "equip it. In the set rows he shows the selected set or piece. ZL pins the piece, so it "
-                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces. "
+                                   "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_DYE] = "Dye outfit",
+    [UI_MENU_DYE_ALL] = "Whole outfit",
+    [UI_MENU_DYE_HEAD] = "Head",
+    [UI_MENU_DYE_BODY] = "Body",
+    [UI_MENU_DYE_LEGS] = "Legs",
+    [UI_MENU_DYE_DESC] = "Dyes the clothes Link is wearing, at once and for free. No dye shop or materials needed. The dye "
+                         "is saved with your game like one from the shop. Default takes it off.",
+    [UI_MENU_DYE_MIXED] = "Mixed",
+    [UI_MENU_DYE_NOTHING] = "Nothing worn here",
+    [UI_MENU_DYE_CANNOT] = "This piece cannot be dyed",
+    [UI_MENU_DYE_0] = "Default",
+    [UI_MENU_DYE_1] = "Blue",
+    [UI_MENU_DYE_2] = "Red",
+    [UI_MENU_DYE_3] = "Yellow",
+    [UI_MENU_DYE_4] = "White",
+    [UI_MENU_DYE_5] = "Black",
+    [UI_MENU_DYE_6] = "Purple",
+    [UI_MENU_DYE_7] = "Green",
+    [UI_MENU_DYE_8] = "Light blue",
+    [UI_MENU_DYE_9] = "Navy",
+    [UI_MENU_DYE_10] = "Orange",
+    [UI_MENU_DYE_11] = "Pink",
+    [UI_MENU_DYE_12] = "Crimson",
+    [UI_MENU_DYE_13] = "Light yellow",
+    [UI_MENU_DYE_14] = "Brown",
+    [UI_MENU_DYE_15] = "Gray",
+    [UI_MENU_GRP_ZGW_COLORS] = "ZGW colors",
+    [UI_MENU_ZGWC_SCOPE] = "Change for",
+    [UI_MENU_ZGWC_SCOPE_DESC] = "All outfits changes the colors every outfit shares. This outfit only gives the clothes "
+                                "worn now colors of their own.",
+    [UI_MENU_ZGWC_SCOPE_ALL] = "All outfits",
+    [UI_MENU_ZGWC_SCOPE_OWN] = "This outfit only",
+    [UI_MENU_ZGWC_SKIN] = "Skin",
+    [UI_MENU_ZGWC_HAIR] = "Hair",
+    [UI_MENU_ZGWC_EYES] = "Eyes",
+    [UI_MENU_ZGWC_NAILS] = "Nails",
+    [UI_MENU_ZGWC_DESC] = "The same colors as ZGW's Advanced Customisation in the dye shop, and saved in the same place.",
+    [UI_MENU_ZGWC_SHARED] = "Use the shared colors",
+    [UI_MENU_ZGWC_SHARED_DESC] = "The clothes worn now go back to the colors all outfits share.",
     [UI_MENU_GRP_UI_LAYOUT] = "Inventory layout",
     [UI_MENU_UI_LAYOUT] = "Layout",
     [UI_MENU_UI_LAYOUT_DESC] = "Where the inventory's panels are and how big. Pick one of your saved layouts, or the game's own. It changes at once.",

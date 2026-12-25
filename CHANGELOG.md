@@ -1,7 +1,8 @@
 # Changelog
 
-The fork's releases, newest first. Each is a tag on `main` with a setup on the
-[releases page](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases). The upstream bases are
+The fork's releases, newest first. Each is a tag on `main`. The
+[releases page](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases) offers every release of the
+newest line and the last one of the older lines worth keeping. The upstream bases are
 [TotK Recomp 0.5.1](https://github.com/valentderah/totk-pc-recomp) (v1.0–v1.2), its 0.5.2 line (v1.3 to v1.3.6.1)
 and its 0.5.3 preview (v1.3.6.2 on).
 
@@ -61,9 +62,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quality of life:** Ultrahand part limit 128, durability numbers, a pipeline profiler and the port's high-frame-rate
   fixes.
 - **Master volume** goes up to 200% on the Sound tab. Music, effects and voices keep their own sliders.
-- **Sound mutes and a hidden item sparkle:** five separate switches silence the pickup chime, the talk cue, the other
-  A-button cues, the pouch-full refusal and the dialogue clicks (Sound tab), and one hides the glint on items lying on
-  the ground (Quality of life tab). All off by default.
+- **Sound mutes and a hidden item sparkle:** seven separate switches silence the pickup chime, the talk cue, the other
+  A-button cues, the pouch-full refusal, the dialogue clicks, hearts filling up and hearts breaking (Sound tab), and
+  one hides the glint on items lying on the ground (Quality of life tab). All off by default.
 
 - **Autobuild share codes:** paste a code someone shared and the build joins your Autobuild history; share your own
   as a code or a `.cai` file (Autobuild tab).
@@ -72,19 +73,305 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Switch controllers:** HD rumble on a Pro Controller or a single Joy-Con, and the gyro restarts itself when it
   stays silent after a Bluetooth connection (Controls tab).
 - **Hide parts of the HUD** one by one, hide the sun's lens flare, and a list of the mods in use at start.
+- **Photo tools:** the free camera travels with Link, circles him or keeps aiming at him, with photo, colour look and
+  framing guide buttons, five depth of field blur styles, a self-timer and cuts to common picture shapes (Camera & photo
+  tab).
+- **Try on armor in the inventory** before you equip it, pin pieces to build an outfit and equip them all at once
+  (Inventory+ tab, off by default).
+- **Arrange the inventory with the mouse:** move and stretch its panels, save layouts and switch between them
+  (Inventory+ tab; the game's own layout is the default).
+- **Weapon durability slider and Free Autobuild:** weapons that wear out up to 10 times slower, and Autobuild without
+  Zonaite. Both off by default.
+- **Window mode:** windowed, borderless or exclusive fullscreen (Display tab).
+- **Actor spawner:** put enemies, weapons, food, Zonai devices, animals and more in front of Link (Cheats tab).
+- **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
+  tabs).
 
 ## Unreleased
 
+- **Companion, mod options while you play:** the options of a TKMM mod can be chosen and saved while the game runs.
+  They were greyed out until you closed it. Close the game and start it again to merge the mod with your choice.
+- **The project's own license comes with every download:** Setup's `licenses` folder now holds it as
+  `TotK-Recomp-LICENSE.txt`, on Windows and Linux.
+- **Smoother Purah Pad photos:** the photo is made from every pixel of the picture, where the game skipped most of them at
+  a high resolution, so edges and fine detail come out clean. Photos keep their size, so the album and the photo quests
+  work as before. ([#381](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/381))
+- **Ray tracing explains a lost frame:** each frame now has its own camera data in the ray tracing history pass, which frames
+  shared before, and the log names the reason when ray tracing drops out for a frame. A few such lines while a save loads or
+  after a teleport are normal.
+- **Setup copes with a PC that fails at random:** a translation worker that crashes no longer leaves Setup waiting forever at
+  "Writing C code". Setup writes only the missing parts again, and tries a failed tool or a crashed compiler once more with
+  less load. One random failure no longer costs you a mod's code: when Setup did have to leave it out (ZGW stays off then),
+  the last page says so and the next Setup run tries again. If a tool only worked on another try, Setup warns that the
+  processor or memory may be unstable. It cannot repair such a PC. The log names the processor, and each try keeps its own log.
+- **Cheaper calls inside the game code:** the calls between the game's own functions do less work, about 5 % fewer processor
+  instructions in the busiest code on 1.2.1 and 1.4.3. Frame rates have not been compared yet. Setup rebuilds the game's
+  code once for it.
+- **No more line across Zelda's forehead with Cel shading off:** the skin's shine stepped in a hard line above the
+  brows, down the middle of the forehead and around the nose, brighter on one side and moving with the sun. Skin
+  shine now has 48 levels instead of 7, and the recomp no-cel-shading changes for ZGW's Zelda blend it over her face
+  and body, across the seams of ZGW's texture layout. Setup makes the new skin maps the next time it runs; until then
+  the old ones keep working. Thanks to death0425 for the report.
+- **Faster game code:** Setup compiles the game's floating-point math in a lighter form, taken from TotK Recomp 0.5.4.
+  Test builds without the recorded speed profile ran about 4 % faster on 1.2.1 and 6 % faster on 1.4.3 on our test PC.
+  Setup rebuilds the game's code once for it.
+- **Fixes from TotK Recomp 0.5.4:** new inventory pictures no longer miss parts of the item (`pipe_icon_wait`, on by
+  default; pictures already saved stay as they are), and reverb in 5.1 sound goes to the right speakers. Pressing a
+  key right after the controller's menu button no longer closes the game, textures fall back to normal memory when the
+  graphics card is full, and a mod's plugin gets another try when Windows has taken its memory address. Setup tries
+  again after a compiler crash and recovers a build kit left half upgraded. Thanks to the TotK Recomp team.
+- **Placed objects finish fading in above 63 fps (1.4.3):** one more place where the game added 2.1 x the frame time, cut to a
+  whole number, to an object's opacity. Above about 63 fps that is 0, so the object could stay see-through or invisible until a
+  slower frame. The other four places were fixed before.
+- **Smaller picture fixes:** rendered textures that exist only on the graphics card are kept longer when very many
+  textures are in memory, a grass distance below 100 % reuses the last frame's grass cut map as the full distance does,
+  and HDR is found on displays whose driver lists more than 64 picture formats.
+- **Hood up / down:** a key or a controller combo lowers or raises the Hylian Hood in play, as Cece in Hateno Village
+  does (`hood_key`, `hood_pad`, on the Keybinds tab; none by default), with and without ZGW. A saved armor set still
+  counts as worn with the hood the other way.
+- **Inventory+ in clean photos:** a screenshot with *Clean photos* on (the default) still leaves out the FPS counter,
+  messages and the port's other overlays, and now keeps the Inventory+ screens, which take the place of the game's own
+  inventory. With *Photo size* on the game's resolution, a photo with such a screen is the window's size.
+- **ZGW poses on the ability wheel (ZGW patch, new):** a switch under ZGW on the Mods tab turns the wheel's Map slot into
+  *ZGW*, with the logo from your own ZGW files, and opens ZGW's pose menu from there. In it, `A` picks the pose and `B`
+  leaves. The map still opens with Minus. Off by default, works at once; game 1.2.1 and 1.4.3.
+- **ZGW poses in normal play (ZGW patch, new):** with this switch under ZGW on the Mods tab, your character holds the pose you
+  picked in ZGW's pose menu whenever you stand still, not only in the selfie camera. Walk and the game's own animations
+  return; pick the pose again to stop. Off by default, works at once; game 1.2.1 and 1.4.3.
+- **Several patches per mod:** a mod such as ZGW can now have more than one patch, each with its own switch under the
+  mod on the Mods tab (`mod_patches_off`, `mod_patches_on`). A patch can be off by default and bring its own
+  description. When two patches change the same file, the one shown first is used and the log says so.
+- **Every effect of an armor piece in the inventory:** a piece with more than one effect, as many of ZGW's are, now shows
+  all of their icons in the armor grid, and the list beside Link names every effect of what he wears with its level. The
+  game itself showed one effect per piece. The effects always worked, only the inventory left them out. Works on game
+  1.2.1 and 1.4.3.
+- **Looks at the camera:** under *F1 › Camera › Free camera › Follow Link*, *Look at the camera* makes the player
+  look at the free camera, with the eyes or with the head and eyes, and look ahead again when it goes behind. The
+  head turns up to 45° and the eyes lead it; the eyes move on characters with movable eyes, such as ZGW's Zelda. Off
+  by default (`freecam_player_look`).
+- **Majora's Mask everywhere (cheat, new):** a switch on the Cheats tab makes monsters act as if you wore Majora's
+  Mask. They see you and leave you alone until you hit one, which fights back. Bosses and enemies that ignore the mask
+  still attack. Off by default; game 1.2.1 and 1.4.3.
+- **Animals ignore Link (cheat, new):** birds, deer, boar, fish, blupees and other wildlife no longer notice you, for
+  hunting and photos. Farm animals and dogs ignore you too; hits, fire and blasts still scare them, and bears, wolves,
+  horses and cuccos act as usual. On the Cheats tab, off by default (`cheat_animals`); game 1.2.1 and 1.4.3.
+- **A new settings menu:** tabs along the top, one page per subject, and the game in view beside the settings while you
+  change them. Start gathers the common settings and everything you changed, each row says what it does in one sentence,
+  fine-tuning stays folded away, and the search shows the settings themselves so you can change them there. Hold `H` or
+  the right stick to put the menu aside, press `X` to set a row back to its default, and drag sliders with the mouse.
+  Type an exact value on any slider or number row; it shows the range it takes. Enter, a click elsewhere or moving to
+  another row sets it, `Esc` cancels, and a double-click no longer closes the box. *Restart* and *Quit game* stand at the
+  bottom right of every page, and a page where you changed something can be set back to its defaults in one go.
+  It replaces the old menu. ([guide](docs/menu.md))
+- **Two more settings in the menu:** *Mouse speed with the bow drawn* (`mouse_aim_scale`, game 1.4.3 with the direct
+  mouse camera) and *Ray-traced shadow distance* (`hwrt_shadow_dist`), which were only in totk.ini.
+- **Inventory+, save the outfit you try on:** hold **ZR** on the Armor tab to save the pinned pieces, with what you wear
+  next to them, as the first empty armor set, without putting anything on. A tap still equips them, now when you let the
+  button go. The grid's blue marks of worn pieces and the effect list follow at once after ZR and after a saved set,
+  instead of at the next tab switch or the next time you open the inventory.
+  ([guide](docs/inventory-plus.md#try-armour-on))
+- **Actor spawner, more control:** spawn up to 100 actors at once, from a tenth to ten times their size, in front of Link, at
+  the free camera or at map coordinates, with a shift in every direction. Set their health, what they drop and any other value
+  the game's own placed actors carry, and save whole setups to load again or share
+  (*F1 › Game › Cheats*). ([guide](docs/spawner.md))
+- **Actor randomizer:** other enemies, bosses, items, weapons and sizes across Hyrule and the Depths, each with its own switch
+  and all drawn from a seed you choose. Quest and story actors keep their places. Off by default; use a save you do not mind
+  losing (*F1 › Game › Cheats*). ([guide](docs/randomizer.md))
+- **Auto-attach to arrows:** turn it on under *F1 › Game › Gear*, and the material you last
+  attached goes on the next arrow after every shot. Each arrow still uses one from your pouch. Pick another material to
+  switch, remove it to stop; it also stops when you run out. Off by default (`auto_attach`).
+- **Bigger dream home:** your house in Tarrey Town can have 128 rooms instead of 15, and its shop stocks 99 of most rooms.
+  Turn it on under *F1 › Game › Quality of life* and restart. Keep it on once you have more than 15 rooms, or the game
+  drops the rest. Off by default (`dream_home`). Suggested by motenai. ([guide](docs/mods.md#bigger-dream-home))
+- **Pause the world:** stop Link, enemies, physics, weather, effects and sound where they are and fly the free camera
+  around the moment; the settings menu works too. Use the row on *F1 › Camera › Free camera*, or set a key or a pad
+  combo on *Keybinds* (`pause_key`, `pause_pad`, both off by default).
+- **Teleport to coordinates and to your own places:** on *F1 › Game › Teleport*, type the three numbers the minimap
+  shows and Link goes there, at once when it is near and with a loading screen when it is far. Save the spot he stands
+  on, name your places, go to them again or delete them; *Go back* undoes the last trip. The list is `teleports.txt`
+  next to `totk.exe`, plain text you can share.
+- **See Link while you change settings:** turn on *Show Link beside the menu* under *F1 › Camera › Game camera*,
+  and the camera moves in front of him when the menu opens and back when it closes. Set the side, height, distance and
+  zoom, blur what is behind him, and keep or hide the HUD. Off by default (`menu_cam`).
+- **Poses and expressions:** *F1 › Camera › Poses* lists every animation your game has for Link, well over a thousand, and
+  plays the one you pick: repeat it, slow it down, pause it or step through its frames for a photo. Hold an expression
+  with it or on its own. It works with Zelda from ZGW and her own animations too. Save a favorite and play it with a key
+  or button of your choice (*Keybinds*). Stop, and the game's own animation is back at once.
+  ([guide](docs/poses.md))
+- **No idle fidgeting** (*F1 › Camera › Poses*, off by default): Link stands still instead of yawning, stretching or shaking
+  his hand when you leave him alone (`anim_no_idle`).
+- **Slower, exact free camera moves:** hold the left stick's click or Left Shift in flight, and the camera moves, turns,
+  rolls and zooms at a fifth of the speed. L and R still halve and double the flight speed; the new speed now shows on
+  screen, and your next flight keeps it. Change or turn off the button and key under *Keybinds* (`freecam_slow_pad`,
+  `freecam_slow_key`).
+- **More free camera hotkeys:** in flight, hold both triggers and press a button, or use a key. Left face button or `H`
+  brings the camera back to Link, right face button or `U` undoes the last teleport, D-pad up or `K` adds a path
+  keyframe, top face button or `P` plays or stops the path, D-pad right or `V` goes to the next saved view, and D-pad
+  down or `B` saves the view in an empty slot. `U` also works right after a teleport, with the free camera off. Change
+  them under *Keybinds*.
+- **Camera paths at an even speed:** a path keeps one speed all along, however far apart its keyframes are. Put two
+  keyframes in the same spot for a pause. Your saved paths play this way too; turn *Even speed* off to get the old
+  timing back (`freecam_path_even`).
+- **A camera sequencer:** camera paths have a page of their own, *F1 › Camera › Camera paths*. Give each keyframe its own
+  time and movement (smooth, even, slow start or stop, stay and cut), jump to it, reorder, replace, insert or remove it,
+  and play one stretch or from any keyframe on. Pause, go to any second, and hold the last frame at the end. Move and
+  turn a whole path about its root point, bring a saved one to where you stand, and keep the camera on that point or on
+  Link. A line in the world and a time bar show the path; both start off. Your saved paths load and play as before.
+- **Lock the free camera on to anyone:** point it at a person, enemy, animal or horse and press D-pad left with both
+  triggers held, or `L`. Follow, aim, orbit, dolly zoom and automatic focus then work on that character instead of Link,
+  and *Aim height* picks the head or the feet. Press it again to go back to Link.
+- **Record and replay a free camera flight:** both triggers and the right stick's click, or `O`, record what you fly, up
+  to five minutes; the left stick's click, or `I`, plays it again. *Smooth the replay* evens out shaky steering. The
+  last flight is kept in `freecam-flight.txt` (*F1 › Camera › Camera paths*).
+- **A free camera that stops at walls:** turn on *Stop at walls and ground* and the camera slides along them instead of
+  flying through. It works around Link, where the game has its collision loaded. Off by default (`freecam_walls`).
+- **Flight readout:** speed, field of view, tilt, height and distance to Link or your subject in the corner while you
+  fly, never in a screenshot. Off by default (`freecam_readout`).
+- **Actors on a path:** let the actor you spawned last, Link, or the creature in the middle of the picture travel along a
+  camera path, on the ground or at the path's height, by itself or while the camera follows a path of its own. Up to
+  eight at once (*F1 › Camera › Camera paths › Actors on a path*).
+- **Texture packs take less memory:** the game no longer sets aside twice the extra texture heap. With the 4K pack and
+  ZGW it reserves about 15 GB instead of 18, and with the heap at 16384 MiB about 29 GB instead of 44; textures get as
+  much room as before. *F1 › Mods › Texture packs* now also shows how much texture memory is in use and the most since
+  the start, so you can see whether you need a larger **Extra texture heap**.
+- **Extra texture heap no longer asks for more than your PC has:** at 16384 MiB the game reserves about 29 GB, which could
+  stop it at start on a PC with less memory. It now lowers the extra to what the PC can spare and says so under
+  *F1 › Mods › Texture packs*. What a texture pack needs is never cut. Turn it off with `tex_heap_guard = 0`.
+- **Mute the heart sounds** (*F1 › System › Sound*, off by default, applied at the next start): one switch silences
+  hearts filling up, extra hearts and broken hearts coming back, the other hearts broken by gloom. The low-health alarm
+  stays. Handy with a mod that heals Link little by little. Suggested by insan1tytest.
+- **Normal colors on Autobuild parts:** turn it on under *F1 › Game › Quality of life*, and parts Autobuild makes from
+  Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
+  Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
+  Off by default (`autobuild_normal_look`).
+- **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
+  profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
+  all mods off to see whether a mod causes a problem. Each profile keeps its own marks on the Compendium map.
+  ([guide](docs/companion.md#play-and-profiles))
+- **Problem reports hide more:** the Ctrl+F8 report now also takes out the game folder, your home folder, key files,
+  32-digit hex values and e-mail addresses, as the Companion's report does. The Companion's report now also takes out the
+  computer name.
+- **Hidden fuses:** two switches under *F1 › Game › Gear* stop drawing what is fused to Link's weapon or shield, so they
+  keep their own look while the fuse still gives its power and effects. Magic rods keep showing their gem. Off by
+  default (`fuse_hide_weapon`, `fuse_hide_shield`).
+- **No more reddish lines on the ground with the 4K texture pack:** the HDPacks 4K pack's ground texture has a faint
+  reddish band in nearly every tile, which draws long parallel lines across snow and other open ground. Setup now
+  makes a corrected copy from your own pack, for its 1440p copy too; the pack itself is not changed. Run Setup again if
+  you add the pack or make the 1440p copy later. Its switch is under the pack in the Mods tab.
+- **Dye your outfit from the menu:** *F1 › Game › Gear › Dye outfit* dyes the clothes you wear at once, all together or
+  piece by piece, free and without the dye shop. With ZGW, its skin, hair, eye and nail colors are there too, for all
+  outfits or only the one you wear. Both are saved like a choice made in the shop.
+  ([guide](docs/inventory-plus.md#dye-your-outfit-from-the-menu))
+- **Detailed character shadows (ray tracing):** turn it on under *F1 › Graphics › Ray tracing*, and people get their own
+  rays at full resolution: an arm, the hair or a fold of clothing now shades what lies right under it, instead of the
+  game's blurry blocks. Works within 28 m of the camera and switches live, so you can compare. Off by default
+  (`hwrt_chars`).
+- **Ray tracing at 1440p:** at output sizes where the scene has an odd width or height, such as 2560x1440 with DLAA, the
+  ray-traced sun shadows darkened the finished picture instead of only the sunlight, and the sky light and the bounce
+  light did nothing. All three now work at every size.
+- **Spawn actors from your mods:** the spawner's list (*F1 › Cheats › Spawn*) now includes the new enemies, armor and
+  objects of any mod you have on, with the mod's name under each. It follows the game's language and the names your
+  mods change, and updates when you turn mods on or off. The setup no longer makes the list.
+- **Add armor to your inventory:** pick any armor under *F1 › Cheats › Spawn*, your mods' armor included, and choose
+  **Add to inventory**. Spawned armor used to hang in the air where Link could not pick it up.
+- **Loose cloth:** a slider under *F1 › Mods › Installed mods* that makes capes, hoods, scarves and skirts swing more from less
+  movement, much like in the Switch 2 version. It works on both game versions and with ZGW's outfits; hair and ZGW's
+  body physics stay as they are. At high values cloth can pass through the body. Off by default (`cloth_loose`).
+- **Fixed: long lists in the menu stopped at 128 entries,** which hid most of the spawner's armor and materials.
+- **Actor watcher:** a new page, *F1 › Game › Actors*, lists everything the game has loaded around Link, with distance,
+  type and health. Search and sort it, follow one actor on the screen, and freeze, hide, move or delete it. Off by
+  default (`actor_watcher`).
+- **Enemy health on the screen:** *F1 › Game › HUD › Enemy health* shows a bar, numbers or both above the enemies near
+  Link, up to the distance you choose. Off by default (`enemy_health`, `enemy_health_range`).
+- **Damage per second:** *F1 › Game › HUD › Damage per second* counts what the enemies near Link lose in a fight, with the
+  total and the last hit. Off by default (`damage_meter`).
+- **Stamina bar:** *F1 › Game › HUD › Stamina bar* keeps Link's stamina on the screen as a bar, numbers or both. Off by
+  default (`stamina_bar`).
+- **Durability always visible:** *F1 › Game › HUD › Durability always visible* keeps the uses left on Link's weapon, bow
+  and shield on the screen. Off by default (`durability_hud`).
+- **Particles in the air:** fireflies at night, butterflies by day, falling leaves, ash and embers around Death Mountain
+  and extra snowflakes, each with its own amount under *F1 › Graphics › Particles*. They follow the time and the weather
+  and stay out of caves and houses, or show all the time when you set *When they show* to Always. All off by default.
+  ([guide](docs/graphics-suite.md#particles))
+- **Rain you can see on things:** drops on the camera lens, and water dripping from roofs, rocks and branches while it
+  rains and for a while after (*F1 › Graphics › Particles*, off by default).
+- **Placed particles:** set down up to eight spots in the world that give off fireflies, butterflies, leaves, embers,
+  snow or sparkles, and choose their amount and reach. They stay after a restart. Turn it on under *F1 › Graphics ›
+  Particles*; you can pick a key or gamepad button under *Keybinds*. Off by default (`emitters`).
+- **Cheats for Link and enemies** (top of the *Cheats* tab): set the damage Link deals (0.1 to 100 times, in place of the
+  old 2/4/10/30 choice) and takes (0 to 10 times), and let him heal slowly out of combat. Heal or defeat Link, or
+  defeat every enemy nearby, with one press. Change his hearts, heart containers, stamina and stamina wheels while you
+  play; the maximum values are saved with your game. Dropped materials, weapons, bows and shields can come with up to 20 extra copies
+  (`cheat_damage`, `damage_taken`, `health_regen`, `health_regen_delay`, `drop_copies`).
+- **Fairy and arrow material cheats:** fairies are not used up, or do not save Link at all, and materials put on arrows
+  stay in your pouch, also with *Auto-attach to arrows* (`cheat_fairies`, `cheat_no_fairy`, `cheat_arrow_materials`).
+- **Volumetric fog:** fog that lies over the ground and that light shines into. The sun stands in it in shafts, light falls
+  through a cave's mouth, and torches, lanterns, campfires and your placed lights glow. Set its strength, height, clear
+  distance, sunlight, lamps and tint under
+  *F1 › Graphics › Sky and weather*. Off by default (`vfog`).
+- **Cloud shadows in every weather:** the game's drifting cloud shadows can also show under a cloudy sky, and darker than
+  the game has them. *Sky and weather*, Clouds; 0 keeps the game's own (`cloud_shadows`).
+- **Sky color and environment color:** brightness, saturation and a tint for the sky, and the same for the light on the
+  land. Changes at once (*Sky and weather*; `sky_brightness`, `env_brightness` and their siblings).
+- **Infinite durability and infinite health are safer:** both cheats now ask the game for the maximum. Until now they
+  read it from a place in memory where it only usually is. Nobody reported a wrong number.
+
+## 1.8.0 — 2026-12-23
+
+In short: Spawn actors, try on armor, rearrange the inventory, travel faster and take better photos, with cloth physics fixed at high frame rates.
+
+Highlights:
+
+- **Actor spawner** (Cheats tab): put enemies, weapons, food, Zonai devices and more in front of Link.
+- **Inventory+** lets you try on armor before you equip it, and move its panels with the mouse.
+- **Quick fast travel** takes about half as long, and the picture no longer freezes in the loading screen.
+- **Photo tools and more colour:** a self-timer, framing guides, saved views, five blur styles and split toning.
+- **Cloth, hair and body physics** move the same at any frame rate, also with ZGW.
+- **New switches:** Free Autobuild, weapon durability, a ragdoll button, pickup popups and exclusive fullscreen.
+- **Bigger texture heap,** up to 16384 MiB, for the 4K pack beside ZGW's Zelda patch.
+- **Sharper DLSS and FSR** below native, and TKMM merges with ZGW work as they are.
+
+- **Updating keeps mods with code working (#367):** the first 1.8.0 download, withdrawn the same day, could leave ZGW and
+  other mods with code *On / not used* after an update, because Setup reused the previous build's mod code in a step
+  that cannot link it. Setup now builds that step fresh, and running it on an affected install repairs it. If you
+  already have that first 1.8.0, download 1.8.0 again and run Setup on the same folder: the version number is the same,
+  so the game does not offer it as an update.
+- **Extra texture heap goes up to 16384 MiB** (*F1 › Content › Texture packs*, `tex_heap_extra_mb`; was 6400) on game
+  1.2.1 and 1.4.3, with up to 1024 MiB more on top for mod patches. The 4K pack at 6400 MiB beside ZGW's Zelda patch no
+  longer comes up 464 MiB short. Set only what a pack needs: at 16384 with the 4K pack the game uses about 22 GB of RAM
+  and reserves about 43 GB of RAM and page file.
+- **Music volume works on the music already playing:** setting it to 0 now silences the music at once. Before, music
+  that had started before you moved the slider could play on as a sound effect. Boss, dragon and stable music and
+  music from mods now follow the Music slider too, and sounds such as a heart refilling, which followed it by mistake,
+  are effects again. A story cutscene's soundtrack is one recording with its effects, so it still follows the SFX
+  slider. Reported by sephiroth86.
+- **Compendium map positions match the game:** a place's coordinates, the ones under the mouse, *Copy coordinates* and
+  the Hero's Path now read like the minimap. The height was about 106 too high and north and south were swapped.
+  Reported by xthik806.
+- **Linux: the setup makes the no-cel-shading changes for ZGW's Zelda.** The AppImage carried only the Windows program
+  that writes the textures, so the step always failed with *Permission denied* and Zelda kept ZGW's own textures.
+  Install the new AppImage over your folder and the setup makes them. Reported by xthik806 and xxfireballxx.
+- **Zoom works in the Purah Pad camera with first person on:** the view no longer jumps back to the first-person width
+  whenever the camera is held still, so zooming in and out works again and the zoom stays where you left it (1.2.1 and
+  1.4.3).
+- **Quick fast travel** (*F1 › Play › Quality of life*, off by default): Link leaves and arrives in about a second each
+  instead of about five. In a test four trips took 9 to 11 seconds instead of 17 to 20; the loading in between is the
+  same (`quick_travel`).
 - **Ragdoll button** (Keybinds tab): a key or gamepad combo of your choice makes Link go limp and tumble the way he
   was moving. It does no damage by itself, though a fall still hurts, and he gets up on his own. Game 1.2.1 and
   1.4.3, off until you pick a button. Suggested by Lulu.
+- **Actor spawner (Cheats tab, Spawn):** spawn enemies, weapons, bows, shields, food, materials, Zonai devices,
+  animals, armor and objects in front of Link, picked by the names the game shows. Enemies can get a weapon, shield,
+  bow and a fuse on the weapon; a spawned weapon takes a fuse. Insert repeats the last spawn, *Take
+  away spawned actors* removes them, and *Actor name* spawns any actor typed by name. The setup makes the list from
+  your game files. Game 1.2.1 and 1.4.3. ([docs/spawner.md](docs/spawner.md))
 - **Inventory layout editor** (*F1 › Play › Inventory+ › Inventory layout › Edit with the mouse*): drag the inventory's panels (items and
   tabs, description, hearts, stamina, energy cells, rupees) to move them, pull an edge or corner to stretch them, and
   save the result as a layout. Switch between your layouts and the game's own at any time; the game's own is the
   default and comes back exactly as it was (`ui_layout`).
-- **No more circle in the sky overhead (#328):** with *Clouds among the sky islands* on, a disc of bare sky no longer
-  hangs straight above you with the clouds cut off at its edge. The game stops drawing the clouds when they are too
-  far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
+- **No more circle in the sky overhead (#328):** with *Higher clouds* on (until now called *Clouds among the sky
+  islands*), a disc of bare sky no longer hangs straight above you with the clouds cut off at its edge. The game stops
+  drawing the clouds when they are too far away, so the raised clouds now sit lower than before (`scenery_cloud_high`).
 - With Eye highlights on, outfits with glossy or non-skin faces (such as ZGW's Chuchu Queen's Heart) no longer glow, flicker, or shift hue between eyes.
 - **Photo tools for the free camera** (*F1 › Play › Camera & photo*). While it flies, **A** takes a photo, **Y** steps
   through your colour looks (`color-luts`) and **X** through framing guides (thirds, golden ratio, centre cross). The
@@ -103,6 +390,13 @@ The latest setup includes the features below. Each dated entry records what chan
   blurred edges at 4K while keeping sharp foreground silhouettes clean. Adds five live-switchable **Blur style**
   options (*F1 › Play › Camera & photo*): Circular Bokeh, Soft Gaussian, Hexagonal (6-blade), Anamorphic Oval, and
   Soap-Bubble / Swirl (`dof_style`).
+- **TKMM merges work as they are:** put TKMM's export in its own folder in `mods`, also when TKMM splits it into
+  `RomfsLiteEX` parts, as it does with ZGW. The setup joins the parts at the next start and leaves out UltraCam and
+  WiiXLaunch. ZGW no longer has to be a separate `.tkcl` or go through the converter.
+- **A second ZGW in the mods folder no longer switches off ZGW's memory growth.** With `ZGW-1.0.8.tkcl` on and an unpacked
+  `ZGW` folder beside it (even switched off), ZGW took the other copy for UltraCam and left the game's memory for textures
+  and menus at its normal size, which its own files can fill. The game then started one panic Blood Moon after another.
+  The benchmark report and Discord status also show ZGW again in that case.
 - **Problem reports carry the sound:** with *Problem recorder* on, the video in a Ctrl+F8 report now has the game's
   sound. The log also says when the game stops feeding the sound output or starts no new sound for 30 seconds, to
   track down reports of sound that dies or loops until a restart.
@@ -131,15 +425,31 @@ The latest setup includes the features below. Each dated entry records what chan
   the inventory brings your own outfit back. Off by default (`armor_preview`).
 - **Armor sets and costumes:** putting a saved set, a set row or an automatic outfit on over a costume that fills all
   three slots now takes the costume off, and putting a costume on empties the other two slots, as the game's own
-  inventory does.
+  inventory does. An automatic costume comes off again when the Depths or the night end, and *Previous
+  outfit* also brings back a slot that was empty.
 - **Inventory camera frames each armor piece by its own size** instead of three fixed shots, with a zoom and a height
   slider for head, body and leg armor. Bows are framed by their full length.
+- **Quicker starts and updates:** the game reaches the loading window sooner with large mods and texture packs, and
+  with cel shading off its shaders are prepared on all cores. Setup rebuilds ZGW's skin files only when they changed
+  (seconds instead of about a minute).
+- **Fewer hitches:** the port stops setting memory pages aside for the rest of the session once doing so holds up a
+  frame.
+- **Menu translations:** everything new is translated in twelve languages, and the Autobuild and free camera pages
+  were corrected; several rows there had been translated without their context.
+- **The Materials page is translated:** it was in English in every language. Its rows and material names can also be
+  changed in a community translation file now.
+- **Better Simplified Chinese:** over 700 menu texts were rewritten in natural Chinese. Many had been translated word by
+  word and said the wrong thing. Thanks to 咕咕嘎嘎呀 for the polished translation; the menu credits them.
 - **Autobuild crash guard on 1.4.3:** the check that keeps the preview of a blueprint holding an actor, such as
   Ganondorf, from crashing on 1.2.1 now covers the same code in 1.4.3 (`autobuild_guard`).
 - **Steady detail under load is now Steady resolution under load:** the old name and text said it kept model and texture
   detail, as the emulator mod it comes from does. It really empties the game's list of dynamic resolution steps, so the
   3D scene stays at full size, the same as *Dynamic resolution* off. The setting works as before; only its name and
   texts changed, in every language (`lod_steady`).
+
+- **Pickup popups (Quality of life tab):** switch off the counter that pops up when your rupees or your Poes change,
+  each on its own and at once. Two more switches hide the item name shown after a pickup, or every top-right counter;
+  those two need a restart. All off by default.
 
 ## 1.7.3 — 2026-12-20
 

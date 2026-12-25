@@ -805,6 +805,12 @@ static uint64_t find_open_screen(uint64_t sm, const char *layout) {
     return first;
 }
 
+uint64_t menu_ui_open_screen(const char *layout) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? find_open_screen(sm, layout) : 0;
+}
+
 unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
     if (!n || n >= 32) return 0;
     init_main_bounds();
@@ -993,8 +999,66 @@ int menu_ui_panel_place(const char *layout, const char *name, float box[4], floa
     return 1;
 }
 
+int menu_ui_map(uint64_t scr, float map[4]) {
+    float lw = 1920, lh = 1080, x0, y0, x1, y1;
+    screen_layout_dims(scr, &lw, &lh);
+    ScreenXform xf = read_screen_xform(scr);
+    if (!xf.valid || !project_to_ndc(&xf, 0, 0, &x0, &y0) || !project_to_ndc(&xf, 1, 1, &x1, &y1))
+        x0 = y0 = 0, x1 = 2 / lw, y1 = 2 / lh;   // plain layout space, centre origin
+    map[0] = (x1 - x0) / 2, map[1] = (x0 + 1) / 2, map[2] = (y0 - y1) / 2, map[3] = (1 - y0) / 2;
+    return map[0] > 0 && map[2] < 0;
+}
+
+uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name) {
+    uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT), from = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
+    if (from && part) from = find_pane_by_name(from, part, 0);
+    return from ? find_pane_by_name(from, name, 0) : 0;
+}
+
 int menu_ui_open(const char *layout) {
     return (int)menu_ui_open_mask(&layout, 1);
+}
+
+uint64_t menu_ui_screen(const char *layout) {
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    return sm ? find_open_screen(sm, layout) : 0;
+}
+
+// The screen of that layout while it is open, else 0 (game thread; coop_menus.c). The game keeps its screens, so the one
+// found is remembered in *cache and checked by its layout name at each call; a reload that built the screens again
+// forgets it. Until found, the screen list is read at most every 60 calls (a frame each: about a second), with one
+// counter per caller (its cache): a shared counter with two callers alternating every frame let only one of them scan.
+uint64_t menu_ui_screen_kept(const char *layout, uint64_t *cache) {
+    init_main_bounds();
+    uint64_t scr = *cache;
+    char nm[48];
+    if (scr) {
+        if (valid_eui_object(scr, EUI_SCR_REQ_BITS + 1)) {
+            screen_layout_name(scr, nm, sizeof nm);
+            if (!strcmp(nm, layout)) return guest_u8(scr + EUI_SCR_STATE) == EUI_SCR_STATE_OPEN ? scr : 0;
+        }
+        *cache = scr = 0;
+    }
+    static struct { uint64_t *cache; unsigned n; } skips[16];
+    unsigned *skip = NULL;
+    for (int i = 0; i < 16 && !skip; i++)
+        if (skips[i].cache == cache || !skips[i].cache) skips[i].cache = cache, skip = &skips[i].n;
+    if (!skip || (*skip)++ % 60) return 0;
+    uint64_t sm = get_screen_mgr();
+    if (!sm) return 0;
+    int32_t count = (int32_t)guest_u32(sm + EUI_SM_COUNT);
+    uint64_t arr = guest_u64(sm + EUI_SM_SCREENS);
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t s = guest_u64(arr + 8ull * (uint64_t)i);
+        if (!valid_eui_object(s, EUI_SCR_REQ_BITS + 1)) continue;
+        screen_layout_name(s, nm, sizeof nm);
+        if (strcmp(nm, layout)) continue;
+        *cache = s;
+        return guest_u8(s + EUI_SCR_STATE) == EUI_SCR_STATE_OPEN ? s : 0;
+    }
+    return 0;
 }
 
 int menu_ui_focus(char *screen, size_t n, uint64_t *node) {

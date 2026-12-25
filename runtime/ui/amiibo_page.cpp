@@ -161,7 +161,7 @@ void tab_amiibo(float scale) {
     }
 
     // Two panes: Left (Directory Browser & Tag List), Right (Amiibo Tag Details & Controls)
-    const float content_h = ImGui::GetContentRegionAvail().y - opt_bottom();   // Continue and Quit stay visible
+    const float content_h = ImGui::GetContentRegionAvail().y;
     // The same split the settings tabs use, and the same gold divider between the two panes: this page is part of the
     // menu, so it splits where the rest of it does and moves with the same drag.
     const float pair_w = ImGui::GetContentRegionAvail().x;

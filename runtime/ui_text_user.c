@@ -320,6 +320,10 @@ const char *ui_text_user_get(const char *lang, UiTextId id) {
 void ui_text_user_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx) {
     Lang *L = find(lang);
     if (!L) return;
+    // The menu shows these too, and a name can hold characters no menu text has.
+    visit(ctx, L->info.name);
+    visit(ctx, L->info.translators);
+    visit(ctx, L->info.discord);
     for (int id = 0; id < (int)UI_TEXT_COUNT; id++)
         if (L->text[id]) visit(ctx, L->text[id]);
 }
